@@ -79,8 +79,12 @@ export interface RawLink {
 }
 
 export type ConnectorFailureReason = 'not_logged_in' | 'network' | 'parse_error';
+export interface GradebookFailure {
+  courseId: string;
+  status: number | 'signed_out' | 'network' | 'not_json' | 'unexpected_shape';
+}
 export type ConnectorResult =
-  | { ok: true; courses: RawCourse[]; items: RawItem[]; links: RawLink[]; partial: string[] /* sourceCourseIds that failed */; syllabusSources?: SyllabusSource[]; meetings?: RawMeeting[] }
+  | { ok: true; courses: RawCourse[]; items: RawItem[]; links: RawLink[]; partial: string[] /* sourceCourseIds that failed */; syllabusSources?: SyllabusSource[]; meetings?: RawMeeting[]; gradebookFailures?: GradebookFailure[] }
   | { ok: false; reason: ConnectorFailureReason; detail?: string };
 export interface Connector {
   id: SourceId;
@@ -105,6 +109,8 @@ export interface Snapshot {
   items: RawItem[];
   links: RawLink[];
   partial: string[];
+  /** Brightspace only: grade reads that failed on this sync, without response contents. */
+  gradebookFailures?: GradebookFailure[];
   /** Brightspace only: syllabus files and launches found in course content. */
   syllabusSources?: SyllabusSource[];
   /** Brightspace only: class meetings from the calendar (shown in the calendar, never as work). */

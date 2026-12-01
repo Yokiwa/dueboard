@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ProbeReport, ProbeResult, FixtureBundle } from '../../diagnostics/probe';
 import { loadStore } from '../../storage/store';
+import { useStore } from '../../ui/hooks/useStore';
+import { useT } from '../../ui/i18n';
 import { VisitLog } from './VisitLog';
 
 const box: React.CSSProperties = {
@@ -24,6 +26,8 @@ function Row({ name, r }: { name: string; r: ProbeResult }) {
 }
 
 function App() {
+  const t = useT();
+  const gradebookFailures = useStore()?.snapshots.brightspace?.gradebookFailures ?? [];
   const [report, setReport] = useState<ProbeReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [exportNote, setExportNote] = useState('');
@@ -89,6 +93,19 @@ function App() {
       )}
       {exportNote && <pre style={{ whiteSpace: 'pre-wrap' }}>{exportNote}</pre>}
       {syncNote && <pre style={{ whiteSpace: 'pre-wrap' }}>{syncNote}</pre>}
+      {gradebookFailures.length > 0 && (
+        <section aria-labelledby="gradebook-failures">
+          <h2 id="gradebook-failures">{t('diagnostics.gradebookFailures')}</h2>
+          <ul>
+            {gradebookFailures.map(({ courseId, status }) => (
+              <li key={courseId}>{t('diagnostics.gradebookCourse', {
+                courseId,
+                status: typeof status === 'number' ? t('diagnostics.gradebookHttp', { status }) : t(`diagnostics.gradebook.${status}`),
+              })}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <VisitLog />
     </main>
   );

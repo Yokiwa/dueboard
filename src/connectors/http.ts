@@ -1,13 +1,13 @@
 /** The platform says we are not logged in (401/403 or a redirect to a login page). */
 export class AuthError extends Error {
-  constructor(detail: string) {
+  constructor(detail: string, readonly status?: number) {
     super(detail);
     this.name = 'AuthError';
   }
 }
 /** Any other failure: offline, server error, unexpected body. */
 export class NetworkError extends Error {
-  constructor(detail: string) {
+  constructor(detail: string, readonly status?: number | 'not_json') {
     super(detail);
     this.name = 'NetworkError';
   }
@@ -22,9 +22,9 @@ async function request(url: string, fetchImpl: typeof fetch): Promise<Response> 
   } catch (e) {
     throw new NetworkError(`${url}: ${String(e)}`);
   }
-  if (res.status === 401 || res.status === 403) throw new AuthError(`${url}: HTTP ${res.status}`);
+  if (res.status === 401 || res.status === 403) throw new AuthError(`${url}: HTTP ${res.status}`, res.status);
   if (res.redirected && LOGIN_URL.test(res.url)) throw new AuthError(`${url}: redirected to ${res.url}`);
-  if (!res.ok) throw new NetworkError(`${url}: HTTP ${res.status}`);
+  if (!res.ok) throw new NetworkError(`${url}: HTTP ${res.status}`, res.status);
   return res;
 }
 
@@ -34,7 +34,7 @@ export async function getJson(url: string, fetchImpl: typeof fetch = globalThis.
   try {
     return JSON.parse(text);
   } catch {
-    throw new NetworkError(`${url}: response was not JSON`);
+    throw new NetworkError(`${url}: response was not JSON`, 'not_json');
   }
 }
 
