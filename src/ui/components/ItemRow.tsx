@@ -1,3 +1,4 @@
+import { openAssignment } from '../openAssignment';
 import { formatDueAt } from '../../core/time';
 import type { Item } from '../../core/types';
 import { useT } from '../i18n';
@@ -13,7 +14,7 @@ export function ItemRow({ item, now }: { item: Item; now: Date }) {
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         <a
-          href={item.url}
+          href={item.url} onClick={(event) => openAssignment(event, item)}
           target="_blank"
           rel="noopener noreferrer"
           data-title
