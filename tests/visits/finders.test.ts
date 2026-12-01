@@ -111,3 +111,13 @@ describe('WileyPLUS rendered due fields', () => {
     expect(findDueWiley(d, now)).toMatchObject({ title: 'Physics Homework 12', dueAt: '2026-11-13T04:59:00.000Z' });
   });
 });
+
+it('ignores a hidden panel with a split deadline', () => {
+  const d = page('<h1>HW 3</h1><section style="display:none"><div><p>Due</p><p>Nov 12</p></div></section>');
+  expect(findDueUniversal(d, now)).toBeNull();
+});
+
+it('attributes the date to the visible heading when an earlier heading is hidden', () => {
+  const d = page('<aside style="display:none"><h1>HW 2</h1></aside><h1>HW 3<span hidden> old copy</span></h1><p>Due Nov 12</p>');
+  expect(findDueUniversal(d, now)?.title).toBe('HW 3');
+});
