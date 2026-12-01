@@ -161,6 +161,8 @@ export interface Item {
   type: ItemType;
   dueAt: string | null;
   url: string;
+  /** Brightspace's assignment-specific launch, when a Content topic supplies one. */
+  launchUrl?: string;
   sources: (SourceId | 'manual')[];
   /** "<source>:<sourceItemId>" for every merged source; keys of UserState.done */
   sourceKeys: string[];

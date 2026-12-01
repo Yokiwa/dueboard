@@ -1,5 +1,6 @@
 import { platformByHost } from '../../core/platformRegistry';
 import { MAX_SESSION_HTML } from '../../connectors/pearson/sessionPage';
+import { pearsonHomeworkOverview } from '../../connectors/pearson/parse';
 import { launchStepFor, type LaunchStep } from '../../core/assignmentLaunch';
 import { assignmentDestination, isAssignmentPlatform } from './assignment';
 import { BRIGHTSPACE_HOST, SIGN_IN, sessionDone } from '../hosts';
@@ -316,22 +317,19 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
           if (!launch.pearsonId || !/^\d+$/.test(launch.pearsonId) || launchStepFor(url.href) !== 'pearson-homework') return false;
           if (r.access === 'closed') v.finish('assignment_closed');
           else if (r.access === 'available') {
-            const destination = new URL('/Student/IntegratedAssignmentOverview.aspx', 'https://mylab.pearson.com');
-            destination.searchParams.set('homeworkId', launch.pearsonId);
-            v.finish('assignment', { assignmentUrl: destination.href });
+            v.finish('assignment', { assignmentUrl: pearsonHomeworkOverview(launch.pearsonId) });
           } else return false;
           return true;
         }
         if (r.type === 'frameLaunchReady') {
           if (launch.pearsonId) return false;
-          const finalSteps = ['open-assignment', 'open-assignment-player'];
-          if (!previous || !finalSteps.includes(previous.step) || stripUrl(previous.url) === stripUrl(url.href) ||
-            !assignmentDestination(url)) return false;
-          if (platformByHost(url.hostname)?.id !== platformByHost(new URL(previous.url).hostname)?.id) return false;
+          if (!assignmentDestination(url)) return false;
+          if (previous && (stripUrl(previous.url) === stripUrl(url.href) ||
+            platformByHost(url.hostname)?.id !== platformByHost(new URL(previous.url).hostname)?.id)) return false;
           v.finish('assignment', { assignmentUrl: url.href });
           return true;
         }
-        const step = launchStepFor(url.href);
+        const step = launchStepFor(url.href) ?? (isAssignmentPlatform(url) ? 'open-assignment' : undefined);
         if (!step || step !== r.step) return false;
         if (launch.pearsonId) {
           if (PEARSON_STEPS.indexOf(step) <= (previous ? PEARSON_STEPS.indexOf(previous.step) : -1)) return false;
@@ -343,6 +341,8 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
             platformByHost(new URL(previous.url).hostname)?.id !== 'wileyplus') return false;
         }
         v.launchStep = { step, source: binding.source, url: url.href };
+        v.clicked.push(step);
+        v.readMs = Math.max(v.readMs, 15_000);
         v.readStart = timers.now();
         arm(v);
         return true;

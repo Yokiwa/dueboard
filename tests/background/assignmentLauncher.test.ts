@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { assignmentButton, pearsonHomework, pearsonHomeworkAccess } from '../../src/background/assignmentControls';
-import { recognizesAssignment } from '../../src/visits/frame/assignment';
+import { exactAssignmentLink, recognizesAssignment } from '../../src/visits/frame/assignment';
+import { assignmentLaunch } from '../../src/core/assignmentLaunch';
+import { checkPearsonAccess } from '../../src/background/assignmentResolution';
+import { parsePearson } from '../../src/connectors/pearson/parse';
+import { tocItems } from '../../src/connectors/brightspace/map';
 
 const topic = 'https://purdue.brightspace.com/d2l/le/content/42/viewContent/15/View';
 const wiley = 'https://education.wiley.com/was/ui/v2/lti-tool-launcher/index.html';
@@ -8,6 +12,40 @@ const wiley = 'https://education.wiley.com/was/ui/v2/lti-tool-launcher/index.htm
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('supported homework controls', () => {
+  it('accepts an exact Brightspace launch and preserves the topic as fallback', () => {
+    const raw = 'https://purdue.brightspace.com/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
+    const item = { url: topic, launchUrl: raw, title: 'PHYS HW15', type: 'assignment' as const, sourceKeys: ['brightspace:topic:15'] };
+    expect(assignmentLaunch(item)).toMatchObject({ url: topic, fastUrl: raw });
+    expect(assignmentLaunch({ ...item, launchUrl: 'https://external.example/d2l/lti/launch' })?.fastUrl).toBeUndefined();
+  });
+
+  it('verifies the exact row from a warm MyLab response and falls through when the assignment is absent', async () => {
+    const html = `<table class="assignement-list-table"><tr><td><div>12/31/26</div></td>
+      <th scope="row"><a href="javascript:doHomework(15, false, true)">Lesson 15</a></th></tr></table>`;
+    const fetchPage: typeof fetch = async () => new Response(html);
+    const parse = async (body: string) => parsePearson(body);
+    await expect(checkPearsonAccess('15', parse, fetchPage)).resolves.toBe('available');
+    await expect(checkPearsonAccess('16', parse, fetchPage)).resolves.toBeUndefined();
+  });
+
+  it('handles a Norton sociology chapter from an exact title or a unique assignment link', () => {
+    const url = new URL('https://digital.wwnorton.com/sociology');
+    document.body.innerHTML = '<main><a href="https://digital.wwnorton.com/activity/4">Chapter 4: Socialization</a></main>';
+    expect(exactAssignmentLink(document, url, 'InQuizitive: Chapter 4: Socialization')?.pathname).toBe('/activity/4');
+    document.querySelector('main')!.insertAdjacentHTML('beforeend', '<a href="https://digital.wwnorton.com/activity/5">Chapter 4: Socialization</a>');
+    expect(exactAssignmentLink(document, url, 'InQuizitive: Chapter 4: Socialization')).toBeUndefined();
+    document.body.innerHTML = '<main><h1>Chapter 4: Socialization</h1></main>';
+    expect(recognizesAssignment(document, new URL('https://digital.wwnorton.com/activity/4'), { title: 'InQuizitive: Chapter 4: Socialization' })).toBe(true);
+  });
+
+  it('discovers chapter assignments in an InQuizitive module while ignoring its home link', () => {
+    const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=soc';
+    const items = tocItems({ Modules: [{ Title: 'InQuizitive', Modules: [], Topics: [
+      { TopicId: 1, Title: 'Chapter 4: Socialization', Url },
+      { TopicId: 2, Title: 'InQuizitive Home', Url },
+    ] }] }, '42', 'https://purdue.brightspace.com');
+    expect(items.map((item) => item.sourceItemId)).toEqual(['topic:1']);
+  });
   it('verifies exact assignment pages and rejects assignment lists, launchers and other homework', () => {
     document.body.innerHTML = '<h1>PHYS HW15</h1>';
     expect(recognizesAssignment(document, new URL('https://education.wiley.com/was/hw15'), { title: 'PHYS HW15' })).toBe(true);

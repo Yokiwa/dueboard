@@ -1,4 +1,5 @@
 import { PEARSON_TABLE } from '../connectors/pearson/sessionPage';
+import { pearsonHomeworkId } from '../connectors/pearson/parse';
 import type { LaunchStep } from '../core/assignmentLaunch';
 import { sessionStep } from '../visits/finders/open';
 
@@ -17,13 +18,8 @@ function usable(element: HTMLElement): boolean {
 export function pearsonHomework(doc: Document, id: string): Control | undefined {
   const links = [...doc.querySelectorAll<HTMLAnchorElement>(PEARSON_LINKS)];
   const matches = links.filter((link) => {
-    const action = link.getAttribute('href')?.match(/^javascript:\s*doHomework\((\d+)(?:\s*,\s*(?:true|false))*\s*\)\s*;?$/i);
     const kind = link.closest('th')?.querySelector('i[title]')?.getAttribute('title');
-    const href = link.getAttribute('href');
-    const url = href && URL.canParse(href, 'https://mylab.pearson.com') ? new URL(href, 'https://mylab.pearson.com') : null;
-    const overview = url?.origin === 'https://mylab.pearson.com' &&
-      url.pathname.toLowerCase() === '/student/integratedassignmentoverview.aspx' && url.searchParams.get('homeworkId') === id;
-    return (action?.[1] === id || overview) && (!kind || /^homework$/i.test(kind)) && usable(link);
+    return pearsonHomeworkId(link.getAttribute('href') ?? '') === id && (!kind || /^homework$/i.test(kind)) && usable(link);
   });
   return matches.length === 1 ? matches[0] : undefined;
 }

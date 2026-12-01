@@ -202,6 +202,7 @@ function mergeInto(target: Item, incoming: Item): void {
     target.dueAt = incoming.dueAt;
   }
   if (TYPE_RANK[incoming.type] > TYPE_RANK[target.type]) target.type = incoming.type;
+  target.launchUrl ??= incoming.launchUrl;
   const t1 = stripDueSuffix(target.title);
   const t2 = stripDueSuffix(incoming.title);
   target.title = t2.length > t1.length ? t2 : t1;
@@ -219,6 +220,7 @@ function fromRaw(r: RawItem, cid: string): Item {
     type: r.type,
     dueAt: r.dueAt,
     url: r.url,
+    ...(r.launchUrl && { launchUrl: r.launchUrl }),
     sources: [r.source],
     sourceKeys: [key],
     submitted: r.submitted,

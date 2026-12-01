@@ -2,6 +2,18 @@ import { PEARSON_TABLE } from './sessionPage';
 import type { ItemType, RawItem, Score } from '../../core/types';
 
 export const PEARSON_ASSIGNMENTS_URL = 'https://mylab.pearson.com/Student/DoAssignments.aspx?view=all';
+export const pearsonHomeworkOverview = (id: string) =>
+  new URL(`/Student/IntegratedAssignmentOverview.aspx?homeworkId=${encodeURIComponent(id)}`, PEARSON_ASSIGNMENTS_URL).href;
+
+export function pearsonHomeworkId(href: string): string | undefined {
+  const actionId = href.match(/^javascript:\s*doHomework\((\d+)(?:\s*,\s*(?:true|false))*\s*\)\s*;?$/i)?.[1];
+  if (actionId) return actionId;
+  if (!URL.canParse(href, PEARSON_ASSIGNMENTS_URL)) return;
+  const url = new URL(href, PEARSON_ASSIGNMENTS_URL);
+  if (url.origin !== 'https://mylab.pearson.com' || url.pathname.toLowerCase() !== '/student/integratedassignmentoverview.aspx') return;
+  const id = url.searchParams.get('homeworkId');
+  if (id && /^\d+$/.test(id)) return id;
+}
 
 export class PearsonParseError extends Error {
   constructor(detail: string) {
@@ -13,6 +25,7 @@ export class PearsonParseError extends Error {
 export interface PearsonPage {
   courseId: string;
   items: RawItem[];
+  homeworkAccess?: Record<string, 'available' | 'closed'>;
   /** Rows whose score cell still holds a "see score" link (plain data: it crosses runtime.sendMessage). */
   scoreCells: { itemId: string; cellId: string; dueAt: string }[];
   /** Every named input of #aspnetForm, as WebForm_InitCallback collects them. */
@@ -68,6 +81,7 @@ export function parsePearson(html: string): PearsonPage {
   const courseId = html.match(/courseId\s*:\s*'(\d+)'/)?.[1] ?? html.match(/courseId'\s*:\s*'(\d+)'/)?.[1] ?? 'mylab';
 
   const items: RawItem[] = [];
+  const homeworkAccess: NonNullable<PearsonPage['homeworkAccess']> = {};
   const scoreCells: PearsonPage['scoreCells'] = [];
   for (const row of table.querySelectorAll('tr')) {
     const dateCell = row.querySelector('td div');
@@ -76,12 +90,17 @@ export function parsePearson(html: string): PearsonPage {
     const link = nameCell.querySelector('a');
     const title = text(link);
     const href = link?.getAttribute('href') ?? '';
-    const id = href.match(/do\w*\((\d+)/)?.[1] ?? row.innerHTML.match(/\bH_(\d+)/)?.[1] ?? row.innerHTML.match(/\b[A-Z]_(\d{5,})/)?.[1];
+    const homeworkId = pearsonHomeworkId(href);
+    const id = homeworkId ?? href.match(/do\w*\((\d+)/)?.[1] ?? row.innerHTML.match(/\bH_(\d+)/)?.[1] ?? row.innerHTML.match(/\b[A-Z]_(\d{5,})/)?.[1];
     const dueAt = parsePearsonDate(dateCell.innerHTML.replace(/<br\s*\/?>/gi, ' '));
     if (!title || !id || !dueAt) continue;
     const kind = nameCell.querySelector('i[title]')?.getAttribute('title')?.toLowerCase() ?? 'homework';
-    const workable = /^javascript:do\w+\(/.test(href);
+    const workable = homeworkId !== undefined || /^javascript:do\w+\(/.test(href);
     const pastDue = /\bpast\b/.test(dateCell.className);
+    if (kind === 'homework') {
+      if (homeworkId === id) homeworkAccess[id] = 'available';
+      else if (pastDue && link && !link.hasAttribute('href')) homeworkAccess[id] = 'closed';
+    }
     const cell = [...row.querySelectorAll('div[id]')].find((d) => /^[A-Z]_\d+_/.test(d.id));
     const cellId = cell?.id ?? '';
     let score: Score | undefined;
@@ -126,5 +145,5 @@ export function parsePearson(html: string): PearsonPage {
       form[name] = el.getAttribute('value') ?? '';
     }
   }
-  return { courseId, items, scoreCells, form };
+  return { courseId, items, homeworkAccess, scoreCells, form };
 }

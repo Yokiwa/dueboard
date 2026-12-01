@@ -68,7 +68,6 @@ describe('frame host', () => {
     hello(win(root), n(2), origin);
     hello(win(launcher), n(3), origin);
     const ready = (nonce: string, url: string) => host.onMessage({ type: 'frameLaunchReady', nonce, url });
-    expect(ready(n(3), finish)).toBe(false);
     expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(3), step: 'open-assignment-player', frameUrl: player })).toBe(false);
     expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(1), step: 'open-assignment', frameUrl: start })).toBe(true);
     expect(ready(n(2), finish)).toBe(false);
@@ -77,6 +76,16 @@ describe('frame host', () => {
     expect(ready(n(3), finish)).toBe(true);
     await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: finish });
     expect(iframes()).toHaveLength(0);
+  });
+
+  it('hands off a direct publisher assignment when the trusted reader verifies it without a launcher button', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://digital.wwnorton.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'InQuizitive: Chapter 4' } }));
+    hello(child(), n(1), origin);
+    expect(host.onMessage({ type: 'frameLaunchReady', nonce: n(1), url: 'https://example.org/chapter4' })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchReady', nonce: n(1), url: origin + '/activities/chapter4' })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/activities/chapter4' });
   });
 
   it('adds one iframe with the url and a name, and removes it when the visit ends', async () => {
