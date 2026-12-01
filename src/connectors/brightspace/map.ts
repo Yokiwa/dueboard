@@ -185,8 +185,11 @@ export function tocLinks(toc: Toc, ou: string, base = 'https://purdue.brightspac
 const WORK_NUMBERED = /\b(hw|homework|assignments?|problem\s*sets?|psets?|labs?|quiz(?:zes)?|projects?|worksheets?|exercises?)\s*[-_#:]?\s*\d+/i;
 /** A unit then a kind of work: "Chapter 6 Quiz", "Week 3 Homework". */
 const UNIT_THEN_WORK = /\b(chapter|ch\.?|week|wk|unit|module|lesson|section)\s*\d+\b.*\b(quiz|homework|hw|assignment|problem\s*set|worksheet|lab)\b/i;
+const PUBLISHER_ACTIVITY = /\b(inquizitive|smartwork)\b.*\b(chapter|ch\.?|unit|module)\s*\d+\b|\b(chapter|ch\.?|unit|module)\s*\d+\b.*\b(inquizitive|smartwork)\b/i;
 /** Modules whose launches are all homework, whatever their titles. */
 const WORK_MODULE = /\b(homework|hw|assignments?|problem\s*sets?)\b/i;
+const PUBLISHER_MODULE = /\b(inquizitive|smartwork)\b/i;
+const CHAPTER_ACTIVITY = /^\s*(chapter|ch\.?|unit|module)\s*\d+\b/i;
 const NOT_WORK = /^copy of\b|study purposes|practice|solutions?\b|answer key|\bhome\b|\baccess\b|resources|registration|purchase|instructions|getting started|course tools?/i;
 const LAUNCH = /\/lti\/|quickLink.*[?&]type=lti/i;
 
@@ -204,7 +207,9 @@ export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
     for (const t of m.Topics ?? []) {
       if (t.TopicId === undefined || !t.Url || !LAUNCH.test(t.Url)) continue;
       if (NOT_WORK.test(t.Title)) continue;
-      if (!workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title)) continue;
+      const publisherActivity = PUBLISHER_ACTIVITY.test(t.Title) ||
+        (PUBLISHER_MODULE.test(m.Title ?? '') && CHAPTER_ACTIVITY.test(t.Title));
+      if (!workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title) && !publisherActivity) continue;
       out.push({
         source: 'brightspace',
         sourceItemId: `topic:${t.TopicId}`,

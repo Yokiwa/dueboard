@@ -1,4 +1,5 @@
 import { PEARSON_TABLE } from '../connectors/pearson/sessionPage';
+import { pearsonHomeworkId } from '../connectors/pearson/parse';
 import type { LaunchStep } from '../core/assignmentLaunch';
 import { sessionStep } from '../visits/finders/open';
 
@@ -17,17 +18,28 @@ function usable(element: HTMLElement): boolean {
 export function pearsonHomework(doc: Document, id: string): Control | undefined {
   const links = [...doc.querySelectorAll<HTMLAnchorElement>(PEARSON_LINKS)];
   const matches = links.filter((link) => {
-    const action = link.getAttribute('href')?.match(/^javascript:\s*doHomework\((\d+)(?:\s*,\s*(?:true|false))*\s*\)\s*;?$/i);
     const kind = link.closest('th')?.querySelector('i[title]')?.getAttribute('title');
-    return action?.[1] === id && (!kind || /^homework$/i.test(kind)) && usable(link);
+    return pearsonHomeworkId(link.getAttribute('href') ?? '') === id && (!kind || /^homework$/i.test(kind)) && usable(link);
   });
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function pearsonHomeworkAccess(doc: Document, id: string): 'available' | 'closed' | undefined {
+  if (!/^\d+$/.test(id)) return;
+  if (pearsonHomework(doc, id)) return 'available';
+  for (const table of doc.querySelectorAll(PEARSON_TABLE)) {
+    for (const score of table.querySelectorAll(`[id^="H_${id}_"]`)) {
+      const row = score.closest('tr');
+      const title = row?.querySelector('th[scope="row"] a');
+      if (row?.querySelector('td .past') && title && !title.hasAttribute('href')) return 'closed';
+    }
+  }
 }
 
 export function assignmentButton(doc: Document, url: URL): Control | undefined {
   // The known Wiley launcher can be inside the Brightspace topic's iframe. Other platforms
   // must identify their page as a launcher before we trust an exact navigation label.
-  const wileyLauncher = url.hostname === 'education.wiley.com' && url.pathname.includes('/lti-tool-launcher/');
+  const wileyLauncher = url.hostname === 'education.wiley.com' && /\/(?:lti-tool|assessment-player)-launcher\//.test(url.pathname);
   const launcherHeading = [...doc.querySelectorAll('h1, h2, h3, [role="heading"]')]
     .some((heading) => /^assignment launch$/i.test(heading.textContent?.trim() ?? ''));
   if (!wileyLauncher && !launcherHeading) return;
@@ -42,11 +54,9 @@ export function assignmentButton(doc: Document, url: URL): Control | undefined {
   return buttons.length === 1 ? buttons[0] : undefined;
 }
 
-export function launchControl(doc: Document, url: URL, step: LaunchStep, pearsonId?: string): HTMLElement | undefined {
+export function launchControl(doc: Document, url: URL, step: LaunchStep): HTMLElement | undefined {
   if (step === 'pearson-gateway' || step === 'pearson-assignments') {
     return sessionStep(doc, 'pearson', url.hostname, url.pathname)?.element;
   }
-  return step === 'pearson-homework'
-    ? (pearsonId ? pearsonHomework(doc, pearsonId) : undefined)
-    : assignmentButton(doc, url);
+  if (step !== 'pearson-homework') return assignmentButton(doc, url);
 }

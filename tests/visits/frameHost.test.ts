@@ -41,6 +41,81 @@ describe('frame host', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it.each(['available', 'closed'] as const)('resolves a Pearson homework that is %s from the exact MyLab row', async (access) => {
+    const { host, child, hello, iframes } = setup();
+    const origin = 'https://mylab.pearson.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'Lesson 29', pearsonId: '729260160' } }));
+    hello(child(), n(1), origin);
+    const sendAccess = (path: string) => host.onMessage({ type: 'framePearsonHomework', nonce: n(1), frameUrl: origin + path, access });
+    expect(sendAccess('/Student/Home.aspx')).toBe(false);
+    expect(sendAccess('/Student/DoAssignments.aspx?view=all')).toBe(true);
+    await expect(result).resolves.toMatchObject(access === 'closed' ? { status: 'assignment_closed' } : {
+      status: 'assignment', assignmentUrl: origin + '/Student/IntegratedAssignmentOverview.aspx?homeworkId=729260160',
+    });
+    expect(iframes()).toHaveLength(0);
+  });
+
+  it('hands off a Wiley assignment only after its launcher was followed in the same frame or a child', async () => {
+    const { host, child, hello, iframes } = setup();
+    const origin = 'https://education.wiley.com';
+    const start = origin + '/was/ui/v2/lti-tool-launcher/index.html';
+    const player = origin + '/was/ui/v2/assessment-player-launcher/index.html';
+    const finish = origin + '/was/homework/15';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'HW 15' } }));
+    const root = child();
+    const launcher = win(root);
+    hello(launcher, n(1), origin);
+    hello(win(root), n(2), origin);
+    hello(win(launcher), n(3), origin);
+    const ready = (nonce: string, url: string) => host.onMessage({ type: 'frameLaunchReady', nonce, url });
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(3), step: 'open-assignment-player', frameUrl: player })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(1), step: 'open-assignment', frameUrl: start })).toBe(true);
+    expect(ready(n(2), finish)).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(3), step: 'open-assignment-player', frameUrl: player })).toBe(true);
+    expect(ready(n(3), finish + '?launchToken=opaque')).toBe(false);
+    expect(ready(n(3), finish)).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: finish });
+    expect(iframes()).toHaveLength(0);
+  });
+
+  it('hands off a direct publisher assignment when the trusted reader verifies it without a launcher button', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://digital.wwnorton.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'InQuizitive: Chapter 4' } }));
+    hello(child(), n(1), origin);
+    expect(host.onMessage({ type: 'frameLaunchReady', nonce: n(1), url: 'https://example.org/chapter4' })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchReady', nonce: n(1), url: origin + '/activities/chapter4' })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/activities/chapter4' });
+  });
+
+  it('hands off a unique same-origin assignment link without reading the destination in a frame', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://digital.wwnorton.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'InQuizitive: Chapter 4' } }));
+    hello(child(), n(1), origin);
+    const link = { type: 'frameLaunchLink', nonce: n(1), via: 'anchor', frameUrl: origin + '/course' };
+    expect(host.onMessage({ ...link, url: 'https://www.aleks.com/assignment/4' })).toBe(false);
+    expect(host.onMessage({ ...link, url: origin + '/activity/4?token=one-time' })).toBe(false);
+    expect(host.onMessage({ ...link, url: origin + '/activity/4' })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/activity/4' });
+  });
+
+  it('accepts a Wiley popup destination only from the approved launcher frame', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://education.wiley.com';
+    const frameUrl = origin + '/was/ui/v2/lti-tool-launcher/index.html';
+    const url = origin + '/was/homework/15';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'HW15' } }));
+    const root = child();
+    hello(root, n(1), origin);
+    const popup = { type: 'frameLaunchLink', nonce: n(1), via: 'wiley-popup', frameUrl };
+    expect(host.onMessage({ ...popup, url })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(1), step: 'open-assignment', frameUrl })).toBe(true);
+    expect(host.onMessage({ ...popup, url: origin + '/was/assessment-player-launcher/index.html' })).toBe(false);
+    expect(host.onMessage({ ...popup, url })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: url });
+  });
+
   it('adds one iframe with the url and a name, and removes it when the visit ends', async () => {
     const { host, iframes, child, hello, send } = setup();
     let result: FrameResult | undefined;

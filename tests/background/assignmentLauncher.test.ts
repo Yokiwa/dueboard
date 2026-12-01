@@ -1,78 +1,70 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAssignmentLauncher } from '../../src/background/assignmentLauncher';
-import { assignmentButton, pearsonHomework } from '../../src/background/assignmentControls';
-import type { Item } from '../../src/core/types';
+import { afterEach, describe, expect, it } from 'vitest';
+import { assignmentButton, pearsonHomework, pearsonHomeworkAccess } from '../../src/background/assignmentControls';
+import { exactAssignmentLink, recognizesAssignment } from '../../src/visits/frame/assignment';
+import { assignmentLaunch } from '../../src/core/assignmentLaunch';
+import { checkPearsonAccess } from '../../src/background/assignmentResolution';
+import { parsePearson } from '../../src/connectors/pearson/parse';
+import { tocItems } from '../../src/connectors/brightspace/map';
 
 const topic = 'https://purdue.brightspace.com/d2l/le/content/42/viewContent/15/View';
-const gateway = 'https://socket.pearsoned.com/uiservice/opener';
-const consoleUrl = 'https://console.pearson.com/courses/1/dashboard';
-const mylab = 'https://mylab.pearson.com/Student/DoAssignments.aspx?view=all';
 const wiley = 'https://education.wiley.com/was/ui/v2/lti-tool-launcher/index.html';
-const sender = (id: number, url: string) => ({ tab: { id }, url });
-const item = {
-  id: 'brightspace:topic:15', title: 'PHYS HW15', courseId: 'brightspace:42', type: 'assignment',
-  dueAt: null, url: topic, sources: ['brightspace'], sourceKeys: ['brightspace:topic:15'],
-  submitted: false, doneByUser: false,
-} satisfies Item;
 
-function launcher() {
-  vi.useFakeTimers();
-  const navigate = vi.fn();
-  return {
-    navigate,
-    ...createAssignmentLauncher({ createTab: async () => 1, navigate, keepAlive: vi.fn() }),
-  };
-}
-
-afterEach(() => {
-  vi.useRealTimers();
-  document.body.innerHTML = '';
-});
-
-describe('opening homework from the dashboard', () => {
-  it('carries the exact Pearson homework id through the course launch and two popup tabs', async () => {
-    const { open, next, navigate, inherit } = launcher();
-    await expect(open({ ...item, title: 'Lesson 29', sources: ['pearson'], sourceKeys: ['pearson:729259669'] })).resolves.toBe(true);
-    expect(navigate).toHaveBeenCalledWith(1, topic);
-    expect(next(sender(99, gateway), true)).toBeUndefined();
-    expect(next(sender(1, gateway), true)?.step).toBe('pearson-gateway');
-    inherit(2, 1);
-    expect(next(sender(2, consoleUrl), true)?.step).toBe('pearson-assignments');
-    inherit(3, 2);
-    expect(next(sender(3, mylab), true)).toEqual({ step: 'pearson-homework', pearsonId: '729259669' });
-    expect(next(sender(3, mylab), true)).toBeUndefined();
-  });
-
-  it('allows one Open Assignment in a Wiley frame after entering the original Brightspace topic', async () => {
-    const { open, next, navigate } = launcher();
-    await open(item);
-    expect(navigate).toHaveBeenCalledWith(1, topic);
-    expect(next(sender(1, 'https://purdue.brightspace.com/d2l/le/content/42/viewContent/16/View'), true)).toBeUndefined();
-    expect(next(sender(1, wiley), true)?.step).toBe('open-assignment');
-    expect(next(sender(1, topic), true)).toBeUndefined();
-  });
-
-  it('expires pending launches and leaves tests and direct links manual', async () => {
-    const { open, next } = launcher();
-    await expect(open({ ...item, title: 'Timed test' })).resolves.toBe(false);
-    await expect(open({ ...item, url: 'https://www.gradescope.com/courses/42/assignments/15' })).resolves.toBe(false);
-    await open(item);
-    vi.advanceTimersByTime(75_000);
-    expect(next(sender(1, wiley), true)).toBeUndefined();
-  });
-
-  it('continues in the same tab when the vendor script has a blocked popup', async () => {
-    const { open, next, navigate, openBlockedPopup } = launcher();
-    await open(item);
-    expect(next(sender(1, wiley), true)?.step).toBe('open-assignment');
-    await openBlockedPopup(sender(1, wiley), 'open-assignment', 'https://unknown.example/assignment');
-    expect(navigate).toHaveBeenCalledTimes(1);
-    await openBlockedPopup(sender(1, wiley), 'open-assignment', 'https://education.wiley.com/was/homework/15');
-    expect(navigate).toHaveBeenLastCalledWith(1, 'https://education.wiley.com/was/homework/15');
-  });
-});
+afterEach(() => { document.body.innerHTML = ''; });
 
 describe('supported homework controls', () => {
+  it('accepts an exact Brightspace launch and preserves the topic as fallback', () => {
+    const raw = 'https://purdue.brightspace.com/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
+    const item = { url: topic, launchUrl: raw, title: 'PHYS HW15', type: 'assignment' as const, sourceKeys: ['brightspace:topic:15'] };
+    expect(assignmentLaunch(item)).toMatchObject({ url: topic, fastUrl: raw });
+    expect(assignmentLaunch({ ...item, launchUrl: 'https://external.example/d2l/lti/launch' })?.fastUrl).toBeUndefined();
+  });
+
+  it('verifies the exact row from a warm MyLab response and falls through when the assignment is absent', async () => {
+    const html = `<table class="assignement-list-table"><tr><td><div>12/31/26</div></td>
+      <th scope="row"><a href="javascript:doHomework(15, false, true)">Lesson 15</a></th></tr></table>`;
+    const fetchPage: typeof fetch = async () => new Response(html);
+    const parse = async (body: string) => parsePearson(body);
+    await expect(checkPearsonAccess('15', parse, fetchPage)).resolves.toBe('available');
+    await expect(checkPearsonAccess('16', parse, fetchPage)).resolves.toBeUndefined();
+  });
+
+  it('handles a Norton sociology chapter from an exact title or a unique assignment link', () => {
+    const url = new URL('https://digital.wwnorton.com/sociology');
+    document.body.innerHTML = '<main><a href="https://digital.wwnorton.com/activity/4">Chapter 4: Socialization</a></main>';
+    expect(exactAssignmentLink(document, url, 'InQuizitive: Chapter 4: Socialization')?.pathname).toBe('/activity/4');
+    document.querySelector('main')!.insertAdjacentHTML('beforeend', '<a href="https://digital.wwnorton.com/activity/5">Chapter 4: Socialization</a>');
+    expect(exactAssignmentLink(document, url, 'InQuizitive: Chapter 4: Socialization')).toBeUndefined();
+    document.body.innerHTML = '<main><h1>Chapter 4: Socialization</h1></main>';
+    expect(recognizesAssignment(document, new URL('https://digital.wwnorton.com/activity/4'), { title: 'InQuizitive: Chapter 4: Socialization' })).toBe(true);
+  });
+
+  it('discovers chapter assignments in an InQuizitive module while ignoring its home link', () => {
+    const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=soc';
+    const items = tocItems({ Modules: [{ Title: 'InQuizitive', Modules: [], Topics: [
+      { TopicId: 1, Title: 'Chapter 4: Socialization', Url },
+      { TopicId: 2, Title: 'InQuizitive Home', Url },
+    ] }] }, '42', 'https://purdue.brightspace.com');
+    expect(items.map((item) => item.sourceItemId)).toEqual(['topic:1']);
+  });
+  it('verifies exact assignment pages and rejects assignment lists, launchers and other homework', () => {
+    document.body.innerHTML = '<h1>PHYS HW15</h1>';
+    expect(recognizesAssignment(document, new URL('https://education.wiley.com/was/hw15'), { title: 'PHYS HW15' })).toBe(true);
+    expect(recognizesAssignment(document, new URL(wiley), { title: 'PHYS HW15' })).toBe(false);
+    expect(recognizesAssignment(document, new URL('https://education.wiley.com/was/hw14'), { title: 'PHYS HW14' })).toBe(false);
+  });
+
+  it('distinguishes a clickable past-due Pearson row from a closed one and a missing row', () => {
+    document.body.innerHTML = `<table class="assignement-list-table">
+      <tr><td><div class="past due">11/12/26</div></td>
+        <th scope="row"><a href="javascript:doHomework(15, false, true)">Lesson 15</a></th>
+        <td><div id="H_15_IVF_2_False"></div></td></tr>
+      <tr><td><div class="past due">11/10/26</div></td>
+        <th scope="row"><a class="plainlink">Lesson 14</a></th>
+        <td><div id="H_14_IVF_2_False"></div></td></tr></table>`;
+    expect(pearsonHomeworkAccess(document, '15')).toBe('available');
+    expect(pearsonHomeworkAccess(document, '14')).toBe('closed');
+    expect(pearsonHomeworkAccess(document, '16')).toBeUndefined();
+  });
   it('accepts only the requested homework action in a MyLab assignment row', () => {
     document.body.innerHTML = `<table class="assignement-list-table"><tr>
       <th scope="row"><i title="Homework"></i><a href="javascript:doHomework(15, false, true)">Lesson 15</a></th>

@@ -1,5 +1,8 @@
 import { platformByHost } from '../../core/platformRegistry';
 import { MAX_SESSION_HTML } from '../../connectors/pearson/sessionPage';
+import { pearsonHomeworkOverview } from '../../connectors/pearson/parse';
+import { launchStepFor, type LaunchStep } from '../../core/assignmentLaunch';
+import { assignmentDestination, isAssignmentPlatform, isWileyAssignmentPopup } from './assignment';
 import { BRIGHTSPACE_HOST, SIGN_IN, sessionDone } from '../hosts';
 import { isVisitMessage, stripUrl, type VisitMessage } from '../messages';
 import type { PageSample } from '../runner';
@@ -21,7 +24,7 @@ type Inner = VisitMessage | { type: 'visitListed'; listed: Listed[] };
 export interface FrameHost {
   visit(req: FrameVisitRequest): Promise<FrameResult>;
   onPost(e: { data: unknown; source: unknown; origin: string }): void;
-  onMessage(m: unknown): FrameConfig | null | undefined;
+  onMessage(m: unknown): FrameConfig | boolean | null | undefined;
   reset(): void;
 }
 
@@ -31,7 +34,8 @@ interface Visit {
   startedAt: number;
   helloMs: number;
   readMs: number;
-  nonces: Map<string, { direct: boolean }>;
+  nonces: Map<string, { direct: boolean; source: unknown; origin: string }>;
+  launchStep?: { step: LaunchStep; source: unknown; url: string };
   readStart?: number;
   timer?: ReturnType<typeof setTimeout>;
   finish(r: FrameResult['status'], extra?: Partial<FrameResult>): void;
@@ -47,6 +51,18 @@ interface Visit {
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isStrArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
+const PEARSON_STEPS: LaunchStep[] = ['pearson-gateway', 'pearson-assignments'];
+
+function fromLaunchWindow(source: unknown, launchedFrom: unknown): boolean {
+  let current = source as { parent?: unknown } | null;
+  for (let depth = 0; depth < MAX_DEPTH && current; depth++) {
+    if (current === launchedFrom) return true;
+    const parent = current.parent;
+    if (parent === current) return false;
+    current = parent as typeof current;
+  }
+  return false;
+}
 const isFoundShape = (v: unknown): boolean => {
   const o = v as { title?: unknown; dueAt?: unknown; evidence?: unknown } | null;
   return !!o && typeof o === 'object' && isStr(o.title) && isStr(o.dueAt) && isStr(o.evidence);
@@ -139,7 +155,8 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
       at = v.startedAt + v.helloMs + v.readMs;
     }
     // Progress may extend a multi-stage launcher, but never indefinitely.
-    at = Math.min(at, v.startedAt + (v.req.mode === 'session' ? 80_000 : 120_000));
+    const cap = v.req.mode === 'launch' ? 45_000 : v.req.mode === 'session' ? 80_000 : 120_000;
+    at = Math.min(at, v.startedAt + cap);
     v.timer = setTimeout(() => v.finish(status), Math.max(0, at - timers.now()));
   };
 
@@ -264,7 +281,7 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
       const hit = owner(e.source);
       if (!hit) return;
       const nonce = e.data.nonce;
-      hit.visit.nonces.set(nonce, { direct: hit.direct });
+      hit.visit.nonces.set(nonce, { direct: hit.direct, source: e.source, origin: e.origin });
       byNonce.set(nonce, hit.visit);
       try {
         (e.source as { postMessage(m: unknown, origin: string): void }).postMessage({ dueboard: 'ack', nonce }, e.origin);
@@ -277,16 +294,72 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
     },
 
     onMessage(m) {
-      const r = m as { type?: unknown; nonce?: unknown; message?: unknown } | null;
-      if (!r || typeof r !== 'object' || (r.type !== 'frameConfig' && r.type !== 'frameMessage') || typeof r.nonce !== 'string') return undefined;
+      const r = m as { type?: unknown; nonce?: unknown; message?: unknown; url?: unknown; step?: unknown; frameUrl?: unknown; access?: unknown; via?: unknown } | null;
+      if (!r || typeof r !== 'object' || typeof r.nonce !== 'string' ||
+        !['frameConfig', 'frameMessage', 'frameLaunchStep', 'frameLaunchReady', 'frameLaunchLink', 'framePearsonHomework'].includes(String(r.type))) return undefined;
       const v = byNonce.get(r.nonce);
       if (!v) return null;
       if (r.type === 'frameConfig') {
         // Sign-in visits may press one link too (Pearson's Assignments), which may open a new tab: it opens in the frame.
-        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || v.req.mode === 'session', titles: v.req.titles ?? [] };
+        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || v.req.mode === 'session', titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
+      }
+      const binding = v.nonces.get(r.nonce)!;
+      if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'frameLaunchLink' || r.type === 'framePearsonHomework') {
+        const launch = v.req.launch;
+        if (v.req.mode !== 'launch' || !launch) return false;
+        const raw = r.type === 'frameLaunchReady' ? r.url : r.frameUrl;
+        if (!isStr(raw) || !URL.canParse(raw)) return false;
+        const url = new URL(raw);
+        if (url.origin !== binding.origin || url.protocol !== 'https:') return false;
+        const previous = v.launchStep;
+        if (previous && !fromLaunchWindow(binding.source, previous.source)) return false;
+        if (r.type === 'frameLaunchLink') {
+          if (launch.pearsonId || !isStr(r.url) || !URL.canParse(r.url)) return false;
+          const destination = new URL(r.url);
+          if (destination.origin !== url.origin || destination.href === url.href || !assignmentDestination(destination)) return false;
+          if (r.via === 'wiley-popup') {
+            if (!previous || previous.source !== binding.source || previous.url !== url.href ||
+              !isWileyAssignmentPopup(url, destination)) return false;
+          } else if (r.via !== 'anchor' || !isAssignmentPlatform(url)) return false;
+          v.finish('assignment', { assignmentUrl: destination.href });
+          return true;
+        }
+        if (r.type === 'framePearsonHomework') {
+          if (!launch.pearsonId || !/^\d+$/.test(launch.pearsonId) || launchStepFor(url.href) !== 'pearson-homework') return false;
+          if (r.access === 'closed') v.finish('assignment_closed');
+          else if (r.access === 'available') {
+            v.finish('assignment', { assignmentUrl: pearsonHomeworkOverview(launch.pearsonId) });
+          } else return false;
+          return true;
+        }
+        if (r.type === 'frameLaunchReady') {
+          if (launch.pearsonId) return false;
+          if (!assignmentDestination(url)) return false;
+          if (previous && (stripUrl(previous.url) === stripUrl(url.href) ||
+            platformByHost(url.hostname)?.id !== platformByHost(new URL(previous.url).hostname)?.id)) return false;
+          v.finish('assignment', { assignmentUrl: url.href });
+          return true;
+        }
+        const step = launchStepFor(url.href) ?? (isAssignmentPlatform(url) ? 'open-assignment' : undefined);
+        if (!step || step !== r.step) return false;
+        if (launch.pearsonId) {
+          if (PEARSON_STEPS.indexOf(step) <= (previous ? PEARSON_STEPS.indexOf(previous.step) : -1)) return false;
+        } else {
+          if (!isAssignmentPlatform(url)) return false;
+          if (step === 'open-assignment') {
+            if (previous) return false;
+          } else if (step !== 'open-assignment-player' || previous?.step !== 'open-assignment' ||
+            platformByHost(new URL(previous.url).hostname)?.id !== 'wileyplus') return false;
+        }
+        v.launchStep = { step, source: binding.source, url: url.href };
+        v.clicked.push(step);
+        v.readMs = Math.max(v.readMs, 15_000);
+        v.readStart = timers.now();
+        arm(v);
+        return true;
       }
       const inner = checkInner(r.message);
-      if (inner) handle(v, v.nonces.get(r.nonce)!.direct, inner);
+      if (inner) handle(v, binding.direct, inner);
       return null;
     },
 
