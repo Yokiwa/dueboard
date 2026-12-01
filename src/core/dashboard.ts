@@ -134,8 +134,55 @@ function titlesMatch(a: string, b: string): boolean {
 
 const isCalendarOnly = (i: Item) => i.sourceKeys.every((k) => k.startsWith('brightspace:event:'));
 
-function isSameWork(a: Item, b: Item): boolean {
+/** A kind of graded work and its number: "HW14_due…", "HW 14 due…" and "Homework 14" all name homework 14. */
+const NUMBERED_WORK = /\b(hw|homework|assignments?|problem\s*sets?|psets?|labs?|quiz(?:zes)?|projects?|worksheets?|exercises?)\s*[-#:]?\s*(\d+)/i;
+const KINDS: [RegExp, string][] = [
+  [/^(hw|homework)$/, 'homework'],
+  [/^assignments?$/, 'assignment'],
+  [/^(problemsets?|psets?)$/, 'problem set'],
+  [/^labs?$/, 'lab'],
+  [/^quiz(zes)?$/, 'quiz'],
+  [/^projects?$/, 'project'],
+  [/^worksheets?$/, 'worksheet'],
+  [/^exercises?$/, 'exercise'],
+];
+/** A calendar entry and an assignment for the same numbered work may be dated this far apart (typed by hand). */
+const NUMBERED_MERGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** "homework 14" for "HW14_due_SAT_Dec_4 (5.3-5.4)", or null when the title names no numbered work. */
+function workNumber(title: string): string | null {
+  const m = NUMBERED_WORK.exec(title.replace(/_/g, ' '));
+  if (!m) return null;
+  const word = m[1]!.toLowerCase().replace(/\s+/g, '');
+  const kind = KINDS.find(([re]) => re.test(word))?.[1];
+  return kind ? `${kind} ${Number(m[2])}` : null;
+}
+
+/** Numbered work that exactly one item of its course (not counting calendar entries) carries, as "<course>|<work>". */
+function uniqueNumberedWork(items: Item[]): Set<string> {
+  const count = new Map<string, number>();
+  for (const i of items) {
+    const n = isCalendarOnly(i) ? null : workNumber(i.title);
+    if (n) count.set(`${i.courseId}|${n}`, (count.get(`${i.courseId}|${n}`) ?? 0) + 1);
+  }
+  return new Set([...count].filter(([, c]) => c === 1).map(([k]) => k));
+}
+
+/**
+ * An instructor's calendar entry for numbered work ("HW 14 due Sat. Dec. 5") is the assignment it names
+ * ("HW14_due_SAT_Dec_4 (5.3-5.4)"), however differently worded or dated by up to three days, when exactly one
+ * assignment of the course carries that number.
+ */
+function calendarEntryFor(a: Item, b: Item, unique: Set<string>): boolean {
+  if (isCalendarOnly(a) === isCalendarOnly(b)) return false;
+  const n = workNumber(a.title);
+  if (!n || n !== workNumber(b.title) || !unique.has(`${a.courseId}|${n}`)) return false;
+  return !a.dueAt || !b.dueAt || Math.abs(dueMs(a) - dueMs(b)) <= NUMBERED_MERGE_MS;
+}
+
+function isSameWork(a: Item, b: Item, unique: Set<string>): boolean {
   if (a.courseId !== b.courseId) return false;
+  if (calendarEntryFor(a, b, unique)) return true;
   // Two items from the same platform are different work (e.g. "Homework 3" vs "Homework 3 - Programming"),
   // except a Brightspace calendar event shadowing a real assignment/quiz.
   if (a.sources.some((s) => b.sources.includes(s)) && isCalendarOnly(a) === isCalendarOnly(b)) return false;
@@ -259,8 +306,9 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   raw.sort((a, b) => dueMs(a) - dueMs(b));
 
   const merged: Item[] = [];
+  const unique = uniqueNumberedWork(raw);
   for (const it of raw) {
-    const twin = merged.find((m) => isSameWork(m, it));
+    const twin = merged.find((m) => isSameWork(m, it, unique));
     if (twin) mergeInto(twin, it);
     else merged.push(it);
   }
