@@ -476,6 +476,59 @@ describe('undated content item vs dated calendar event', () => {
   });
 });
 
+describe('a calendar event naming the same numbered work as an assignment', () => {
+  // CHM 11510: the Achieve launch in Content and the instructor's own calendar entry for it, written differently.
+  const topic = item({ source: 'brightspace', sourceItemId: 'topic:22914467', sourceCourseId: '42', title: 'HW14_due_SAT_Dec_4 (5.3-5.4)', dueAt: iso('2026-12-04T23:59:00-05:00'), url: 'https://b/topic' });
+  const event = (p: Partial<RawItem> = {}) =>
+    item({ source: 'brightspace', sourceItemId: 'event:5393539', sourceCourseId: '42', title: 'HW 14 due Sat. Dec. 5', type: 'event', dueAt: null, url: 'https://b/event', ...p });
+  const build = (items: RawItem[]) => buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'CHM 11510', 'CHM 11510')], items) } }), now);
+
+  it('is one item, with the assignment date, title and link, when the event has no date', () => {
+    const d = build([topic, event()]);
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]).toMatchObject({ title: 'HW14_due_SAT_Dec_4 (5.3-5.4)', type: 'assignment', dueAt: iso('2026-12-04T23:59:00-05:00'), url: 'https://b/topic' });
+    expect(d.items[0]!.dueFrom).toBeUndefined();
+    expect(d.items[0]!.sourceKeys).toEqual(['brightspace:event:5393539', 'brightspace:topic:22914467']);
+  });
+
+  it('is one item, keeping the assignment date, when the event is dated a day later', () => {
+    const d = build([topic, event({ dueAt: iso('2026-12-05T23:59:00-05:00') })]);
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]).toMatchObject({ type: 'assignment', dueAt: iso('2026-12-04T23:59:00-05:00'), url: 'https://b/topic' });
+  });
+
+  it('is one item, keeping the assignment date, when the event is dated a day earlier', () => {
+    const d = build([topic, event({ dueAt: iso('2026-12-03T23:59:00-05:00') })]);
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]).toMatchObject({ type: 'assignment', dueAt: iso('2026-12-04T23:59:00-05:00'), url: 'https://b/topic' });
+  });
+
+  it('stays separate when the numbers differ', () => {
+    expect(build([topic, event({ title: 'HW 13 due Sat. Dec. 5' })]).items).toHaveLength(2);
+  });
+
+  it('stays separate when the kinds of work differ', () => {
+    expect(build([topic, event({ title: 'Quiz 14 on Sat. Dec. 5' })]).items).toHaveLength(2);
+  });
+
+  it('stays separate when two assignments carry that number', () => {
+    const programming = item({ source: 'brightspace', sourceItemId: 'dropbox:7', sourceCourseId: '42', title: 'HW 14 Programming', dueAt: iso('2026-12-04T23:59:00-05:00') });
+    expect(build([topic, programming, event()]).items).toHaveLength(3);
+  });
+
+  it('stays separate when the dates are more than three days apart', () => {
+    expect(build([topic, event({ dueAt: iso('2026-12-11T23:59:00-05:00') })]).items).toHaveLength(2);
+  });
+
+  it('stays separate in another course', () => {
+    const d = buildDashboard(
+      input({ snapshots: { brightspace: snap([bsCourse('42', 'CHM 11510', 'CHM 11510'), bsCourse('43', 'PHYS 17200', 'PHYS 17200')], [topic, event({ sourceCourseId: '43' })]) } }),
+      now,
+    );
+    expect(d.items).toHaveLength(2);
+  });
+});
+
 describe('Pearson', () => {
   const pearsonSnap = snap([{ source: 'pearson', sourceCourseId: '14285764', name: 'Pearson MyLab', code: null, url: 'https://mylab.pearson.com/Student/DoAssignments.aspx?view=all' }], [
     item({ source: 'pearson', sourceItemId: '729259669', sourceCourseId: '14285764', title: "Lesson 29- Section 17.4 - Green's Theorem", url: 'https://mylab.pearson.com/Student/DoAssignments.aspx?view=all' }),
