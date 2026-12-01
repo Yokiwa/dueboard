@@ -42,7 +42,7 @@ export interface Listed {
 }
 
 export interface FrameResult {
-  status: 'found' | 'checked' | 'none' | 'text' | 'landed' | 'blocked' | 'signed_out' | 'assignment';
+  status: 'found' | 'checked' | 'none' | 'text' | 'landed' | 'blocked' | 'signed_out' | 'assignment' | 'assignment_closed';
   /** The verified destination, returned only to the user-initiated launcher. */
   assignmentUrl?: string;
   host?: string;
@@ -70,6 +70,7 @@ export type ReaderMessage =
   | { type: 'frameConfig'; nonce: string }
   | { type: 'frameLaunchStep'; nonce: string; step: LaunchStep; frameUrl: string }
   | { type: 'frameLaunchReady'; nonce: string; url: string }
+  | { type: 'framePearsonHomework'; nonce: string; frameUrl: string; access: 'available' | 'closed' }
   | { type: 'frameMessage'; nonce: string; message: VisitMessage | { type: 'visitListed'; listed: Listed[] } };
 
 const NONCE = /^[0-9a-f]{32}$/;
@@ -83,7 +84,7 @@ export const isReaderMessage = (v: unknown): v is ReaderMessage => {
   const o = v as { type?: unknown; nonce?: unknown; message?: unknown } | null;
   if (!o || typeof o !== 'object' || typeof o.nonce !== 'string' || !NONCE.test(o.nonce)) return false;
   if (o.type === 'frameConfig') return true;
-  if (o.type === 'frameLaunchStep' || o.type === 'frameLaunchReady') return true;
+  if (o.type === 'frameLaunchStep' || o.type === 'frameLaunchReady' || o.type === 'framePearsonHomework') return true;
   return o.type === 'frameMessage' && !!o.message && typeof o.message === 'object' && typeof (o.message as { type?: unknown }).type === 'string';
 };
 

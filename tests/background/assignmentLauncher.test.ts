@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assignmentButton, pearsonHomework } from '../../src/background/assignmentControls';
+import { assignmentButton, pearsonHomework, pearsonHomeworkAccess } from '../../src/background/assignmentControls';
 import { recognizesAssignment } from '../../src/visits/frame/assignment';
 
 const topic = 'https://purdue.brightspace.com/d2l/le/content/42/viewContent/15/View';
@@ -13,9 +13,19 @@ describe('supported homework controls', () => {
     expect(recognizesAssignment(document, new URL('https://education.wiley.com/was/hw15'), { title: 'PHYS HW15' })).toBe(true);
     expect(recognizesAssignment(document, new URL(wiley), { title: 'PHYS HW15' })).toBe(false);
     expect(recognizesAssignment(document, new URL('https://education.wiley.com/was/hw14'), { title: 'PHYS HW14' })).toBe(false);
-    const request = { title: 'Lesson 29', pearsonId: '729259669' };
-    expect(recognizesAssignment(document, new URL('https://mylab.pearson.com/player?assignmentId=729259669'), request)).toBe(true);
-    expect(recognizesAssignment(document, new URL('https://mylab.pearson.com/Student/DoAssignments.aspx?assignmentId=729259669'), request)).toBe(false);
+  });
+
+  it('distinguishes a clickable past-due Pearson row from a closed one and a missing row', () => {
+    document.body.innerHTML = `<table class="assignement-list-table">
+      <tr><td><div class="past due">11/12/26</div></td>
+        <th scope="row"><a href="javascript:doHomework(15, false, true)">Lesson 15</a></th>
+        <td><div id="H_15_IVF_2_False"></div></td></tr>
+      <tr><td><div class="past due">11/10/26</div></td>
+        <th scope="row"><a class="plainlink">Lesson 14</a></th>
+        <td><div id="H_14_IVF_2_False"></div></td></tr></table>`;
+    expect(pearsonHomeworkAccess(document, '15')).toBe('available');
+    expect(pearsonHomeworkAccess(document, '14')).toBe('closed');
+    expect(pearsonHomeworkAccess(document, '16')).toBeUndefined();
   });
   it('accepts only the requested homework action in a MyLab assignment row', () => {
     document.body.innerHTML = `<table class="assignement-list-table"><tr>

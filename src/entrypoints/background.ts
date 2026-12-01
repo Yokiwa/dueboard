@@ -168,6 +168,7 @@ export default defineBackground({
             token: crypto.randomUUID(), mode: 'launch', url: launch.url, readMs: 15_000, helloMs: 10_000,
             launch: { title: item.title, pearsonId: launch.pearsonId },
           });
+          if (result.status === 'assignment_closed') return 'closed';
           if (result.status !== 'assignment' || !result.assignmentUrl) return false;
           await browser.tabs.create({ url: result.assignmentUrl });
           return true;

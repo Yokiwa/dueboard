@@ -50,7 +50,7 @@ interface Visit {
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isStrArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
-const PEARSON_STEPS: LaunchStep[] = ['pearson-gateway', 'pearson-assignments', 'pearson-homework'];
+const PEARSON_STEPS: LaunchStep[] = ['pearson-gateway', 'pearson-assignments'];
 
 function fromLaunchWindow(source: unknown, launchedFrom: unknown): boolean {
   let current = source as { parent?: unknown } | null;
@@ -293,9 +293,9 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
     },
 
     onMessage(m) {
-      const r = m as { type?: unknown; nonce?: unknown; message?: unknown; url?: unknown; step?: unknown; frameUrl?: unknown } | null;
+      const r = m as { type?: unknown; nonce?: unknown; message?: unknown; url?: unknown; step?: unknown; frameUrl?: unknown; access?: unknown } | null;
       if (!r || typeof r !== 'object' || typeof r.nonce !== 'string' ||
-        !['frameConfig', 'frameMessage', 'frameLaunchStep', 'frameLaunchReady'].includes(String(r.type))) return undefined;
+        !['frameConfig', 'frameMessage', 'frameLaunchStep', 'frameLaunchReady', 'framePearsonHomework'].includes(String(r.type))) return undefined;
       const v = byNonce.get(r.nonce);
       if (!v) return null;
       if (r.type === 'frameConfig') {
@@ -303,20 +303,31 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
         return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || v.req.mode === 'session', titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
       }
       const binding = v.nonces.get(r.nonce)!;
-      if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady') {
+      if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'framePearsonHomework') {
         const launch = v.req.launch;
         if (v.req.mode !== 'launch' || !launch) return false;
-        const raw = r.type === 'frameLaunchStep' ? r.frameUrl : r.url;
+        const raw = r.type === 'frameLaunchReady' ? r.url : r.frameUrl;
         if (!isStr(raw) || !URL.canParse(raw)) return false;
         const url = new URL(raw);
         if (url.origin !== binding.origin || url.protocol !== 'https:') return false;
         const previous = v.launchStep;
         if (previous && !fromLaunchWindow(binding.source, previous.source)) return false;
+        if (r.type === 'framePearsonHomework') {
+          if (!launch.pearsonId || !/^\d+$/.test(launch.pearsonId) || launchStepFor(url.href) !== 'pearson-homework') return false;
+          if (r.access === 'closed') v.finish('assignment_closed');
+          else if (r.access === 'available') {
+            const destination = new URL('/Student/IntegratedAssignmentOverview.aspx', 'https://mylab.pearson.com');
+            destination.searchParams.set('homeworkId', launch.pearsonId);
+            v.finish('assignment', { assignmentUrl: destination.href });
+          } else return false;
+          return true;
+        }
         if (r.type === 'frameLaunchReady') {
-          const finalSteps = launch.pearsonId ? ['pearson-homework'] : ['open-assignment', 'open-assignment-player'];
+          if (launch.pearsonId) return false;
+          const finalSteps = ['open-assignment', 'open-assignment-player'];
           if (!previous || !finalSteps.includes(previous.step) || stripUrl(previous.url) === stripUrl(url.href) ||
-            !assignmentDestination(url, launch)) return false;
-          if (!launch.pearsonId && platformByHost(url.hostname)?.id !== platformByHost(new URL(previous.url).hostname)?.id) return false;
+            !assignmentDestination(url)) return false;
+          if (platformByHost(url.hostname)?.id !== platformByHost(new URL(previous.url).hostname)?.id) return false;
           v.finish('assignment', { assignmentUrl: url.href });
           return true;
         }

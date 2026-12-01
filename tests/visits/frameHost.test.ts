@@ -41,6 +41,20 @@ describe('frame host', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it.each(['available', 'closed'] as const)('resolves a Pearson homework that is %s from the exact MyLab row', async (access) => {
+    const { host, child, hello, iframes } = setup();
+    const origin = 'https://mylab.pearson.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'Lesson 29', pearsonId: '729260160' } }));
+    hello(child(), n(1), origin);
+    const sendAccess = (path: string) => host.onMessage({ type: 'framePearsonHomework', nonce: n(1), frameUrl: origin + path, access });
+    expect(sendAccess('/Student/Home.aspx')).toBe(false);
+    expect(sendAccess('/Student/DoAssignments.aspx?view=all')).toBe(true);
+    await expect(result).resolves.toMatchObject(access === 'closed' ? { status: 'assignment_closed' } : {
+      status: 'assignment', assignmentUrl: origin + '/Student/IntegratedAssignmentOverview.aspx?homeworkId=729260160',
+    });
+    expect(iframes()).toHaveLength(0);
+  });
+
   it('hands off a Wiley assignment only after its launcher was followed in the same frame or a child', async () => {
     const { host, child, hello, iframes } = setup();
     const origin = 'https://education.wiley.com';

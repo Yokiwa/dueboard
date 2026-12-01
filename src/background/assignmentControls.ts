@@ -19,9 +19,25 @@ export function pearsonHomework(doc: Document, id: string): Control | undefined 
   const matches = links.filter((link) => {
     const action = link.getAttribute('href')?.match(/^javascript:\s*doHomework\((\d+)(?:\s*,\s*(?:true|false))*\s*\)\s*;?$/i);
     const kind = link.closest('th')?.querySelector('i[title]')?.getAttribute('title');
-    return action?.[1] === id && (!kind || /^homework$/i.test(kind)) && usable(link);
+    const href = link.getAttribute('href');
+    const url = href && URL.canParse(href, 'https://mylab.pearson.com') ? new URL(href, 'https://mylab.pearson.com') : null;
+    const overview = url?.origin === 'https://mylab.pearson.com' &&
+      url.pathname.toLowerCase() === '/student/integratedassignmentoverview.aspx' && url.searchParams.get('homeworkId') === id;
+    return (action?.[1] === id || overview) && (!kind || /^homework$/i.test(kind)) && usable(link);
   });
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function pearsonHomeworkAccess(doc: Document, id: string): 'available' | 'closed' | undefined {
+  if (!/^\d+$/.test(id)) return;
+  if (pearsonHomework(doc, id)) return 'available';
+  for (const table of doc.querySelectorAll(PEARSON_TABLE)) {
+    for (const score of table.querySelectorAll(`[id^="H_${id}_"]`)) {
+      const row = score.closest('tr');
+      const title = row?.querySelector('th[scope="row"] a');
+      if (row?.querySelector('td .past') && title && !title.hasAttribute('href')) return 'closed';
+    }
+  }
 }
 
 export function assignmentButton(doc: Document, url: URL): Control | undefined {
@@ -42,11 +58,9 @@ export function assignmentButton(doc: Document, url: URL): Control | undefined {
   return buttons.length === 1 ? buttons[0] : undefined;
 }
 
-export function launchControl(doc: Document, url: URL, step: LaunchStep, pearsonId?: string): HTMLElement | undefined {
+export function launchControl(doc: Document, url: URL, step: LaunchStep): HTMLElement | undefined {
   if (step === 'pearson-gateway' || step === 'pearson-assignments') {
     return sessionStep(doc, 'pearson', url.hostname, url.pathname)?.element;
   }
-  return step === 'pearson-homework'
-    ? (pearsonId ? pearsonHomework(doc, pearsonId) : undefined)
-    : assignmentButton(doc, url);
+  if (step !== 'pearson-homework') return assignmentButton(doc, url);
 }

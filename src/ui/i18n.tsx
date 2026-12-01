@@ -41,6 +41,7 @@ const messages = {
   'banner.submit': 'Open',
   'assignment.opening': (v: Vars) => `Opening ${v.title}…`,
   'assignment.manual': 'This assignment needs to be opened manually.',
+  'assignment.closed': 'This homework is closed in Pearson.',
   'assignment.continue': 'Open manually',
   'assignment.dismiss': 'Dismiss',
   'banner.done': '✓ Done',
