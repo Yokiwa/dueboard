@@ -72,3 +72,22 @@ describe('parseDueText', () => {
     expect(parseDueText('Available until Nov 20', now)).toBeNull();
   });
 });
+
+describe('platform deadline evidence', () => {
+  it.each([
+    ['2026-11-10T23:59', local(2026, 11, 10)],
+    ['2026-11-10T23:59Z', '2026-11-10T23:59:00.000Z'],
+    ['2026-11-10T23:59:30.125-05:00', '2026-11-11T04:59:30.125Z'],
+    ['2026-11-10T00:15:00+05:30', '2026-11-09T18:45:00.000Z'],
+  ])('reads all of %s including its zone', (stamp, iso) => {
+    expect(findDueMatches('Due: ' + stamp, now)[0]).toMatchObject({ dueAt: iso, hasTime: true, text: 'Due: ' + stamp });
+  });
+  it('does not copy a closing date into an unresolved due date', () => {
+    const line = 'Due: TBD · Available until Nov 20 11:59 PM';
+    expect(findDueMatches(line, now).map(m => m.label)).toEqual(['until']);
+    expect(parseDueText(line, now)).toBeNull();
+  });
+  it('allows a date after each of two equivalent labels', () => {
+    expect(parseDueText('Due date (deadline): Nov 10', now)).toBe(local(2026, 11, 10));
+  });
+});

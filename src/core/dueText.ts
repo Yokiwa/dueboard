@@ -33,6 +33,7 @@ const WD = String.raw`(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?`;
 const MON = String.raw`(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?`;
 interface Shape {
   re: RegExp;
+  timestamp?: boolean;
   /** → [year | null, month 0-11, day] */
   read(m: RegExpExecArray): [number | null, number, number];
 }
@@ -48,6 +49,12 @@ const SHAPES: Shape[] = [
   {
     re: new RegExp(String.raw`\b${WD}(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b`, 'gi'),
     read: (m) => [fullYear(m[3]), Number(m[1]) - 1, Number(m[2])],
+  },
+  // An ISO timestamp is one token: preserve its seconds, fractional seconds and UTC offset.
+  {
+    re: /\b(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?(?![\w:+-]|\.\d)/gi,
+    timestamp: true,
+    read: (m) => [Number(m[1]), Number(m[2]) - 1, Number(m[3])],
   },
   // 2026-11-10
   { re: /\b(\d{4})-(\d{2})-(\d{2})\b/g, read: (m) => [Number(m[1]), Number(m[2]) - 1, Number(m[3])] },
@@ -81,6 +88,10 @@ export function findDate(text: string, now: Date, opts: DateOpts = {}): FoundDat
   }
   if (!best) return null;
   const { m, shape } = best;
+  if (shape.timestamp) {
+    const instant = Date.parse(m[0]);
+    return Number.isFinite(instant) ? { iso: new Date(instant).toISOString(), index: m.index, length: m[0].length, hasTime: true } : null;
+  }
   const [year, month, day] = shape.read(m);
   let end = m.index + m[0].length;
 
@@ -139,6 +150,8 @@ const LABELS: [RegExp, DueLabel][] = [
 const MAX_GAP = 40;
 const BREAK = /[.|\n](?:\s|$)|\|/;
 
+const isDueLabel = (label: DueLabel) => label === 'due' || label === 'deadline';
+
 /** Every labeled date in a block of text, in reading order. */
 export function findDueMatches(text: string, now: Date): DueMatch[] {
   const out: (DueMatch & { at: number })[] = [];
@@ -149,6 +162,11 @@ export function findDueMatches(text: string, now: Date): DueMatch[] {
       const window = text.slice(after, after + MAX_GAP + 60);
       const found = findDate(window, now);
       if (!found || found.index > MAX_GAP || BREAK.test(window.slice(0, found.index))) continue;
+      const gap = window.slice(0, found.index);
+      // A neighboring availability label owns its own date. "Due" and "deadline" can name the same date.
+      if (LABELS.some(([pattern, other]) =>
+        other !== label && !(isDueLabel(label) && isDueLabel(other)) && gap.search(pattern) >= 0,
+      )) continue;
       const raw = text.slice(m.index, after + found.index + found.length).replace(/\s+/g, ' ').trim();
       out.push({ label, dueAt: found.iso, text: raw.length > 120 ? `${raw.slice(0, 119)}…` : raw, hasTime: found.hasTime, at: m.index });
     }
