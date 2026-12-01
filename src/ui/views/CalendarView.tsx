@@ -50,25 +50,33 @@ function MeetingBlock({ placed, course, from }: { placed: PlacedMeeting; course:
   const { meeting, top, height, col, cols } = placed;
   const range = timeRange(meeting.startAt, meeting.endAt);
   const label = course ? `${course.code} · ${meeting.title}` : meeting.title;
-  return (
-    <a
-      href={meeting.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-kind="meeting"
-      title={`${label} · ${range}`}
-      className="db-press absolute flex flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-db-text no-underline hover:brightness-95"
-      style={{
-        top: `${(top - from * 60) * PX_PER_MIN}px`,
-        height: `${height * PX_PER_MIN}px`,
-        left: `calc(${(col / cols) * 100}% + 2px)`,
-        width: `calc(${100 / cols}% - 4px)`,
-        borderLeftColor: course?.color,
-        background: course?.color ? `color-mix(in srgb, ${course.color} 18%, var(--color-db-surface))` : undefined,
-      }}
-    >
+  const title = [label, range, meeting.location, meeting.instructors?.join('; ')].filter(Boolean).join(' · ');
+  const className = 'db-press absolute flex flex-col overflow-hidden rounded-md border-l-[3px] border-db-border px-1.5 py-1 text-db-text no-underline hover:brightness-95';
+  const style = {
+    top: `${(top - from * 60) * PX_PER_MIN}px`,
+    height: `${height * PX_PER_MIN}px`,
+    left: `calc(${(col / cols) * 100}% + 2px)`,
+    width: `calc(${100 / cols}% - 4px)`,
+    borderLeftColor: course?.color,
+    background: course?.color ? `color-mix(in srgb, ${course.color} 18%, var(--color-db-surface))` : 'var(--color-db-subtle)',
+  };
+  const body = (
+    <>
       <span className="truncate caption-4 leading-tight">{label}</span>
       {height >= 36 && <span className="truncate font-mono caption-5 text-db-muted tabular-nums">{range}</span>}
+      {meeting.location && height >= 52 && <span className="truncate caption-5 text-db-muted">{meeting.location}</span>}
+    </>
+  );
+  if (!meeting.url) {
+    return (
+      <span data-kind="meeting" title={title} className={className} style={style}>
+        {body}
+      </span>
+    );
+  }
+  return (
+    <a href={meeting.url} target="_blank" rel="noopener noreferrer" data-kind="meeting" title={title} className={className} style={style}>
+      {body}
     </a>
   );
 }

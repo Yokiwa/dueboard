@@ -29,6 +29,8 @@ import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
 import { isOwnPageSender } from '../visits/frame/probe';
 import { beginLogin, beginLoginNewTab, onTabUpdated } from '../background/login';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
+import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
+import { TIMETABLE_ORIGIN } from '../core/platformRegistry';
 
 const ALARM = 'dueboard-sync';
 
@@ -39,6 +41,14 @@ const CONNECTORS: Record<SourceId, () => Connector> = {
   brightspace: () => createBrightspaceConnector({ completion: knownCompletion }),
   gradescope: () => createGradescopeConnector({ parser: parsers.gradescope }),
   pearson: () => createPearsonConnector({ parse: parsers.pearson, completion: knownCompletion }),
+};
+/** The class schedule, read from Purdue's Timetabling with the student's MyPurdue sign-in. */
+const scheduleDeps: ScheduleDeps = {
+  load: loadStore,
+  save: (patch) => patchStore(patch),
+  fetch: (...args) => fetch(...args),
+  allowed: () => browser.permissions.contains({ origins: [TIMETABLE_ORIGIN] }).catch(() => false),
+  now: () => new Date(),
 };
 const visitApi = createBrowserVisitApi();
 const frameApi = createFrameApi();
@@ -56,6 +66,8 @@ const syncNow = (trigger: Trigger = 'auto') => {
           const report = await syncWithDiscovery(loadStore, (ids) => ids.map((id) => CONNECTORS[id]()), (cs) => runSync(cs));
           // What the sources said about each item is kept across syncs.
           await recordCompletion(loadStore, patchStore, new Date()).catch((e: unknown) => console.warn('DueBoard: could not keep completion', e));
+          // The class schedule from MyPurdue, at most once a day (room changes, cancellations, next term).
+          await refreshSchedule(scheduleDeps).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
           return report;
         },
         // The dashboard's status line for the whole run, also for a run it didn't start (install, alarm, sign-in).
@@ -153,6 +165,10 @@ export default defineBackground({
       dashboardUrl: browser.runtime.getURL('/dashboard.html') + '?start=1',
     }).catch(() => undefined);
   });
+  // The student is on Purdue's Timetabling (signed in for sure): a good moment to read the class schedule.
+  browser.tabs.onUpdated.addListener((_tabId, info, tab) => {
+    if (info.status === 'complete' && isTimetablePage(tab.url)) void refreshSchedule(scheduleDeps, 'visit').catch(() => undefined);
+  });
   browser.tabs.onRemoved.addListener((tabId) => {
     void getLoginTab().then((t) => (t?.id === tabId ? setLoginTab(null) : undefined)).catch(() => undefined);
   });
@@ -221,6 +237,11 @@ export default defineBackground({
       const tabId = sender?.tab?.id;
       if (tabId !== undefined) return beginLogin(tabId, loginDeps);
       return beginLoginNewTab({ signedIn: loginDeps.signedIn, createTab: (url) => browser.tabs.create({ url }), remember: loginDeps.remember });
+    },
+    // Settings: read the class schedule now (Update now, or the schedule was just turned on).
+    refreshSchedule: async (_msg, sender) => {
+      if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
+      return refreshSchedule(scheduleDeps, 'now');
     },
     probe: () => probe(),
     collectFixtures: () => collectFixtures(),

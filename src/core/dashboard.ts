@@ -3,6 +3,7 @@ import { platformById } from './platformRegistry';
 import { findDueMatches } from './dueText';
 import { extractCourseCode, normalizeTitle, stripDueSuffix } from './courseCode';
 import { classifyLink } from './links';
+import { mergeMeetings, scheduleMeetings } from '../schedule/meetings';
 import type {
   Course,
   CourseLink,
@@ -31,6 +32,8 @@ export interface DashboardInput {
   captured?: StoreShape['captured'];
   /** Whether each item was handed in, as learned over syncs (1.5.0). */
   completion?: StoreShape['completion'];
+  /** The student's class schedule (calendar only). */
+  classSchedule?: StoreShape['classSchedule'];
 }
 export interface Dashboard {
   courses: Course[];
@@ -377,7 +380,7 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
     meetings.push({ id: `brightspace:${m.sourceId}`, courseId: cid, title: m.title, startAt: m.startAt, endAt: m.endAt, url: m.url });
   }
   meetings.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-  return { courses, items, links, nextDue, meetings };
+  return { courses, items, links, nextDue, meetings: mergeMeetings(meetings, scheduleMeetings(input.classSchedule, [...all.values()])) };
 }
 
 /** Pending (not done, not submitted) items due in the next 48 hours / next 7 days. Overdue items are not counted. */

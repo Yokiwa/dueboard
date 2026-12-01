@@ -154,3 +154,15 @@ describe('CalendarView: class meetings (issue #29)', () => {
     expect(screen.queryByText(/Lec21/)).toBeNull();
   });
 });
+
+describe('CalendarView: class schedule meetings', () => {
+  it('shows the room and, without a page to open, is not a link', () => {
+    const lab = { id: 'schedule:1:x', courseId: '', title: 'EAPS 10000 Lab', startAt: '2026-11-05T13:30:00-05:00', endAt: '2026-11-05T15:20:00-05:00', url: '', location: 'HAMP 2201' };
+    renderIn('en', <CalendarView dashboard={dash({ ...d, meetings: [lab] })} now={NOW} />);
+    const grid = screen.getByRole('row', { name: 'Classes' });
+    const block = within(grid).getByText('EAPS 10000 Lab').closest('[data-kind="meeting"]')!;
+    expect(block.tagName).toBe('SPAN');
+    expect(block.getAttribute('title')).toBe('EAPS 10000 Lab · 1:30–3:20 PM · HAMP 2201');
+    expect(within(block as HTMLElement).getByText('HAMP 2201')).toBeTruthy();
+  });
+});

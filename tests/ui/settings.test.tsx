@@ -107,3 +107,57 @@ describe('Settings', () => {
     await waitFor(async () => expect((await loadStore()).settings.visits).toBe('off'));
   });
 });
+
+describe('Settings: class schedule', () => {
+  const FEED = 'https://timetable.mypurdue.purdue.edu/Timetabling/export?output=events.ics&type=person&e:flag=All%20Sessions';
+  const ev = { uid: '1', summary: 'CS 18000 Lec', start: { wall: { y: 2026, mo: 9, d: 1, h: 9, mi: 30, s: 0 }, tz: null, allDay: false }, minutes: 50, exdates: [] };
+  beforeEach(async () => {
+    fakeBrowser.reset();
+    vi.spyOn(browser.runtime, 'getManifest').mockReturnValue({ version: '1.0.0' } as never);
+    await seed();
+  });
+
+  it('is on by default and says when the first read will happen', async () => {
+    render(<Settings />);
+    expect(((await screen.findByRole('checkbox', { name: /class schedule from MyPurdue/ })) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText('Your schedule will be read on the next sync.')).toBeTruthy();
+  });
+
+  it('shows what was read, and reads again on Update now', async () => {
+    await patchStore({ classSchedule: { url: FEED, readAt: new Date(Date.now() - 2 * 3600_000).toISOString(), events: [ev] } });
+    const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ ok: true, count: 1 } as never);
+    render(<Settings />);
+    expect(await screen.findByText('1 class · Sep 1 – Sep 1 · updated 2 h ago')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'refreshSchedule' }));
+  });
+
+  it('when MyPurdue needs a sign-in, offers to open the Scheduling Assistant', async () => {
+    await patchStore({ classSchedule: { url: FEED, readAt: '', events: [], error: { at: new Date().toISOString(), reason: 'signed_out' } } });
+    const create = vi.spyOn(browser.tabs, 'create').mockResolvedValue({} as never);
+    render(<Settings />);
+    expect(await screen.findByText(/MyPurdue needs you to sign in/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Scheduling Assistant' }));
+    expect(create).toHaveBeenCalledWith({ url: 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning' });
+  });
+
+  it('keeps showing the classes when only the last update failed', async () => {
+    await patchStore({ classSchedule: { url: FEED, readAt: new Date(Date.now() - 26 * 3600_000).toISOString(), events: [ev], error: { at: new Date().toISOString(), reason: 'network' } } });
+    render(<Settings />);
+    expect(await screen.findByText(/1 class · Sep 1/)).toBeTruthy();
+    expect(screen.getByText(/Last update failed: Couldn't reach MyPurdue/)).toBeTruthy();
+  });
+
+  it('turning it off forgets the schedule; turning it on reads it', async () => {
+    await patchStore({ classSchedule: { url: FEED, readAt: new Date().toISOString(), events: [ev] } });
+    const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ skipped: true } as never);
+    render(<Settings />);
+    const box = await screen.findByRole('checkbox', { name: /class schedule from MyPurdue/ });
+    fireEvent.click(box);
+    await waitFor(async () => expect((await loadStore()).classSchedule).toBeUndefined());
+    expect((await loadStore()).settings.schedule).toBe(false);
+    fireEvent.click(box);
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'refreshSchedule' }));
+    expect((await loadStore()).settings.schedule).toBe(true);
+  });
+});

@@ -194,6 +194,20 @@ const messages = {
   'syllabus.hideLabel': 'Hide',
   'syllabus.from': (v: Vars) => `From ${v.source}: '${v.excerpt}'`,
   'syllabus.unreadable': "Syllabus couldn't be read",
+  'schedule.title': 'Class schedule',
+  'schedule.toggle': 'Show my class schedule from MyPurdue in the calendar',
+  'schedule.hint': "DueBoard reads your classes, rooms and instructors from MyPurdue in the background, with your MyPurdue sign-in, about once a day. Next semester's classes show up on their own once you're registered.",
+  'schedule.status': (v: Vars) => `${v.n} ${v.n === 1 ? 'class' : 'classes'}${v.range ? ` · ${v.range}` : ''} · updated ${v.ago}`,
+  'schedule.none': (v: Vars) => `No classes in your MyPurdue schedule yet · checked ${v.ago}`,
+  'schedule.waiting': 'Your schedule will be read on the next sync.',
+  'schedule.stale': (v: Vars) => `Last update failed: ${v.reason}`,
+  'schedule.update': 'Update now',
+  'schedule.updating': 'Updating…',
+  'schedule.signIn': 'Open Scheduling Assistant',
+  'schedule.error.no_access': "DueBoard doesn't have access to timetable.mypurdue.purdue.edu. Allow it from the banner on the dashboard.",
+  'schedule.error.network': "Couldn't reach MyPurdue. DueBoard will try again later.",
+  'schedule.error.signed_out': 'MyPurdue needs you to sign in. Open the Scheduling Assistant once and DueBoard will read your schedule.',
+  'schedule.error.not_calendar': "MyPurdue didn't return your schedule. DueBoard will try again later.",
 } satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof messages;

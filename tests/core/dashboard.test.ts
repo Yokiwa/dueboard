@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildDashboard, dueCounts, PALETTE, type DashboardInput } from '../../src/core/dashboard';
-import type { RawCourse, RawItem, RawMeeting, Snapshot, UserState } from '../../src/core/types';
+import type { ClassSchedule, RawCourse, RawItem, RawMeeting, Snapshot, UserState } from '../../src/core/types';
+import type { IcsEvent } from '../../src/schedule/ics';
 
 const now = new Date('2026-11-04T12:00:00-05:00');
 const iso = (s: string) => new Date(s).toISOString();
@@ -878,5 +879,69 @@ describe('buildDashboard — class meetings (issue #29)', () => {
 
   it('a store without meetings gives an empty list', () => {
     expect(buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'CS 18000')]) } }), now).meetings).toEqual([]);
+  });
+});
+
+describe('buildDashboard — class schedule', () => {
+  const EST = 'America/Indiana/Indianapolis';
+  const event = (uid: string, summary: string, d: number, h: number, extra: Partial<IcsEvent> = {}): IcsEvent => ({
+    uid, summary, start: { wall: { y: 2026, mo: 11, d, h, mi: 30, s: 0 }, tz: EST, allDay: false }, minutes: 50, exdates: [], ...extra,
+  });
+  const schedule = (events: IcsEvent[]): ClassSchedule => ({ url: 'https://timetable.example.edu/calendar?q=x', events, readAt: now.toISOString() });
+  const courses = [bsCourse('42', 'CS 18000', 'CS 18000'), bsCourse('43', 'MA 26100', 'MA 26100')];
+  const build = (events: IcsEvent[], p: { meetings?: RawMeeting[]; userState?: UserState } = {}) =>
+    buildDashboard(input({ snapshots: { brightspace: { ...snap(courses), meetings: p.meetings ?? [] } }, userState: p.userState ?? emptyUser(), classSchedule: schedule(events) }), now);
+
+  it("shows each class in its course's color, opening the course, with the code taken out of the title", () => {
+    const d = build([event('1', 'CS 18000 Lec 001', 5, 9, { location: 'WALC 1055' })]);
+    expect(d.meetings).toEqual([
+      { id: 'schedule:1:2026-11-05T14:30:00.000Z', courseId: 'brightspace:42', title: 'Lec 001', startAt: '2026-11-05T14:30:00.000Z', endAt: '2026-11-05T15:20:00.000Z', url: 'https://purdue.brightspace.com/d2l/home/42', location: 'WALC 1055' },
+    ]);
+    expect(d.items).toEqual([]);
+  });
+
+  it('leaves out free time the student blocked in the Scheduling Assistant (it has no name)', () => {
+    expect(build([event('ft', '', 5, 12)]).meetings).toEqual([]);
+  });
+
+  it("matches Purdue's Timetabling names to the course and names each meeting by its kind", () => {
+    const d = build([
+      event('1', 'MA 26100HDPT 23266-300', 5, 9, { description: 'Recitation\nSmith, Jane' }),
+      event('2', 'TDM 10100 32120-LC6*', 5, 13, { description: 'Lecture' }),
+    ]);
+    expect(d.meetings.map((m) => [m.courseId, m.title, m.instructors])).toEqual([
+      ['brightspace:43', 'Recitation', ['Smith, Jane']],
+      ['', 'TDM 10100 Lecture', undefined],
+    ]);
+  });
+
+  it('keeps the instructors', () => {
+    expect(build([event('1', 'CS 18000 Lec 001', 5, 9, { instructors: ['Turkstra, Jeffrey'] })]).meetings[0]!.instructors).toEqual(['Turkstra, Jeffrey']);
+  });
+
+  it('expands weekly classes', () => {
+    const d = build([event('1', 'MA 26100 Rec 012', 2, 13, { rule: { freq: 'WEEKLY', interval: 1, byDay: [1, 3], count: 4 } })]);
+    expect(d.meetings.map((m) => m.startAt.slice(0, 10))).toEqual(['2026-11-02', '2026-11-04', '2026-11-09', '2026-11-11']);
+    expect(d.meetings.every((m) => m.courseId === 'brightspace:43')).toBe(true);
+  });
+
+  it('keeps a class no course matches under its own name, and leaves out classes of hidden courses', () => {
+    const userState = { ...emptyUser(), hidden: { 'brightspace:43': true as const } };
+    const d = build([event('1', 'EAPS 10000 Lab', 5, 15, { url: 'https://catalog.example.edu/eaps' }), event('2', 'MA 26100 Lec', 5, 11)], { userState });
+    expect(d.meetings).toEqual([expect.objectContaining({ courseId: '', title: 'EAPS 10000 Lab', url: 'https://catalog.example.edu/eaps' })]);
+  });
+
+  it("drops a Brightspace lecture that is the same class as a scheduled one, and keeps the others", () => {
+    const lec = (id: string, ou: string, startAt: string, endAt: string): RawMeeting => ({
+      source: 'brightspace', sourceId: `event:${id}`, sourceCourseId: ou, title: `Lec${id}`, startAt, endAt, url: `https://purdue.brightspace.com/d2l/le/calendar/${ou}`,
+    });
+    const d = build([event('1', 'CS 18000 Lec 001', 5, 9)], {
+      meetings: [
+        lec('21', '42', '2026-11-05T14:30:00.000Z', '2026-11-05T15:20:00.000Z'), // same class
+        lec('22', '42', '2026-11-06T14:30:00.000Z', '2026-11-06T15:20:00.000Z'), // another day
+        lec('7', '43', '2026-11-05T14:30:00.000Z', '2026-11-05T15:20:00.000Z'), // another course at the same time
+      ],
+    });
+    expect(d.meetings.map((m) => m.id)).toEqual(['brightspace:event:7', 'schedule:1:2026-11-05T14:30:00.000Z', 'brightspace:event:22']);
   });
 });

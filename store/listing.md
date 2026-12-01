@@ -51,6 +51,7 @@ Show the student's own assignments, deadlines and course resource links from Bri
 - activeTab, scripting: only when the user clicks “Export this page” in the popup, read the current tab and save it as a local file to help add support for another homework platform.
 - Host permission https://purdue.brightspace.com/*: read the user's own courses, assignments, quizzes, calendar, course content listing, their own submissions (handed in or not) and their own gradebook grades.
 - Host permission https://*.gradescope.com/*: read the user's own courses, assignments, due dates and submission status.
+- Host permission https://timetable.mypurdue.purdue.edu/*: read the student's own class schedule (their enrolled sections' times, rooms and instructors) from Purdue's Timetabling personal schedule export, with the student's own MyPurdue sign-in, about once a day, to show class times in DueBoard's calendar. Turned off in Settings. Nothing else on the site is read.
 - Host permission https://socket.pearsoned.com/*: only when Pearson MyLab reports the student signed out, open Pearson's sign-in gateway (reached from the student's own Brightspace link) inside DueBoard's hidden frame and press its "Open Pearson" button, which signs the student back in to MyLab. It never types, and reads nothing on that page.
 - Host permission https://mylab.pearson.com/*: only when one of the user's courses links to Pearson MyLab, read the assignment list, due dates and the student's own scores (the same read-only "see score" request the page sends).
 - Host permissions, one per homework platform site (https://*.aleks.com/*, https://*.wileyplus.com/*, https://*.wwnorton.com/*, https://*.webassign.com/*, https://*.macmillanlearning.com/*, https://*.mheducation.com/*, https://*.cengage.com/*, https://*.zybooks.com/* and the other platform sites listed in the extension's permissions): read the due date on the student's own assignment pages and, for past-due work, whether the page shows it handed in (a labeled score or a status such as "Submitted"). The same permissions let the due-date reader run in the hidden frames that show these pages.
@@ -68,7 +69,8 @@ purdue.brightspace.com: read the student's own courses, assignments, quizzes, ca
 mylab.pearson.com: only if a course links to Pearson MyLab, read the assignment list, due dates and the student's scores.
 socket.pearsoned.com: only when MyLab reports the student signed out, press "Open Pearson" on Pearson's sign-in gateway in a hidden frame to sign back in. Never types.
 education.wiley.com: when the student opens a WileyPLUS assignment, read its title and due date.
-The other homework platform sites in the manifest (*.aleks.com, *.webassign.net, *.mheducation.com, etc.): read the due date and handed-in status on the student's own assignment pages, in hidden frames.
+timetable.mypurdue.purdue.edu: read the student's class schedule for the calendar.
+Other homework platform sites (*.aleks.com, *.webassign.net, etc.): read due dates and handed-in status on the student's own assignment pages, in hidden frames.
 Optional https://*/*: never granted at install; asked one site at a time, on the student's click, for a platform not listed above.
 ```
 

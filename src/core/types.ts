@@ -1,3 +1,5 @@
+import type { IcsEvent } from '../schedule/ics';
+
 export type SourceId = 'brightspace' | 'gradescope' | 'pearson';
 /** Always synced. */
 export const SOURCES: SourceId[] = ['brightspace', 'gradescope'];
@@ -115,15 +117,36 @@ export interface Snapshot {
   meetings?: RawMeeting[];
 }
 
+/** Why a class schedule link could not be read. */
+export type ScheduleError = 'no_access' | 'network' | 'signed_out' | 'not_calendar';
+
+/**
+ * The student's class schedule, read in the background from Purdue's Timetabling (see schedule/feed.ts). Shown in the
+ * calendar only, never as work.
+ */
+export interface ClassSchedule {
+  url: string;
+  events: IcsEvent[];
+  /** Last successful read; '' before the first one. */
+  readAt: string;
+  /** The last read failed (the events are from readAt). */
+  error?: { at: string; reason: ScheduleError };
+}
+
 /** A class meeting as the calendar shows it. */
 export interface Meeting {
-  /** "brightspace:event:<id>" */
+  /** "brightspace:event:<id>", or "schedule:<uid>:<start>" for a meeting from the class schedule. */
   id: string;
   courseId: string;
   title: string;
   startAt: string;
   endAt: string;
+  /** Where clicking the meeting goes; empty when there is nowhere to go. */
   url: string;
+  /** The room, when the class schedule gives one. */
+  location?: string;
+  /** The class's instructors, when the class schedule gives them. */
+  instructors?: string[];
 }
 
 /** A syllabus DueBoard can read for one course: a file in Content, or a launch (Simple Syllabus) read by a visit. */
@@ -236,9 +259,11 @@ export interface Settings {
   windowFallback: boolean;
   /** Visual palette used by the dashboard. */
   theme: DashboardTheme;
+  /** Read the class schedule from MyPurdue and show it in the calendar. */
+  schedule: boolean;
 }
 export type CompletedPlacement = 'card' | 'section';
-export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic' };
+export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true };
 export interface VisitState {
   /** The minimized window of a run in progress, so a restart can close it. */
   windowId?: number;
@@ -300,4 +325,6 @@ export interface StoreShape {
   syllabusNav: Record<string, { url: string | null; checkedAt: string }>;
   /** Whether each item was handed in, by item key ("<source>:<sourceItemId>"). */
   completion: Record<string, CompletionRecord>;
+  /** The class schedule from the student's iCalendar link, if they added one. */
+  classSchedule?: ClassSchedule;
 }

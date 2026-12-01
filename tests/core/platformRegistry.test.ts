@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLATFORMS, hostMatches, manifestOrigins, originPatterns, platformByHost, platformById, platformByTitle } from '../../src/core/platformRegistry';
+import { PLATFORMS, hostMatches, hostPermissions, manifestOrigins, originPatterns, platformByHost, platformById, platformByTitle } from '../../src/core/platformRegistry';
 
 describe('platform registry', () => {
   it('finds platforms by host', () => {
@@ -84,6 +84,13 @@ describe('platform registry', () => {
     }
     expect(new Set(o).size).toBe(o.length);
     expect(o.slice(1)).toEqual([...o.slice(1)].sort());
+  });
+});
+
+describe('hostPermissions', () => {
+  it("is the platform sites plus Purdue's Timetabling (class schedule), which runs no page script", () => {
+    expect(hostPermissions()).toEqual([...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*']);
+    expect(manifestOrigins()).not.toContain('https://timetable.mypurdue.purdue.edu/*');
   });
 });
 

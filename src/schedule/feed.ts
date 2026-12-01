@@ -1,0 +1,107 @@
+import type { ClassSchedule, ScheduleError, StoreShape } from '../core/types';
+import { expand, isCalendar, parseIcs, type IcsEvent } from './ics';
+
+/**
+ * Purdue's class schedule, read in the background with the student's own MyPurdue sign-in: the personal schedule
+ * export of Purdue's Timetabling (UniTime) — the student's enrolled sections in every term, with times, rooms and
+ * instructors, as iCalendar. "All Sessions" means next term's classes appear on their own once registered.
+ */
+export const TIMETABLE_HOST = 'timetable.mypurdue.purdue.edu';
+export const SCHEDULE_URL = `https://${TIMETABLE_HOST}/Timetabling/export?output=events.ics&type=person&e:flag=All%20Sessions`;
+/** Where the student signs in again when the background read finds them signed out. */
+export const SCHEDULING_ASSISTANT_URL = `https://${TIMETABLE_HOST}/Timetabling/sectioning`;
+
+/** How often the schedule is read again (room changes, cancellations, next term's registration). */
+export const REFRESH_MS = 24 * 3600_000;
+/** After a failed read, wait this long before trying again. */
+const RETRY_MS = 6 * 3600_000;
+/** While the student is on a Timetabling page (so signed in): read again if the last read is older than this. */
+export const ON_VISIT_MS = 3600_000;
+/** …or if the last read failed, at most this often. */
+const ON_VISIT_RETRY_MS = 5 * 60_000;
+
+/** Whether a page is on Purdue's Timetabling site. */
+export function isTimetablePage(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname === TIMETABLE_HOST;
+  } catch {
+    return false;
+  }
+}
+
+export type ReadResult = { ok: true; events: IcsEvent[] } | { ok: false; error: ScheduleError };
+
+/** Reads the schedule with the student's cookies. Ending anywhere but the Timetabling site means a sign-in page. */
+export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<ReadResult> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { credentials: 'include', cache: 'no-store' });
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+  if ((res.url && !isTimetablePage(res.url)) || res.status === 401 || res.status === 403) return { ok: false, error: 'signed_out' };
+  if (!res.ok) return { ok: false, error: 'network' };
+  const text = await res.text().catch(() => '');
+  if (!isCalendar(text)) return { ok: false, error: /<html|<!doctype/i.test(text) ? 'signed_out' : 'not_calendar' };
+  return { ok: true, events: parseIcs(text) };
+}
+
+/** The number of classes and exams in a schedule (moved single meetings and free time are not counted). */
+export function scheduleCount(s: ClassSchedule): number {
+  return new Set(s.events.filter((e) => !e.recurrenceId && e.summary).map((e) => e.uid || e.summary)).size;
+}
+
+/** The first and last class of a schedule, or null when it has none. */
+export function scheduleRange(s: ClassSchedule): { from: string; to: string } | null {
+  const all = expand(s.events).filter((o) => o.summary);
+  return all.length ? { from: all[0]!.startAt, to: all.at(-1)!.startAt } : null;
+}
+
+/**
+ * Whether the schedule should be read now. Background ('auto'): daily, or 6 hours after a failure. While the student
+ * is on a Timetabling page ('visit'): if the last read is an hour old, or failed (they are signed in now).
+ */
+export function refreshDue(s: ClassSchedule | undefined, now: Date, when: 'auto' | 'visit' = 'auto'): boolean {
+  if (!s) return true;
+  const t = now.getTime();
+  const read = s.readAt ? Date.parse(s.readAt) : -Infinity;
+  const failed = s.error ? Date.parse(s.error.at) : -Infinity;
+  if (failed > read) return t - failed >= (when === 'visit' ? ON_VISIT_RETRY_MS : RETRY_MS);
+  return t - read >= (when === 'visit' ? ON_VISIT_MS : REFRESH_MS);
+}
+
+export interface ScheduleDeps {
+  load: () => Promise<StoreShape>;
+  save: (patch: Partial<StoreShape>) => Promise<void>;
+  fetch: typeof fetch;
+  /** Whether DueBoard may read the Timetabling site (always, unless access was removed; Firefox asks once). */
+  allowed: () => Promise<boolean>;
+  now: () => Date;
+}
+
+export type RefreshResult = { ok: true; count: number } | { ok: false; error: ScheduleError } | { skipped: true };
+
+/**
+ * Reads the schedule when it is due ('auto' and 'visit', see refreshDue; 'now': the student asked in Settings).
+ * A failed read keeps the classes already there and records why.
+ */
+export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'now' = 'auto'): Promise<RefreshResult> {
+  const store = await deps.load();
+  if (!store.settings.schedule) return { skipped: true };
+  if (when !== 'now' && !refreshDue(store.classSchedule, deps.now(), when)) return { skipped: true };
+  const r: ReadResult = (await deps.allowed()) ? await readFeed(SCHEDULE_URL, deps.fetch) : { ok: false, error: 'no_access' };
+  const latest = await deps.load();
+  // Turned off while it was being read.
+  if (!latest.settings.schedule) return { skipped: true };
+  const at = deps.now().toISOString();
+  if (r.ok) {
+    const schedule: ClassSchedule = { url: SCHEDULE_URL, events: r.events, readAt: at };
+    await deps.save({ classSchedule: schedule });
+    return { ok: true, count: scheduleCount(schedule) };
+  }
+  const prev = latest.classSchedule ?? { url: SCHEDULE_URL, events: [], readAt: '' };
+  await deps.save({ classSchedule: { ...prev, error: { at, reason: r.error } } });
+  return r;
+}
