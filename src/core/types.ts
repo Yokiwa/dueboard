@@ -37,6 +37,11 @@ export interface RawItem {
   title: string;
   type: ItemType;
   dueAt: string | null;
+  /**
+   * An all-day calendar event over several days ("due the night before your REC"): the end of its last day. `dueAt` is
+   * the end of its first day, so the date shown is never late; the same work due on any of the days merges with it.
+   */
+  lastDueAt?: string;
   url: string;
   submitted: boolean;
   /** Absolute Brightspace launch URL (a content topic's Url), used to visit the platform. */
@@ -183,7 +188,11 @@ export interface Item {
   title: string;
   type: ItemType;
   dueAt: string | null;
+  /** See RawItem.lastDueAt: the end of the last day of an all-day calendar event over several days. */
+  lastDueAt?: string;
   url: string;
+  /** Brightspace's assignment-specific launch, when a Content topic supplies one. */
+  launchUrl?: string;
   sources: (SourceId | 'manual')[];
   /** "<source>:<sourceItemId>" for every merged source; keys of UserState.done */
   sourceKeys: string[];

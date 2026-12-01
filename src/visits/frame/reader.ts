@@ -1,4 +1,5 @@
 import { runFinder, type FinderWindow } from '../finders/run';
+import { resolveAssignmentInFrame } from './assignment';
 import { isAckPost, type FrameConfig, type HelloPost, type ListedTitle, type ReaderMessage } from './protocol';
 
 const CONFIG_POLL_MS = 250;
@@ -68,6 +69,12 @@ export function startFrameReader(win: Window, deps: FrameReaderDeps): void {
   };
 
   const begin = (config: FrameConfig) => {
+    if (config.mode === 'launch') {
+      if (config.launch) addOpenHere(win.document, deps.openHereUrl, () => {
+        resolveAssignmentInFrame(win, config.launch!, nonce, deps.send);
+      });
+      return;
+    }
     w.__dueboardMode = config.mode;
     if (config.platform) w.__dueboardPlatform = config.platform;
     w.__dueboardAllowOpen = config.allowOpen;
@@ -80,11 +87,14 @@ export function startFrameReader(win: Window, deps: FrameReaderDeps): void {
 }
 
 /** A page that would open the assignment in a new tab opens it in this frame instead (see open-here.ts). */
-function addOpenHere(doc: Document, url: string): void {
+function addOpenHere(doc: Document, url: string, ready?: () => void): void {
   const parent = doc.head ?? doc.documentElement;
   if (!parent) return;
   const script = doc.createElement('script');
   script.src = url;
-  script.addEventListener('load', () => script.remove());
+  script.addEventListener('load', () => {
+    script.remove();
+    ready?.();
+  });
   parent.appendChild(script);
 }

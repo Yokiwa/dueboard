@@ -242,6 +242,42 @@ describe('dueVisits: signing back in to Gradescope through any course', () => {
     s.syncMeta.gradescope = { lastError: { at: ago(0.1), reason: 'not_logged_in' } };
     expect(keys(s)).toEqual([]);
   });
+
+  // TDM 10100: its only "Gradescope" links go straight to www.gradescope.com (no sign-in); its Brightspace launches are
+  // titled after the work ("Project #14") and a visit has already seen them land on Gradescope.
+  describe('through a homework launch that a visit saw land on Gradescope', () => {
+    const due = new Date(now.getTime() + 72 * H).toISOString();
+    const tdm = (items: RawItem[], captured: Record<string, CapturedDue>) => {
+      const s = store(items, captured);
+      s.snapshots.brightspace!.links = [{ source: 'brightspace', sourceCourseId: '1', title: 'Gradescope', url: 'https://www.gradescope.com/' }];
+      s.syncMeta.gradescope = { lastSuccess: ago(30), lastError: { at: ago(0.1), reason: 'not_logged_in' } };
+      return s;
+    };
+    const onGradescope = (n: number, title: string) => cap(n, { title, platform: 'gradescope', dueAt: due });
+
+    it('opens that launch to sign back in', () => {
+      const s = tdm([topic(14, 'Project #14', { dueAt: due })], onGradescope(14, 'Project #14'));
+      expect(dueVisits(s, now, 'auto', [])).toEqual([
+        { key: 'gradescope:session', title: 'Gradescope', courseId: '', launchUrl: launch(14), platform: 'gradescope', mode: 'session' },
+      ]);
+    });
+
+    it('never through a quiz or an exam', () => {
+      const s = tdm([topic(15, 'Syllabus Quiz', { dueAt: due })], onGradescope(15, 'Syllabus Quiz'));
+      expect(keys(s)).toEqual([]);
+    });
+
+    it('a Brightspace launch titled Gradescope still comes first', () => {
+      const s = tdm([topic(14, 'Project #14', { dueAt: due })], onGradescope(14, 'Project #14'));
+      s.snapshots.brightspace!.links.push({ source: 'brightspace', sourceCourseId: '1', title: 'Gradescope', url: '/d2l/common/dialogs/quickLink/quickLink.d2l?ou=1&type=lti&rcode=G' });
+      expect(dueVisits(s, now, 'auto', [])[0]!.launchUrl).toBe(`${B}/d2l/common/dialogs/quickLink/quickLink.d2l?ou=1&type=lti&rcode=G`);
+    });
+
+    it('not through a launch seen landing on another platform', () => {
+      const s = tdm([topic(14, 'Project #14', { dueAt: due })], cap(14, { title: 'Project #14', platform: 'wileyplus', dueAt: due }));
+      expect(keys(s)).toEqual([]);
+    });
+  });
 });
 
 describe('dueVisits titles', () => {

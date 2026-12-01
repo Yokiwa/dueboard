@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 
 vi.mock('../../src/ui/messaging', () => ({ sendToBackground: vi.fn(async () => null) }));
-import { App } from '../../src/entrypoints/dashboard/App';
+import { App, lastSynced } from '../../src/entrypoints/dashboard/App';
+import type { StoreShape } from '../../src/core/types';
 import { sendToBackground } from '../../src/ui/messaging';
 import { patchStore, saveSnapshot } from '../../src/storage/store';
 
@@ -199,5 +200,26 @@ describe('dashboard App: site access', () => {
       expect(calls.filter((t) => t === 'sync')).toHaveLength(1);
       expect(calls).not.toContain('syncIfStale');
     });
+  });
+});
+
+describe('the sync time in the header', () => {
+  const at = (hoursAgo: number) => new Date(Date.parse('2026-11-30T19:00:00-05:00') - hoursAgo * 3600_000).toISOString();
+  const store = (syncMeta: StoreShape['syncMeta']) => ({ syncMeta }) as StoreShape;
+
+  it('is when Brightspace last synced, not a platform that has been failing since', () => {
+    // Gradescope signed out 22 h ago; Brightspace (and everything read through it) synced a minute ago.
+    const s = store({ brightspace: { lastSuccess: at(0.02) }, gradescope: { lastSuccess: at(22), lastError: { at: at(0.02), reason: 'not_logged_in' } } });
+    expect(lastSynced(s)).toBe(at(0.02));
+  });
+
+  it('is when Brightspace last synced while Brightspace itself is failing', () => {
+    const s = store({ brightspace: { lastSuccess: at(5), lastError: { at: at(0.02), reason: 'not_logged_in' } }, pearson: { lastSuccess: at(0.02) } });
+    expect(lastSynced(s)).toBe(at(5));
+  });
+
+  it('before Brightspace has ever synced, is when the other platforms synced', () => {
+    expect(lastSynced(store({ gradescope: { lastSuccess: at(1) }, pearson: { lastSuccess: at(3) } }))).toBe(at(3));
+    expect(lastSynced(store({}))).toBeNull();
   });
 });

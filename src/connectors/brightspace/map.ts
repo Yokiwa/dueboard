@@ -152,16 +152,36 @@ export function toMeeting(ev: CalendarEvent, base: string): RawMeeting | null {
   return { source: 'brightspace', sourceId: `event:${ev.CalendarEventId}`, sourceCourseId: ou, title: ev.Title, startAt: ev.StartDateTime, endAt, url: eventUrl(ev, ou, base) };
 }
 
+/** 23:59 local time on the day of a zoneless Brightspace date ("2026-12-05T00:00:00.000"), plus `addDays`; null if unreadable. */
+function endOfDay(day: string | null | undefined, addDays = 0): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day ?? '');
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + addDays, 23, 59).toISOString();
+}
+
+/**
+ * When an all-day event is due when it has only days (StartDay/EndDay, EndDay exclusive): the end of its first day, and
+ * for several days also the end of its last day. The first day is shown, so a range like "the night before your REC"
+ * is never shown later than it may be due.
+ */
+function allDayDue(ev: CalendarEvent): { dueAt: string | null; lastDueAt?: string } {
+  const first = endOfDay(ev.StartDay);
+  if (!first) return { dueAt: null };
+  const last = endOfDay(ev.EndDay, -1);
+  return last && Date.parse(last) > Date.parse(first) ? { dueAt: first, lastDueAt: last } : { dueAt: first };
+}
+
 export function toEventItem(ev: CalendarEvent, base: string): RawItem | null {
   if (classifyEvent(ev) !== 'work') return null;
   const ou = String(ev.OrgUnitId);
+  const timed = ev.EndDateTime ?? ev.StartDateTime ?? null;
   return {
     source: 'brightspace',
     sourceItemId: `event:${ev.CalendarEventId}`,
     sourceCourseId: ou,
     title: ev.Title,
     type: EXAM_WORDS.test(ev.Title) ? 'exam' : 'event',
-    dueAt: ev.EndDateTime ?? ev.StartDateTime ?? null,
+    ...(timed ? { dueAt: timed } : allDayDue(ev)),
     url: eventUrl(ev, ou, base),
     submitted: false,
   };
@@ -185,8 +205,11 @@ export function tocLinks(toc: Toc, ou: string, base = 'https://purdue.brightspac
 const WORK_NUMBERED = /\b(hw|homework|assignments?|problem\s*sets?|psets?|labs?|quiz(?:zes)?|projects?|worksheets?|exercises?)\s*[-_#:]?\s*\d+/i;
 /** A unit then a kind of work: "Chapter 6 Quiz", "Week 3 Homework". */
 const UNIT_THEN_WORK = /\b(chapter|ch\.?|week|wk|unit|module|lesson|section)\s*\d+\b.*\b(quiz|homework|hw|assignment|problem\s*set|worksheet|lab)\b/i;
+const PUBLISHER_ACTIVITY = /\b(inquizitive|smartwork)\b.*\b(chapter|ch\.?|unit|module)\s*\d+\b|\b(chapter|ch\.?|unit|module)\s*\d+\b.*\b(inquizitive|smartwork)\b/i;
 /** Modules whose launches are all homework, whatever their titles. */
 const WORK_MODULE = /\b(homework|hw|assignments?|problem\s*sets?)\b/i;
+const PUBLISHER_MODULE = /\b(inquizitive|smartwork)\b/i;
+const CHAPTER_ACTIVITY = /^\s*(chapter|ch\.?|unit|module)\s*\d+\b/i;
 const NOT_WORK = /^copy of\b|study purposes|practice|solutions?\b|answer key|\bhome\b|\baccess\b|resources|registration|purchase|instructions|getting started|course tools?/i;
 const LAUNCH = /\/lti\/|quickLink.*[?&]type=lti/i;
 
@@ -204,7 +227,9 @@ export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
     for (const t of m.Topics ?? []) {
       if (t.TopicId === undefined || !t.Url || !LAUNCH.test(t.Url)) continue;
       if (NOT_WORK.test(t.Title)) continue;
-      if (!workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title)) continue;
+      const publisherActivity = PUBLISHER_ACTIVITY.test(t.Title) ||
+        (PUBLISHER_MODULE.test(m.Title ?? '') && CHAPTER_ACTIVITY.test(t.Title));
+      if (!workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title) && !publisherActivity) continue;
       out.push({
         source: 'brightspace',
         sourceItemId: `topic:${t.TopicId}`,

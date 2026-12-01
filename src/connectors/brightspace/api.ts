@@ -25,6 +25,12 @@ export interface CalendarEvent {
   EndDateTime: string | null;
   /** Brightspace's all-day flag (an all-day event has no time of its own). */
   IsAllDayEvent?: boolean;
+  /**
+   * An all-day event's days, as local dates without a zone ("2026-12-05T00:00:00.000"); EndDay is the day after the last.
+   * Brightspace may give these and no StartDateTime/EndDateTime at all.
+   */
+  StartDay?: string | null;
+  EndDay?: string | null;
   AssociatedEntity: { AssociatedEntityType: string; AssociatedEntityId: number; Link?: string | null } | null;
   CalendarEventViewUrl?: string | null;
 }

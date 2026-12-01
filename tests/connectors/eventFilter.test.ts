@@ -134,3 +134,41 @@ describe('class meetings vs work (issue #29)', () => {
   });
 });
 
+
+// CHM 11510 (Dec 2026): Brightspace returns all-day events with no StartDateTime/EndDateTime, only StartDay/EndDay
+// (local dates, EndDay exclusive). Real events from /calendar/events/myEvents/.
+describe('all-day events dated only by StartDay and EndDay', () => {
+  const allDay = (Title: string, StartDay: string, EndDay: string, Description: string | null = null) => ({
+    CalendarEventId: 5240874,
+    OrgUnitId: 1629439,
+    Title,
+    Description,
+    StartDateTime: null,
+    EndDateTime: null,
+    IsAllDayEvent: true,
+    StartDay,
+    EndDay,
+    AssociatedEntity: null,
+  });
+
+  it('a one-day event is due at the end of its day', () => {
+    const it14 = toEventItem(allDay('HW 14 due Sat. Dec. 5 at 11:59 PM', '2026-12-05T00:00:00.000', '2026-12-06T00:00:00.000', '<p>HW14 is due Sat. Dec. 5 to avoid being due during Quiet Week.</p>'), 'https://b');
+    expect(it14).toMatchObject({ dueAt: new Date(2026, 11, 5, 23, 59).toISOString(), type: 'event' });
+    expect(it14!.dueAt).toBe('2026-12-06T04:59:00.000Z');
+    expect(it14!.lastDueAt).toBeUndefined();
+  });
+
+  it('an event over several days is due at the end of its first day, and remembers its last day', () => {
+    const preRec = toEventItem(allDay('Wk 15 Pre-Rec Quiz due night before your REC 11:59 PM', '2026-11-30T00:00:00.000', '2026-12-03T00:00:00.000'), 'https://b');
+    expect(preRec).toMatchObject({ dueAt: new Date(2026, 10, 30, 23, 59).toISOString(), lastDueAt: new Date(2026, 11, 2, 23, 59).toISOString() });
+  });
+
+  it('an event with neither kind of date stays undated', () => {
+    expect(toEventItem({ ...allDay('HW 14 due', '', ''), StartDay: null, EndDay: null }, 'https://b')!.dueAt).toBeNull();
+  });
+
+  it('times, when Brightspace gives them, still win', () => {
+    const timedAllDay = { ...allDay('Zarathustra due', '2026-11-13T00:00:00.000', '2026-11-14T00:00:00.000'), StartDateTime: '2026-11-13T05:00:00.000Z', EndDateTime: '2026-11-14T04:59:00.000Z' };
+    expect(toEventItem(timedAllDay, 'https://b')).toMatchObject({ dueAt: '2026-11-14T04:59:00.000Z' });
+  });
+});

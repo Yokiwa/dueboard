@@ -1,4 +1,4 @@
-import { openAssignment } from '../openAssignment';
+import { AssignmentLink } from '../components/AssignmentLink';
 import { useState } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
@@ -55,15 +55,15 @@ function Row({ item, course, now }: { item: Item; course: Course | undefined; no
       />
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: course?.color }} />
       <div className="flex min-w-0 grow flex-col gap-0.5">
-        <a
-          href={item.url} onClick={(event) => openAssignment(event, item)}
+        <AssignmentLink
+          item={item}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="todo-title"
           className={`db-press truncate rounded-sm title-4 ${done ? 'text-db-faint line-through' : 'text-db-text no-underline hover:text-db-accent'}`}
         >
           {item.title}
-        </a>
+        </AssignmentLink>
         {/* The course only; where a date came from (a platform page, the title) is in the tooltip. */}
         <span className="caption-5 text-db-faint" title={dateSource(item, t)}>
           {course?.code}

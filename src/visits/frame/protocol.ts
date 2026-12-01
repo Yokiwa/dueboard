@@ -2,6 +2,12 @@ import type { CheckAnswer } from '../../core/types';
 import type { FoundDue } from '../finders/types';
 import type { VisitMessage } from '../messages';
 import type { PageSample } from '../runner';
+import type { LaunchStep } from '../../core/assignmentLaunch';
+
+export interface FrameLaunch {
+  title: string;
+  pearsonId?: string;
+}
 
 /** A title the frame host listed on a page, with the key it is known by. */
 export interface ListedTitle {
@@ -13,7 +19,8 @@ export interface ListedTitle {
 export interface FrameVisitRequest {
   token: string;
   url: string;
-  mode: 'due' | 'session' | 'syllabus' | 'check';
+  mode: 'due' | 'session' | 'syllabus' | 'check' | 'launch';
+  launch?: FrameLaunch;
   platform?: string;
   titles?: ListedTitle[];
   helloMs?: number;
@@ -26,6 +33,7 @@ export interface FrameConfig {
   platform?: string;
   allowOpen: boolean;
   titles: ListedTitle[];
+  launch?: FrameLaunch;
 }
 
 export interface Listed {
@@ -34,7 +42,9 @@ export interface Listed {
 }
 
 export interface FrameResult {
-  status: 'found' | 'checked' | 'none' | 'text' | 'landed' | 'blocked' | 'signed_out';
+  status: 'found' | 'checked' | 'none' | 'text' | 'landed' | 'blocked' | 'signed_out' | 'assignment' | 'assignment_closed';
+  /** The verified destination, returned only to the user-initiated launcher. */
+  assignmentUrl?: string;
   host?: string;
   landed?: string;
   found?: FoundDue;
@@ -58,6 +68,10 @@ export type AckPost = { dueboard: 'ack'; nonce: string };
 export type ReaderMessage =
   /** Answered with FrameConfig | null. */
   | { type: 'frameConfig'; nonce: string }
+  | { type: 'frameLaunchStep'; nonce: string; step: LaunchStep; frameUrl: string }
+  | { type: 'frameLaunchReady'; nonce: string; url: string }
+  | { type: 'frameLaunchLink'; nonce: string; frameUrl: string; url: string; via: 'anchor' | 'wiley-popup' }
+  | { type: 'framePearsonHomework'; nonce: string; frameUrl: string; access: 'available' | 'closed' }
   | { type: 'frameMessage'; nonce: string; message: VisitMessage | { type: 'visitListed'; listed: Listed[] } };
 
 const NONCE = /^[0-9a-f]{32}$/;
@@ -71,6 +85,7 @@ export const isReaderMessage = (v: unknown): v is ReaderMessage => {
   const o = v as { type?: unknown; nonce?: unknown; message?: unknown } | null;
   if (!o || typeof o !== 'object' || typeof o.nonce !== 'string' || !NONCE.test(o.nonce)) return false;
   if (o.type === 'frameConfig') return true;
+  if (o.type === 'frameLaunchStep' || o.type === 'frameLaunchReady' || o.type === 'frameLaunchLink' || o.type === 'framePearsonHomework') return true;
   return o.type === 'frameMessage' && !!o.message && typeof o.message === 'object' && typeof (o.message as { type?: unknown }).type === 'string';
 };
 

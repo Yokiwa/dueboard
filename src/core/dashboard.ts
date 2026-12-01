@@ -180,7 +180,16 @@ function calendarEntryFor(a: Item, b: Item, unique: Set<string>): boolean {
   if (isCalendarOnly(a) === isCalendarOnly(b)) return false;
   const n = workNumber(a.title);
   if (!n || n !== workNumber(b.title) || !unique.has(`${a.courseId}|${n}`)) return false;
-  return !a.dueAt || !b.dueAt || Math.abs(dueMs(a) - dueMs(b)) <= NUMBERED_MERGE_MS;
+  return !a.dueAt || !b.dueAt || datesMeet(a, b, NUMBERED_MERGE_MS);
+}
+
+/**
+ * Whether two dated items fall within `slackMs` of each other. An all-day calendar event over several days counts as
+ * due on any of its days (dueAt to lastDueAt).
+ */
+function datesMeet(a: Item, b: Item, slackMs: number): boolean {
+  const end = (i: Item) => (i.lastDueAt ? Date.parse(i.lastDueAt) : dueMs(i));
+  return dueMs(a) <= end(b) + slackMs && dueMs(b) <= end(a) + slackMs;
 }
 
 function isSameWork(a: Item, b: Item, unique: Set<string>): boolean {
@@ -189,7 +198,7 @@ function isSameWork(a: Item, b: Item, unique: Set<string>): boolean {
   // Two items from the same platform are different work (e.g. "Homework 3" vs "Homework 3 - Programming"),
   // except a Brightspace calendar event shadowing a real assignment/quiz.
   if (a.sources.some((s) => b.sources.includes(s)) && isCalendarOnly(a) === isCalendarOnly(b)) return false;
-  if (a.dueAt && b.dueAt) return titlesMatch(a.title, b.title) && Math.abs(dueMs(a) - dueMs(b)) <= MERGE_MS;
+  if (a.dueAt && b.dueAt) return titlesMatch(a.title, b.title) && datesMeet(a, b, MERGE_MS);
   // One dated, one not (e.g. a content topic and its calendar event): only an exact title match counts.
   return normalizeTitle(a.title) === normalizeTitle(b.title);
 }
@@ -200,17 +209,25 @@ function mergeInto(target: Item, incoming: Item): void {
     (!target.sources.includes('gradescope') && TYPE_RANK[incoming.type] > TYPE_RANK[target.type]);
   if (incomingWins) {
     target.url = incoming.url;
-    target.dueAt = incoming.dueAt ?? target.dueAt;
+    if (incoming.dueAt) takeDate(target, incoming);
   } else if (!target.dueAt) {
-    target.dueAt = incoming.dueAt;
+    takeDate(target, incoming);
   }
   if (TYPE_RANK[incoming.type] > TYPE_RANK[target.type]) target.type = incoming.type;
+  target.launchUrl ??= incoming.launchUrl;
   const t1 = stripDueSuffix(target.title);
   const t2 = stripDueSuffix(incoming.title);
   target.title = t2.length > t1.length ? t2 : t1;
   target.sources = [...new Set([...target.sources, ...incoming.sources])];
   target.sourceKeys = [...new Set([...target.sourceKeys, ...incoming.sourceKeys])].sort();
   target.submitted ||= incoming.submitted;
+}
+
+/** The incoming item's date, with its range of days when it has one. */
+function takeDate(target: Item, incoming: Item): void {
+  target.dueAt = incoming.dueAt;
+  if (incoming.lastDueAt) target.lastDueAt = incoming.lastDueAt;
+  else delete target.lastDueAt;
 }
 
 function fromRaw(r: RawItem, cid: string): Item {
@@ -221,7 +238,9 @@ function fromRaw(r: RawItem, cid: string): Item {
     title: r.title,
     type: r.type,
     dueAt: r.dueAt,
+    ...(r.lastDueAt ? { lastDueAt: r.lastDueAt } : {}),
     url: r.url,
+    ...(r.launchUrl && { launchUrl: r.launchUrl }),
     sources: [r.source],
     sourceKeys: [key],
     submitted: r.submitted,
