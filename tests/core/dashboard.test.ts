@@ -458,6 +458,40 @@ describe('same-code Brightspace offerings (lecture + recitation)', () => {
   });
 });
 
+describe('an all-day calendar event over several days', () => {
+  // CHM 11510: "night before your REC" is a different day per recitation, so Brightspace gives a range of days.
+  const event = item({
+    source: 'brightspace', sourceItemId: 'event:5240856', sourceCourseId: '42', title: 'Wk 15 Pre-Rec Quiz due night before your REC 11:59 PM', type: 'event',
+    dueAt: iso('2026-11-30T23:59:00-05:00'), lastDueAt: iso('2026-12-02T23:59:00-05:00'), url: 'https://b/event',
+  });
+  const build = (gsDue: string) =>
+    buildDashboard(
+      input({
+        snapshots: {
+          brightspace: snap([bsCourse('42', 'CHM 11510', 'CHM 11510')], [event]),
+          gradescope: snap([gsCourse('9', 'CHM 115', 'CHM 11510')], [item({ source: 'gradescope', sourceItemId: 'pr15', sourceCourseId: '9', title: 'Wk 15 Pre-Rec', dueAt: gsDue, url: 'https://gs/pr15' })]),
+        },
+      }),
+      now,
+    );
+
+  it('merges with the same work due on any of its days, taking that work date and link', () => {
+    const d = build(iso('2026-12-01T23:59:00-05:00'));
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]).toMatchObject({ dueAt: iso('2026-12-01T23:59:00-05:00'), url: 'https://gs/pr15' });
+  });
+
+  it('stays separate from the same title due after its last day', () => {
+    expect(build(iso('2026-12-08T23:59:00-05:00')).items).toHaveLength(2);
+  });
+
+  it('shows its first day when nothing else dates it', () => {
+    const d = buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'CHM 11510', 'CHM 11510')], [event]) } }), now);
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]!.dueAt).toBe(iso('2026-11-30T23:59:00-05:00'));
+  });
+});
+
 describe('undated content item vs dated calendar event', () => {
   it('merge when titles match exactly, keeping the date', () => {
     const d = buildDashboard(
