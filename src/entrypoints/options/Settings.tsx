@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react';
 import { browser } from 'wxt/browser';
 import { ArrowLeft, ArrowUpRight } from '@phosphor-icons/react';
 import { BrandMark } from '../../ui/components/BrandMark';
+import { ClassScheduleSettings } from '../../ui/components/ClassScheduleSettings';
 import { buildDashboard } from '../../core/dashboard';
 import { displayName } from '../../core/courseName';
 import { saveSettings, setCourseVisible, setMerge } from '../../storage/store';
@@ -126,6 +127,8 @@ function Body({ store }: { store: StoreShape }) {
             );
           })}
         </section>
+
+        <ClassScheduleSettings store={store} className={card} />
 
         <ReadingPlatforms store={store} />
 

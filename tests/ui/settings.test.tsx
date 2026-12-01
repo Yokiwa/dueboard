@@ -107,3 +107,63 @@ describe('Settings', () => {
     await waitFor(async () => expect((await loadStore()).settings.visits).toBe('off'));
   });
 });
+
+describe('Settings: class schedule', () => {
+  const FEED = 'https://timetable.example.edu/Timetabling/calendar?q=abc';
+  beforeEach(async () => {
+    fakeBrowser.reset();
+    vi.spyOn(browser.runtime, 'getManifest').mockReturnValue({ version: '1.0.0' } as never);
+    await seed();
+  });
+
+  it("asks for the link's site, then has the background read it", async () => {
+    const request = vi.spyOn(browser.permissions, 'request').mockResolvedValue(true as never);
+    const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ ok: true, count: 5 } as never);
+    render(<Settings />);
+    const input = await screen.findByLabelText('Calendar link');
+    fireEvent.change(input, { target: { value: FEED.replace('https://', 'webcal://') } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'setSchedule', url: FEED }));
+    expect(request).toHaveBeenCalledWith({ origins: ['https://timetable.example.edu/*'] });
+  });
+
+  it('explains why a link was not added', async () => {
+    vi.spyOn(browser.permissions, 'request').mockResolvedValue(true as never);
+    vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ ok: false, error: 'not_calendar' } as never);
+    render(<Settings />);
+    fireEvent.change(await screen.findByLabelText('Calendar link'), { target: { value: FEED } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/didn't return a calendar/);
+  });
+
+  it('does not read the link when site access is refused, or when it is not a link', async () => {
+    vi.spyOn(browser.permissions, 'request').mockResolvedValue(false as never);
+    const send = vi.spyOn(browser.runtime, 'sendMessage');
+    render(<Settings />);
+    const input = await screen.findByLabelText('Calendar link');
+    fireEvent.change(input, { target: { value: 'my schedule' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/https:\/\//);
+    fireEvent.change(input, { target: { value: FEED } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/permission/));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('shows the saved schedule and removes it', async () => {
+    await patchStore({
+      classSchedule: {
+        url: FEED,
+        readAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+        events: [{ uid: '1', summary: 'CS 18000 Lec', start: { wall: { y: 2026, mo: 9, d: 1, h: 9, mi: 30, s: 0 }, tz: null, allDay: false }, minutes: 50, exdates: [] }],
+        error: { at: new Date().toISOString(), reason: 'network' },
+      },
+    });
+    render(<Settings />);
+    expect(await screen.findByText('1 class · updated 2 h ago')).toBeTruthy();
+    expect(screen.getByText(/Last update failed: Couldn't reach that link/)).toBeTruthy();
+    expect(screen.getByLabelText("New semester? Paste this semester's link")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove schedule' }));
+    await waitFor(async () => expect((await loadStore()).classSchedule).toBeUndefined());
+  });
+});

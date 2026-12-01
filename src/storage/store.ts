@@ -1,8 +1,8 @@
 import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
-import { DEFAULT_SETTINGS, type CapturedDue, type CourseLink, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState } from '../core/types';
+import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState } from '../core/types';
 
-const KEYS = ['schemaVersion', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion'] as const;
+const KEYS = ['schemaVersion', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -78,10 +78,21 @@ function migrateCaptured(v: unknown): StoreShape['captured'] {
   return out;
 }
 
+/** A saved class schedule, or undefined when there is none or it is not readable. */
+function migrateSchedule(v: unknown): ClassSchedule | undefined {
+  const r = obj(v);
+  if (typeof r.url !== 'string' || typeof r.readAt !== 'string' || !Array.isArray(r.events)) return undefined;
+  const out: ClassSchedule = { url: r.url, readAt: r.readAt, events: r.events as ClassSchedule['events'] };
+  const e = obj(r.error);
+  if (typeof e.at === 'string' && typeof e.reason === 'string') out.error = { at: e.at, reason: e.reason as NonNullable<ClassSchedule['error']>['reason'] };
+  return out;
+}
+
 /** Turns whatever is in storage (possibly old or partial) into a complete StoreShape. */
 export function migrate(raw: unknown): StoreShape {
   const r = obj(raw);
   const us = obj(r.userState);
+  const classSchedule = migrateSchedule(r.classSchedule);
   return {
     schemaVersion: 1,
     snapshots: obj(r.snapshots) as StoreShape['snapshots'],
@@ -103,6 +114,7 @@ export function migrate(raw: unknown): StoreShape {
     syllabus: obj(r.syllabus) as StoreShape['syllabus'],
     syllabusNav: obj(r.syllabusNav) as StoreShape['syllabusNav'],
     completion: obj(r.completion) as StoreShape['completion'],
+    ...(classSchedule && { classSchedule }),
   };
 }
 
@@ -222,6 +234,11 @@ export async function saveCaptured(entries: CapturedDue[]): Promise<void> {
   const next = { ...captured };
   for (const c of entries) next[capturedKey(c)] = c;
   await patchStore({ captured: next });
+}
+
+/** Forgets the class schedule link and its classes. */
+export async function clearClassSchedule(): Promise<void> {
+  await browser.storage.local.remove('classSchedule');
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
