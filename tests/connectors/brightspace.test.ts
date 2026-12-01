@@ -26,9 +26,11 @@ function routes(overrides: Record<string, FakeRoute | (() => FakeRoute | Promise
     [`${LE}/101/dropbox/folders/7/submissions/mysubmissions/`]: { body: subsOne },
     [`${LE}/101/quizzes/`]: { body: quizzes101 },
     [`${LE}/101/content/toc`]: { body: toc101 },
+    [`${LE}/101/grades/values/myGradeValues/`]: { body: [] },
     [`${LE}/102/dropbox/folders/`]: { body: [] },
     [`${LE}/102/quizzes/`]: { body: { Objects: [], Next: null } },
     [`${LE}/102/content/toc`]: { body: { Modules: [] } },
+    [`${LE}/102/grades/values/myGradeValues/`]: { body: [] },
     [`${LE}/calendar/events/myEvents/`]: { body: calendar },
     ...overrides,
   };
@@ -452,7 +454,17 @@ describe('brightspace gradebook scores', () => {
     const { result } = await run(routes({ [`${LE}/101/grades/values/myGradeValues/`]: { status: 403, body: {} } }));
     if (!result.ok) throw new Error('expected ok');
     expect(result.partial).toEqual([]);
+    expect(result).toHaveProperty('gradebookFailures', [{ courseId: '101', status: 403 }]);
     expect(result.items.some((i) => i.score)).toBe(false);
+  });
+
+  it.each([
+    [{ body: '<html>Unexpected page</html>' }, 'not_json'],
+    [{ body: {} }, 'unexpected_shape'],
+    [{ body: '', redirectedTo: 'https://login.purdue.edu/' }, 'signed_out'],
+  ] as const)('distinguishes an unreadable gradebook response', async (route, status) => {
+    const { result } = await run(routes({ [`${LE}/101/grades/values/myGradeValues/`]: route }));
+    expect(result).toMatchObject({ ok: true, partial: [], gradebookFailures: [{ courseId: '101', status }] });
   });
   it('attaches fetched grades to the connector items', async () => {
     const g = [grade('55', 'Anything', 18, 20)];

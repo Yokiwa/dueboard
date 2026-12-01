@@ -40,6 +40,15 @@ describe('runSync', () => {
     expect((await loadStore()).snapshots.brightspace?.meetings).toEqual(meetings);
   });
 
+  it('stores a gradebook failure without failing the sync and clears it on a later success', async () => {
+    const gradebookFailures = [{ courseId: '1', status: 403 }];
+    const report = await runSync([connector('brightspace', { ...okResult(1), gradebookFailures } as ConnectorResult)], at);
+    expect(report).toEqual({ brightspace: 'ok' });
+    expect((await loadStore()).snapshots.brightspace).toMatchObject({ partial: [], gradebookFailures });
+    await runSync([connector('brightspace', okResult(1))], at);
+    expect((await loadStore()).snapshots.brightspace?.gradebookFailures).toBeUndefined();
+  });
+
   it('failure keeps previous snapshot and records lastError', async () => {
     await saveSnapshot('gradescope', { syncedAt: 'old', courses: [], items: [], links: [], partial: [] });
     const report = await runSync([connector('gradescope', { ok: false, reason: 'not_logged_in', detail: 'redirect' })], at);

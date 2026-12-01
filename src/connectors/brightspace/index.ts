@@ -1,6 +1,6 @@
-import { AuthError, getJson } from '../http';
+import { AuthError, getJson, NetworkError } from '../http';
 import { createLimiter } from '../limit';
-import type { CompletionRecord, Connector, ConnectorResult, RawItem, RawLink, RawMeeting, SyllabusSource } from '../../core/types';
+import type { CompletionRecord, Connector, ConnectorResult, GradebookFailure, RawItem, RawLink, RawMeeting, SyllabusSource } from '../../core/types';
 import { tocSyllabusSources } from '../../syllabus/sources';
 import {
   urls,
@@ -68,6 +68,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       const items: RawItem[] = [];
       const links: RawLink[] = [];
       const partial: string[] = [];
+      const gradebookFailures: GradebookFailure[] = [];
       const syllabusSources: SyllabusSource[] = [];
       const meetings: RawMeeting[] = [];
 
@@ -104,19 +105,24 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
               return fallback;
             }
           };
-          // Scores are a bonus: a failed gradebook request never marks the course partial. Every error is swallowed, 401
-          // included, because the other endpoints already surface sign-out.
+          // Keep gradebook errors in diagnostics while the other endpoints determine course status.
           const gradesPromise = get<GradeValue[]>(u.grades(ou)).then(
-            (g) => (Array.isArray(g) ? g : []),
-            () => [] as GradeValue[],
+            (grades) => Array.isArray(grades)
+              ? { grades, gradeFailure: undefined }
+              : { grades: [], gradeFailure: 'unexpected_shape' as const },
+            (error: unknown) => ({
+              grades: [],
+              gradeFailure: error instanceof AuthError ? error.status ?? 'signed_out' as const
+                : error instanceof NetworkError ? error.status ?? 'network' as const : 'network' as const,
+            }),
           );
-          const [folders, quizzes, toc, grades] = await Promise.all([
+          const [folders, quizzes, toc, { grades, gradeFailure }] = await Promise.all([
             attempt(() => get<DropboxFolder[]>(u.dropbox(ou)), [] as DropboxFolder[]),
             attempt(() => allPages<Quiz>(u.quizzes(ou)), [] as Quiz[]),
             attempt(() => get<Toc>(u.toc(ou)), { Modules: [] } as Toc),
             gradesPromise,
           ]);
-          return { ou, failed, visible: folders.filter((f) => !f.IsHidden), quizzes, toc, grades };
+          return { ou, failed, visible: folders.filter((f) => !f.IsHidden), quizzes, toc, grades, gradeFailure };
         }),
       );
 
@@ -162,6 +168,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
         for (const f of visible) if (f.GradeItemId != null) gradeIdOf.set(`dropbox:${f.Id}`, String(f.GradeItemId));
         for (const q of quizzes) if (q.GradeItemId != null) gradeIdOf.set(`quiz:${q.QuizId}`, String(q.GradeItemId));
         attachGrades(courseItems, c.grades, gradeIdOf);
+        if (c.gradeFailure !== undefined) gradebookFailures.push({ courseId: ou, status: c.gradeFailure });
         items.push(...courseItems);
         links.push(...tocLinks(toc, ou, base));
         syllabusSources.push(...tocSyllabusSources(toc, ou, base));
@@ -172,7 +179,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       await calendar;
       partial.sort();
       syllabusSources.sort((a, b) => a.ou.localeCompare(b.ou));
-      return { ok: true, courses, items, links, partial, syllabusSources, meetings };
+      return { ok: true, courses, items, links, partial, syllabusSources, meetings, gradebookFailures };
     } catch (e) {
       if (e instanceof AuthError) return { ok: false, reason: 'not_logged_in', detail: e.message };
       return { ok: false, reason: 'network', detail: String(e) };
