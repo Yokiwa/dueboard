@@ -2,7 +2,7 @@ import { platformByHost } from '../../core/platformRegistry';
 import { MAX_SESSION_HTML } from '../../connectors/pearson/sessionPage';
 import { pearsonHomeworkOverview } from '../../connectors/pearson/parse';
 import { launchStepFor, type LaunchStep } from '../../core/assignmentLaunch';
-import { assignmentDestination, isAssignmentPlatform } from './assignment';
+import { assignmentDestination, isAssignmentPlatform, isWileyAssignmentPopup } from './assignment';
 import { BRIGHTSPACE_HOST, SIGN_IN, sessionDone } from '../hosts';
 import { isVisitMessage, stripUrl, type VisitMessage } from '../messages';
 import type { PageSample } from '../runner';
@@ -294,9 +294,9 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
     },
 
     onMessage(m) {
-      const r = m as { type?: unknown; nonce?: unknown; message?: unknown; url?: unknown; step?: unknown; frameUrl?: unknown; access?: unknown } | null;
+      const r = m as { type?: unknown; nonce?: unknown; message?: unknown; url?: unknown; step?: unknown; frameUrl?: unknown; access?: unknown; via?: unknown } | null;
       if (!r || typeof r !== 'object' || typeof r.nonce !== 'string' ||
-        !['frameConfig', 'frameMessage', 'frameLaunchStep', 'frameLaunchReady', 'framePearsonHomework'].includes(String(r.type))) return undefined;
+        !['frameConfig', 'frameMessage', 'frameLaunchStep', 'frameLaunchReady', 'frameLaunchLink', 'framePearsonHomework'].includes(String(r.type))) return undefined;
       const v = byNonce.get(r.nonce);
       if (!v) return null;
       if (r.type === 'frameConfig') {
@@ -304,7 +304,7 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
         return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || v.req.mode === 'session', titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
       }
       const binding = v.nonces.get(r.nonce)!;
-      if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'framePearsonHomework') {
+      if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'frameLaunchLink' || r.type === 'framePearsonHomework') {
         const launch = v.req.launch;
         if (v.req.mode !== 'launch' || !launch) return false;
         const raw = r.type === 'frameLaunchReady' ? r.url : r.frameUrl;
@@ -313,6 +313,17 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
         if (url.origin !== binding.origin || url.protocol !== 'https:') return false;
         const previous = v.launchStep;
         if (previous && !fromLaunchWindow(binding.source, previous.source)) return false;
+        if (r.type === 'frameLaunchLink') {
+          if (launch.pearsonId || !isStr(r.url) || !URL.canParse(r.url)) return false;
+          const destination = new URL(r.url);
+          if (destination.origin !== url.origin || destination.href === url.href || !assignmentDestination(destination)) return false;
+          if (r.via === 'wiley-popup') {
+            if (!previous || previous.source !== binding.source || previous.url !== url.href ||
+              !isWileyAssignmentPopup(url, destination)) return false;
+          } else if (r.via !== 'anchor' || !isAssignmentPlatform(url)) return false;
+          v.finish('assignment', { assignmentUrl: destination.href });
+          return true;
+        }
         if (r.type === 'framePearsonHomework') {
           if (!launch.pearsonId || !/^\d+$/.test(launch.pearsonId) || launchStepFor(url.href) !== 'pearson-homework') return false;
           if (r.access === 'closed') v.finish('assignment_closed');

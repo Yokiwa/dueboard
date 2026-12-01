@@ -27,6 +27,15 @@ export function installOpenHere(win: Window = window, routeToTop = false): void 
   const go = (u: unknown) => {
     const s = String(u);
     if (s && s !== 'about:blank') {
+      // Only a user-initiated resolver marks the root. A plain GET can be handed to the browser;
+      // popup documents and POST forms continue to use the sandboxed frame.
+      const root = win.document?.documentElement;
+      if (root && root.hasAttribute('data-dueboard-wiley-handoff')) {
+        root.setAttribute('data-dueboard-wiley-destination', s);
+        const forward = root.dispatchEvent(new Event('dueboard:wiley-destination', { cancelable: true }));
+        root.removeAttribute('data-dueboard-wiley-destination');
+        if (!forward) return;
+      }
       if (routeToTop && win.top) win.top.location.assign(s);
       else w.location.assign(s);
     }

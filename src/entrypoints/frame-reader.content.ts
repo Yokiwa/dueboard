@@ -8,7 +8,7 @@ import { manifestOrigins } from '../core/platformRegistry';
 export default defineContentScript({
   matches: manifestOrigins(),
   allFrames: true,
-  runAt: 'document_idle',
+  runAt: 'document_end',
   main() {
     startFrameReader(window, {
       extensionOrigin: new URL(browser.runtime.getURL('/')).origin,

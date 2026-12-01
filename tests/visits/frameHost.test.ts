@@ -88,6 +88,34 @@ describe('frame host', () => {
     await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/activities/chapter4' });
   });
 
+  it('hands off a unique same-origin assignment link without reading the destination in a frame', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://digital.wwnorton.com';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'InQuizitive: Chapter 4' } }));
+    hello(child(), n(1), origin);
+    const link = { type: 'frameLaunchLink', nonce: n(1), via: 'anchor', frameUrl: origin + '/course' };
+    expect(host.onMessage({ ...link, url: 'https://www.aleks.com/assignment/4' })).toBe(false);
+    expect(host.onMessage({ ...link, url: origin + '/activity/4?token=one-time' })).toBe(false);
+    expect(host.onMessage({ ...link, url: origin + '/activity/4' })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/activity/4' });
+  });
+
+  it('accepts a Wiley popup destination only from the approved launcher frame', async () => {
+    const { host, child, hello } = setup();
+    const origin = 'https://education.wiley.com';
+    const frameUrl = origin + '/was/ui/v2/lti-tool-launcher/index.html';
+    const url = origin + '/was/homework/15';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'HW15' } }));
+    const root = child();
+    hello(root, n(1), origin);
+    const popup = { type: 'frameLaunchLink', nonce: n(1), via: 'wiley-popup', frameUrl };
+    expect(host.onMessage({ ...popup, url })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(1), step: 'open-assignment', frameUrl })).toBe(true);
+    expect(host.onMessage({ ...popup, url: origin + '/was/assessment-player-launcher/index.html' })).toBe(false);
+    expect(host.onMessage({ ...popup, url })).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: url });
+  });
+
   it('adds one iframe with the url and a name, and removes it when the visit ends', async () => {
     const { host, iframes, child, hello, send } = setup();
     let result: FrameResult | undefined;

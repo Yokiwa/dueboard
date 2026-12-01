@@ -70,6 +70,7 @@ export type ReaderMessage =
   | { type: 'frameConfig'; nonce: string }
   | { type: 'frameLaunchStep'; nonce: string; step: LaunchStep; frameUrl: string }
   | { type: 'frameLaunchReady'; nonce: string; url: string }
+  | { type: 'frameLaunchLink'; nonce: string; frameUrl: string; url: string; via: 'anchor' | 'wiley-popup' }
   | { type: 'framePearsonHomework'; nonce: string; frameUrl: string; access: 'available' | 'closed' }
   | { type: 'frameMessage'; nonce: string; message: VisitMessage | { type: 'visitListed'; listed: Listed[] } };
 
@@ -84,7 +85,7 @@ export const isReaderMessage = (v: unknown): v is ReaderMessage => {
   const o = v as { type?: unknown; nonce?: unknown; message?: unknown } | null;
   if (!o || typeof o !== 'object' || typeof o.nonce !== 'string' || !NONCE.test(o.nonce)) return false;
   if (o.type === 'frameConfig') return true;
-  if (o.type === 'frameLaunchStep' || o.type === 'frameLaunchReady' || o.type === 'framePearsonHomework') return true;
+  if (o.type === 'frameLaunchStep' || o.type === 'frameLaunchReady' || o.type === 'frameLaunchLink' || o.type === 'framePearsonHomework') return true;
   return o.type === 'frameMessage' && !!o.message && typeof o.message === 'object' && typeof (o.message as { type?: unknown }).type === 'string';
 };
 
