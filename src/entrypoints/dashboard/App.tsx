@@ -35,8 +35,14 @@ const VIEW_LABEL: Record<View, MessageKey> = {
   todo: 'tabs.todo',
 };
 
-/** Oldest successful sync across platforms that have synced at least once. */
+/**
+ * When Brightspace last synced. Every other platform is read through Brightspace and its failures are not shown (see
+ * failingSources), so a platform that has been failing since (Gradescope signed out) must not make the whole dashboard
+ * look a day old. Before Brightspace has ever synced, the oldest success of the platforms that have.
+ */
 export function lastSynced(store: StoreShape): string | null {
+  const brightspace = store.syncMeta.brightspace?.lastSuccess;
+  if (brightspace) return brightspace;
   const times = Object.values(store.syncMeta)
     .map((m) => m?.lastSuccess)
     .filter((x): x is string => Boolean(x))
