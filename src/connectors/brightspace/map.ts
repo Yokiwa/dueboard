@@ -152,16 +152,36 @@ export function toMeeting(ev: CalendarEvent, base: string): RawMeeting | null {
   return { source: 'brightspace', sourceId: `event:${ev.CalendarEventId}`, sourceCourseId: ou, title: ev.Title, startAt: ev.StartDateTime, endAt, url: eventUrl(ev, ou, base) };
 }
 
+/** 23:59 local time on the day of a zoneless Brightspace date ("2026-12-05T00:00:00.000"), plus `addDays`; null if unreadable. */
+function endOfDay(day: string | null | undefined, addDays = 0): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day ?? '');
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + addDays, 23, 59).toISOString();
+}
+
+/**
+ * When an all-day event is due when it has only days (StartDay/EndDay, EndDay exclusive): the end of its first day, and
+ * for several days also the end of its last day. The first day is shown, so a range like "the night before your REC"
+ * is never shown later than it may be due.
+ */
+function allDayDue(ev: CalendarEvent): { dueAt: string | null; lastDueAt?: string } {
+  const first = endOfDay(ev.StartDay);
+  if (!first) return { dueAt: null };
+  const last = endOfDay(ev.EndDay, -1);
+  return last && Date.parse(last) > Date.parse(first) ? { dueAt: first, lastDueAt: last } : { dueAt: first };
+}
+
 export function toEventItem(ev: CalendarEvent, base: string): RawItem | null {
   if (classifyEvent(ev) !== 'work') return null;
   const ou = String(ev.OrgUnitId);
+  const timed = ev.EndDateTime ?? ev.StartDateTime ?? null;
   return {
     source: 'brightspace',
     sourceItemId: `event:${ev.CalendarEventId}`,
     sourceCourseId: ou,
     title: ev.Title,
     type: EXAM_WORDS.test(ev.Title) ? 'exam' : 'event',
-    dueAt: ev.EndDateTime ?? ev.StartDateTime ?? null,
+    ...(timed ? { dueAt: timed } : allDayDue(ev)),
     url: eventUrl(ev, ou, base),
     submitted: false,
   };
