@@ -144,10 +144,22 @@ function sessionTargets(store: StoreShape, now: Date, trigger: Trigger): VisitTa
     const err = meta?.lastError;
     if (err?.reason !== 'not_logged_in') continue;
     if (meta?.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) continue;
-    const url = links[src];
+    const url = links[src] ?? seenLaunch(store, src);
     if (url) out.push({ key: `${src}:session`, title: LABEL[src], courseId: '', launchUrl: url, platform: src, mode: 'session' });
   }
   return out;
+}
+
+/**
+ * A Brightspace homework launch an earlier visit saw land on `src`, for courses whose launches are titled after the
+ * work ("Project #14") rather than the platform. Quizzes and exams are never opened.
+ */
+function seenLaunch(store: StoreShape, src: (typeof SESSION_SOURCES)[number]): string | undefined {
+  for (const r of store.snapshots.brightspace?.items ?? []) {
+    if (!r.launchUrl || NEVER_OPEN.test(r.title)) continue;
+    if (store.captured[`brightspace:${r.sourceItemId}`]?.platform === src) return r.launchUrl;
+  }
+  return undefined;
 }
 
 /**
