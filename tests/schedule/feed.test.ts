@@ -154,3 +154,30 @@ describe('store', () => {
     expect(scheduleCount(s)).toBe(0);
   });
 });
+
+describe('refresh integrity', () => {
+  it('preserves the last complete schedule after a truncated export', async () => {
+    const m = memory();
+    await refreshSchedule(m.deps(fakeFetch({ [SCHEDULE_URL]: { body: ICS } }).impl));
+    const before = m.get().classSchedule!;
+    const r = await refreshSchedule(m.deps(fakeFetch({ [SCHEDULE_URL]: { body: ICS.slice(0, ICS.indexOf('END:VEVENT')) } }).impl), 'now');
+    expect(r).toEqual({ ok: false, error: 'not_calendar' });
+    expect(m.get().classSchedule).toMatchObject({ events: before.events, readAt: before.readAt });
+  });
+
+  it('reports a network failure when the response stream breaks after the headers', async () => {
+    const response = new Response(new ReadableStream({ start(controller) { controller.error(new Error('connection lost')); } }));
+    expect(await readFeed(SCHEDULE_URL, async () => response)).toEqual({ ok: false, error: 'network' });
+  });
+
+  it('shares an in-flight read across automatic, tab and manual refreshes', async () => {
+    const m = memory();
+    const f = fakeFetch({ [SCHEDULE_URL]: { body: ICS } });
+    const deps = m.deps(f.impl);
+    const results = await Promise.all((['auto', 'visit', 'now'] as const).map(when => refreshSchedule(deps, when)));
+    expect(f.calls).toHaveLength(1);
+    expect(results).toEqual(Array(3).fill({ ok: true, count: 2 }));
+    expect(await refreshSchedule(deps, 'now')).toEqual({ ok: true, count: 2 });
+    expect(f.calls).toHaveLength(2);
+  });
+});

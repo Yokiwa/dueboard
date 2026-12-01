@@ -43,8 +43,15 @@ export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<Re
   }
   if ((res.url && !isTimetablePage(res.url)) || res.status === 401 || res.status === 403) return { ok: false, error: 'signed_out' };
   if (!res.ok) return { ok: false, error: 'network' };
-  const text = await res.text().catch(() => '');
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    return { ok: false, error: 'network' };
+  }
   if (!isCalendar(text)) return { ok: false, error: /<html|<!doctype/i.test(text) ? 'signed_out' : 'not_calendar' };
+  // A partial export can have a valid header and even a few complete events.
+  if (!/(?:\r\n|[\r\n])END:VCALENDAR\s*$/i.test(text)) return { ok: false, error: 'not_calendar' };
   return { ok: true, events: parseIcs(text) };
 }
 
@@ -83,6 +90,8 @@ export interface ScheduleDeps {
 
 export type RefreshResult = { ok: true; count: number } | { ok: false; error: ScheduleError } | { skipped: true };
 
+const activeReads = new WeakMap<ScheduleDeps, Promise<RefreshResult>>();
+
 /**
  * Reads the schedule when it is due ('auto' and 'visit', see refreshDue; 'now': the student asked in Settings).
  * A failed read keeps the classes already there and records why.
@@ -91,6 +100,18 @@ export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit'
   const store = await deps.load();
   if (!store.settings.schedule) return { skipped: true };
   if (when !== 'now' && !refreshDue(store.classSchedule, deps.now(), when)) return { skipped: true };
+  const active = activeReads.get(deps);
+  if (active) return active;
+  const read = readAndSaveSchedule(deps);
+  activeReads.set(deps, read);
+  try {
+    return await read;
+  } finally {
+    activeReads.delete(deps);
+  }
+}
+
+async function readAndSaveSchedule(deps: ScheduleDeps): Promise<RefreshResult> {
   const r: ReadResult = (await deps.allowed()) ? await readFeed(SCHEDULE_URL, deps.fetch) : { ok: false, error: 'no_access' };
   const latest = await deps.load();
   // Turned off while it was being read.
