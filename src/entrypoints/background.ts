@@ -1,3 +1,5 @@
+import { createAssignmentLauncher } from '../background/assignmentLauncher';
+import { activateAssignmentControl } from '../background/activateAssignmentControl';
 import { createRouter } from '../background/router';
 import { handleInstalled, settingsAfterUpdate } from '../background/install';
 import { createBrightspaceConnector } from '../connectors/brightspace';
@@ -19,7 +21,7 @@ import { closeLeftover, type VisitLogEntry } from '../visits/runner';
 import { forgetUnfoundVisits, forgetVisitMemory } from '../visits/apply';
 import { createBrowserVisitApi, deliverVisitMessage, isVisitTab } from '../visits/browserApi';
 import { isVisitMessage } from '../visits/messages';
-import type { Connector, SourceId } from '../core/types';
+import type { Connector, Item, SourceId } from '../core/types';
 import { withKeepAlive } from '../sync/keepAlive';
 import { IS_FIREFOX } from '../core/env';
 import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
@@ -154,7 +156,37 @@ export default defineBackground({
     void getLoginTab().then((t) => (t?.id === tabId ? setLoginTab(null) : undefined)).catch(() => undefined);
   });
 
+  const assignments = createAssignmentLauncher({
+    createTab: async () => (await browser.tabs.create({ url: 'about:blank' })).id,
+    navigate: (tabId, url) => browser.tabs.update(tabId, { url }),
+    keepAlive: (work) => void withKeepAlive(work, () => browser.runtime.getPlatformInfo()),
+  });
+  browser.tabs.onCreated.addListener((tab) => {
+    if (tab.id !== undefined && tab.openerTabId !== undefined) assignments.inherit(tab.id, tab.openerTabId);
+  });
+  browser.tabs.onRemoved.addListener((tabId) => { assignments.remove(tabId); });
+
   const route = createRouter({
+    openAssignment: async (msg, sender) => {
+      if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return false;
+      return assignments.open(msg.item as Item);
+    },
+    assignmentLaunchStep: async (msg, sender) => {
+      const marker = msg.marker;
+      const tabId = sender?.tab?.id;
+      if (!sender || tabId === undefined) return;
+      if (marker === undefined) return assignments.next(sender, false);
+      if (typeof marker !== 'string' || !/^[0-9a-f-]{36}$/.test(marker)) return;
+      const launch = assignments.next(sender, true);
+      if (!launch) return;
+      const [result] = await browser.scripting.executeScript({
+        target: { tabId, frameIds: [sender.frameId ?? 0] },
+        world: 'MAIN',
+        func: activateAssignmentControl,
+        args: [marker],
+      });
+      if (typeof result?.result === 'string') await assignments.openBlockedPopup(sender, launch.step, result.result);
+    },
     sync: (msg) => syncNow(msg.trigger === 'manual' ? 'manual' : 'auto'),
     syncIfStale: async () => {
       const { syncMeta } = await loadStore();

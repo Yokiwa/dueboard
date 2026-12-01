@@ -10,6 +10,7 @@ const NEVER = /\b(start|begin|submit|attempt|take|resume|retake|retry|continue|d
 const MAX_LABEL = 40;
 
 export interface OpenButton {
+  element: HTMLElement;
   label: string;
   /** Presses it; a link or form meant for a new tab opens here instead (this is DueBoard's own hidden tab). */
   press(): void;
@@ -31,6 +32,7 @@ const CLICKABLE = 'button, a[href], [role="button"], [role="link"], input[type="
 function pressable(el: Element, label: string): OpenButton {
   return {
     label,
+    element: el as HTMLElement,
     press() {
       if (el instanceof HTMLAnchorElement) el.setAttribute('target', '_self');
       const form = el.closest('form');

@@ -1,3 +1,4 @@
+import { openAssignment } from '../openAssignment';
 import { useState } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
@@ -55,7 +56,7 @@ function Row({ item, course, now }: { item: Item; course: Course | undefined; no
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: course?.color }} />
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <a
-          href={item.url}
+          href={item.url} onClick={(event) => openAssignment(event, item)}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="todo-title"
