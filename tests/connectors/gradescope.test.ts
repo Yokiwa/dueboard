@@ -137,4 +137,28 @@ describe('gradescope connector', () => {
     expect(r.partial).toEqual(['123457']);
     expect(r.items).toHaveLength(4);
   });
+
+  // An instructor can close a course (or drop the student) after the term: that one course page answers 401 or 403
+  // while the account page, and so the session, is fine.
+  it.each([401, 403])('one course page refused with HTTP %i marks only that course partial', async (status) => {
+    const f = fakeFetch({
+      [`${G}/account`]: { body: home },
+      [`${G}/courses/123456`]: { body: course },
+      [`${G}/courses/123457`]: { status, body: '' },
+    });
+    const r = await createGradescopeConnector({ parser: domGradescopeParser, fetchImpl: f.impl }).fetchAll();
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    expect(r.partial).toEqual(['123457']);
+    expect(r.items).toHaveLength(4);
+  });
+
+  it('every course page refused (the session ended during the sync) is still not_logged_in', async () => {
+    const f = fakeFetch({
+      [`${G}/account`]: { body: home },
+      [`${G}/courses/123456`]: { status: 401, body: '' },
+      [`${G}/courses/123457`]: { body: '<form action="/login"></form>', redirectedTo: `${G}/login` },
+    });
+    const r = await createGradescopeConnector({ parser: domGradescopeParser, fetchImpl: f.impl }).fetchAll();
+    expect(r).toMatchObject({ ok: false, reason: 'not_logged_in' });
+  });
 });
