@@ -1,3 +1,4 @@
+import { openAssignment } from '../openAssignment';
 import { useMemo, useState } from 'react';
 import { addMonths, addWeeks, format, isSameDay, isSameMonth } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
@@ -18,7 +19,7 @@ function Chip({ item, course, now }: { item: Item; course: Course | undefined; n
   const time = format(new Date(item.dueAt!), 'h:mm a');
   return (
     <a
-      href={item.url}
+      href={item.url} onClick={(event) => openAssignment(event, item)}
       target="_blank"
       rel="noopener noreferrer"
       data-done={String(done)}
