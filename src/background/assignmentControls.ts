@@ -27,7 +27,7 @@ export function pearsonHomework(doc: Document, id: string): Control | undefined 
 export function assignmentButton(doc: Document, url: URL): Control | undefined {
   // The known Wiley launcher can be inside the Brightspace topic's iframe. Other platforms
   // must identify their page as a launcher before we trust an exact navigation label.
-  const wileyLauncher = url.hostname === 'education.wiley.com' && url.pathname.includes('/lti-tool-launcher/');
+  const wileyLauncher = url.hostname === 'education.wiley.com' && /\/(?:lti-tool|assessment-player)-launcher\//.test(url.pathname);
   const launcherHeading = [...doc.querySelectorAll('h1, h2, h3, [role="heading"]')]
     .some((heading) => /^assignment launch$/i.test(heading.textContent?.trim() ?? ''));
   if (!wileyLauncher && !launcherHeading) return;

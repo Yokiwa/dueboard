@@ -41,6 +41,30 @@ describe('frame host', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('hands off a Wiley assignment only after its launcher was followed in the same frame or a child', async () => {
+    const { host, child, hello, iframes } = setup();
+    const origin = 'https://education.wiley.com';
+    const start = origin + '/was/ui/v2/lti-tool-launcher/index.html';
+    const player = origin + '/was/ui/v2/assessment-player-launcher/index.html';
+    const finish = origin + '/was/homework/15';
+    const result = host.visit(req({ mode: 'launch', launch: { title: 'HW 15' } }));
+    const root = child();
+    const launcher = win(root);
+    hello(launcher, n(1), origin);
+    hello(win(root), n(2), origin);
+    hello(win(launcher), n(3), origin);
+    const ready = (nonce: string, url: string) => host.onMessage({ type: 'frameLaunchReady', nonce, url });
+    expect(ready(n(3), finish)).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(3), step: 'open-assignment-player', frameUrl: player })).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(1), step: 'open-assignment', frameUrl: start })).toBe(true);
+    expect(ready(n(2), finish)).toBe(false);
+    expect(host.onMessage({ type: 'frameLaunchStep', nonce: n(3), step: 'open-assignment-player', frameUrl: player })).toBe(true);
+    expect(ready(n(3), finish + '?launchToken=opaque')).toBe(false);
+    expect(ready(n(3), finish)).toBe(true);
+    await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: finish });
+    expect(iframes()).toHaveLength(0);
+  });
+
   it('adds one iframe with the url and a name, and removes it when the visit ends', async () => {
     const { host, iframes, child, hello, send } = setup();
     let result: FrameResult | undefined;

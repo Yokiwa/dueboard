@@ -1,4 +1,4 @@
-import { openAssignment } from '../openAssignment';
+import { AssignmentLink } from '../components/AssignmentLink';
 import { useMemo, useState } from 'react';
 import { addMonths, addWeeks, format, isSameDay, isSameMonth } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
@@ -18,8 +18,8 @@ function Chip({ item, course, now }: { item: Item; course: Course | undefined; n
   const overdue = !done && Date.parse(item.dueAt!) <= now.getTime();
   const time = format(new Date(item.dueAt!), 'h:mm a');
   return (
-    <a
-      href={item.url} onClick={(event) => openAssignment(event, item)}
+    <AssignmentLink
+      item={item}
       target="_blank"
       rel="noopener noreferrer"
       data-done={String(done)}
@@ -38,7 +38,7 @@ function Chip({ item, course, now }: { item: Item; course: Course | undefined; n
         <span data-testid="chip-course" className="min-w-0 truncate caption-5 no-underline">{course?.code ?? t('cal.noCourse')}</span>
         <span className="shrink-0 font-mono caption-5 tabular-nums no-underline">{time}</span>
       </span>
-    </a>
+    </AssignmentLink>
   );
 }
 

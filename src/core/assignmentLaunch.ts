@@ -2,7 +2,7 @@ import type { Item } from './types';
 import { platformByHost, platformByTitle } from './platformRegistry';
 import { BRIGHTSPACE_HOST } from '../visits/hosts';
 
-export type LaunchStep = 'pearson-gateway' | 'pearson-assignments' | 'pearson-homework' | 'open-assignment';
+export type LaunchStep = 'pearson-gateway' | 'pearson-assignments' | 'pearson-homework' | 'open-assignment' | 'open-assignment-player';
 
 export function launchStepFor(url: string): LaunchStep | undefined {
   const page = new URL(url);
@@ -12,6 +12,7 @@ export function launchStepFor(url: string): LaunchStep | undefined {
   if (host === 'socket.pearsoned.com' && path === '/uiservice/opener') return 'pearson-gateway';
   if (host === 'console.pearson.com' && /^\/courses\/[^/]+\/dashboard\/?$/i.test(path)) return 'pearson-assignments';
   if (host === 'mylab.pearson.com' && /^\/student\/doassignments\.aspx$/i.test(path)) return 'pearson-homework';
+  if (host === 'education.wiley.com' && path.includes('/assessment-player-launcher/')) return 'open-assignment-player';
   if (isTopic(page) || platformByHost(host)?.reader === 'page' || platformByHost(host)?.reader === 'universal') {
     return 'open-assignment';
   }

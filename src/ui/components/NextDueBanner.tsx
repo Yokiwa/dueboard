@@ -1,4 +1,4 @@
-import { openAssignment } from '../openAssignment';
+import { AssignmentLink } from './AssignmentLink';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { formatCountdown, formatDueAt } from '../../core/time';
 import type { Course, Item } from '../../core/types';
@@ -42,10 +42,10 @@ export function NextDueBanner({ item, course, now }: NextDueBannerProps) {
           {formatCountdown(due, now)}
         </span>
         <div className="flex gap-2">
-          <a href={item.url} onClick={(event) => openAssignment(event, item)} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
+          <AssignmentLink item={item} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
             {t('banner.submit')}
             <ArrowUpRight aria-hidden="true" size={16} weight="bold" />
-          </a>
+          </AssignmentLink>
           <button type="button" aria-label={t('done.mark', { title: item.title })} onClick={() => void markDone(item)} className={secondaryBtn}>
             {t('banner.done')}
           </button>
