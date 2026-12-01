@@ -1,112 +1,76 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { browser } from 'wxt/browser';
-import type { ScheduleError, StoreShape } from '../../core/types';
-import { TIMETABLE_ORIGIN } from '../../schedule/capture';
-import { feedOrigin, normalizeFeedUrl, scheduleCount, scheduleRange, type SetResult } from '../../schedule/feed';
-import { clearClassSchedule } from '../../storage/store';
-import { field, label, primaryBtn, secondaryBtn } from '../forms';
+import type { StoreShape } from '../../core/types';
+import { SCHEDULING_ASSISTANT_URL, scheduleCount, scheduleRange } from '../../schedule/feed';
+import { clearClassSchedule, saveSettings } from '../../storage/store';
+import { secondaryBtn } from '../forms';
 import { useT } from '../i18n';
 import { sendToBackground } from '../messaging';
 import { SCHEDULE_ERROR, termRange } from '../scheduleText';
 
 /**
- * Settings: the student's class schedule. "Get my schedule from MyPurdue" opens Purdue's Scheduling Assistant and
- * DueBoard takes the schedule's iCalendar link from it; any iCalendar link can also be pasted. Class times then show
- * in the calendar's week view, even for courses that post none.
+ * Settings: the class schedule DueBoard reads from MyPurdue in the background (on by default). Shows what was read,
+ * why the last read failed, and the one thing to do when MyPurdue needs a sign-in.
  */
 export function ClassScheduleSettings({ store, className }: { store: StoreShape; className: string }) {
   const t = useT();
-  const id = useId();
-  const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
-  const [opened, setOpened] = useState(false);
-  const [error, setError] = useState<ScheduleError | null>(null);
+  const on = store.settings.schedule;
   const schedule = store.classSchedule;
   const range = schedule ? scheduleRange(schedule) : null;
+  const read = Boolean(schedule?.readAt);
+  const failed = schedule?.error && (!read || Date.parse(schedule.error.at) > Date.parse(schedule.readAt)) ? schedule.error : undefined;
+  const ago = (iso: string) => t('ago', { now: new Date(), iso });
 
-  async function capture() {
-    setError(null);
-    // Asked first, while the click still counts as the student's: the browser only shows the prompt then.
-    const allowed = await browser.permissions.request({ origins: [TIMETABLE_ORIGIN] }).catch(() => false);
-    if (!allowed) return setError('no_access');
-    await sendToBackground({ type: 'captureSchedule' }).catch(() => undefined);
-    setOpened(true);
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const link = normalizeFeedUrl(url);
-    if (!link) return setError('bad_url');
-    setError(null);
+  async function update() {
     setBusy(true);
     try {
-      const allowed = await browser.permissions.request({ origins: [feedOrigin(link)] }).catch(() => false);
-      if (!allowed) return setError('no_access');
-      const r = await sendToBackground<SetResult | undefined>({ type: 'setSchedule', url: link }).catch(() => undefined);
-      if (!r) return setError('network');
-      if (!r.ok) return setError(r.error);
-      setUrl('');
+      await sendToBackground({ type: 'refreshSchedule' }).catch(() => undefined);
     } finally {
       setBusy(false);
     }
   }
 
+  async function toggle(next: boolean) {
+    await saveSettings({ schedule: next });
+    if (next) await update();
+    else await clearClassSchedule();
+  }
+
   return (
-    <section className={className} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="m-0 heading-6">
-        {t('schedule.title')}
-      </h2>
+    <section className={className}>
+      <h2 className="m-0 heading-6">{t('schedule.title')}</h2>
+      <label className="flex items-center gap-3 body-5">
+        <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} />
+        {t('schedule.toggle')}
+      </label>
       <p className="m-0 body-6 text-db-faint">{t('schedule.hint')}</p>
-      {schedule && (
+      {on && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-db-border-soft bg-db-subtle px-3 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="body-5">
-              {t('schedule.status', { n: scheduleCount(schedule), range: termRange(range?.from, range?.to), ago: t('ago', { now: new Date(), iso: schedule.readAt }) })}
+              {!schedule || (!read && !failed)
+                ? t('schedule.waiting')
+                : read
+                  ? scheduleCount(schedule) > 0
+                    ? t('schedule.status', { n: scheduleCount(schedule), range: termRange(range?.from, range?.to), ago: ago(schedule.readAt) })
+                    : t('schedule.none', { ago: ago(schedule.readAt) })
+                  : t(SCHEDULE_ERROR[failed!.reason])}
             </span>
-            {schedule.error && <span className="caption-3 text-db-urgent-fg">{t('schedule.stale', { reason: t(SCHEDULE_ERROR[schedule.error.reason]) })}</span>}
+            {read && failed && <span className="caption-3 text-db-urgent-fg">{t('schedule.stale', { reason: t(SCHEDULE_ERROR[failed.reason]) })}</span>}
           </div>
-          <button type="button" className={secondaryBtn} onClick={() => void clearClassSchedule()}>
-            {t('schedule.remove')}
-          </button>
-        </div>
-      )}
-      <div className="flex flex-col items-start gap-2">
-        <button type="button" className={primaryBtn} onClick={() => void capture()}>
-          {t('schedule.get')}
-        </button>
-        <p className="m-0 caption-3 text-db-muted">{t(opened ? 'schedule.opened' : 'schedule.getHint')}</p>
-      </div>
-      {error && (
-        <p role="alert" className="m-0 caption-3 text-db-urgent-fg">
-          {t(SCHEDULE_ERROR[error])}
-        </p>
-      )}
-      <details className="flex flex-col gap-3">
-        <summary className="cursor-pointer caption-3 text-db-muted">{t('schedule.paste')}</summary>
-        <form className="mt-3 flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
-          <p className="m-0 caption-3 text-db-faint">{t('schedule.pasteHint')}</p>
-          <label className={label} htmlFor={`${id}-url`}>
-            {t('schedule.label')}
-            <input
-              id={`${id}-url`}
-              className={field}
-              type="text"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="https://…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <div>
-            <button type="submit" className={secondaryBtn} disabled={busy || !url.trim()}>
-              {t(busy ? 'schedule.reading' : 'schedule.add')}
+          <div className="flex flex-wrap gap-2">
+            {failed?.reason === 'signed_out' && (
+              <button type="button" className={secondaryBtn} onClick={() => void browser.tabs.create({ url: SCHEDULING_ASSISTANT_URL })}>
+                {t('schedule.signIn')}
+              </button>
+            )}
+            <button type="button" className={secondaryBtn} disabled={busy} onClick={() => void update()}>
+              {t(busy ? 'schedule.updating' : 'schedule.update')}
             </button>
           </div>
-        </form>
-      </details>
-      <p className="m-0 caption-3 text-db-faint">{t('schedule.privacy')}</p>
+        </div>
+      )}
     </section>
   );
 }

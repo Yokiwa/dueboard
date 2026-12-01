@@ -1,140 +1,156 @@
 import { describe, expect, it } from 'vitest';
-import { feedOrigin, normalizeFeedUrl, readFeed, refreshDue, refreshSchedule, scheduleCount, setSchedule, type ScheduleDeps } from '../../src/schedule/feed';
+import { isTimetablePage, readFeed, refreshDue, refreshSchedule, SCHEDULE_URL, scheduleCount, scheduleRange, type ScheduleDeps } from '../../src/schedule/feed';
 import { migrate } from '../../src/storage/store';
-import type { ClassSchedule, StoreShape } from '../../src/core/types';
+import { DEFAULT_SETTINGS, type ClassSchedule, type StoreShape } from '../../src/core/types';
 import { fakeFetch } from '../helpers/fakeFetch';
 
-const FEED = 'https://timetable.example.edu/Timetabling/calendar?q=abc123';
+// What Purdue's Timetabling personal export looks like (UniTime events export): name, kind, instructors, room.
 const ICS = [
   'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//UniTime LLC/UniTime 4.8 Events//EN',
   'BEGIN:VEVENT',
   'UID:1',
   'DTSTART;TZID=America/Indiana/Indianapolis:20260824T093000',
   'DTEND;TZID=America/Indiana/Indianapolis:20260824T102000',
   'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20261211T152000Z',
-  'SUMMARY:CS 18000 Lec 001',
+  'SUMMARY:PHIL 11000 15942-034',
+  'DESCRIPTION:Lecture',
   'END:VEVENT',
   'BEGIN:VEVENT',
   'UID:1',
   'RECURRENCE-ID;TZID=America/Indiana/Indianapolis:20260826T093000',
   'DTSTART;TZID=America/Indiana/Indianapolis:20260826T113000',
   'DTEND;TZID=America/Indiana/Indianapolis:20260826T122000',
-  'SUMMARY:CS 18000 Lec 001',
+  'SUMMARY:PHIL 11000 15942-034',
   'END:VEVENT',
   'BEGIN:VEVENT',
   'UID:2',
   'DTSTART:20261214T130000Z',
   'DTEND:20261214T150000Z',
-  'SUMMARY:CS 18000 (Final Exam)',
+  'SUMMARY:PHYS 17200HDPT 26979-H01',
+  'DESCRIPTION:Recitation',
   'END:VEVENT',
   'END:VCALENDAR',
 ].join('\r\n');
+const EMPTY = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//UniTime LLC/UniTime 4.8 Events//EN\r\nEND:VCALENDAR';
 
-function memory(initial: Partial<StoreShape> = {}) {
-  let store = migrate(initial);
+function memory(initial: Partial<StoreShape> = {}, settings: Partial<StoreShape['settings']> = {}) {
+  let store = { ...migrate(initial), settings: { ...DEFAULT_SETTINGS, ...settings } };
   return {
     get: () => store,
-    deps: (fetchImpl: typeof fetch, now = '2026-09-01T12:00:00Z'): ScheduleDeps => ({
+    deps: (fetchImpl: typeof fetch, over: Partial<ScheduleDeps> = {}): ScheduleDeps => ({
       load: async () => store,
       save: async (patch) => void (store = { ...store, ...patch }),
       fetch: fetchImpl,
-      now: () => new Date(now),
+      allowed: async () => true,
+      now: () => new Date('2026-09-01T12:00:00Z'),
+      ...over,
     }),
   };
 }
 
-describe('normalizeFeedUrl', () => {
-  it('accepts https and webcal links and rejects everything else', () => {
-    expect(normalizeFeedUrl(`  ${FEED} `)).toBe(FEED);
-    expect(normalizeFeedUrl('webcal://timetable.example.edu/calendar?q=x')).toBe('https://timetable.example.edu/calendar?q=x');
-    expect(normalizeFeedUrl('http://timetable.example.edu/calendar')).toBeNull();
-    expect(normalizeFeedUrl('Personal Schedule')).toBeNull();
-    expect(feedOrigin(FEED)).toBe('https://timetable.example.edu/*');
-  });
-});
-
 describe('readFeed', () => {
-  it('reads the calendar', async () => {
-    const r = await readFeed(FEED, fakeFetch({ [FEED]: { body: ICS } }).impl);
-    expect(r.ok && r.events).toHaveLength(3);
+  it('asks Timetabling for the personal schedule of every term', () => {
+    expect(SCHEDULE_URL).toBe('https://timetable.mypurdue.purdue.edu/Timetabling/export?output=events.ics&type=person&e:flag=All%20Sessions');
+    expect(isTimetablePage('https://timetable.mypurdue.purdue.edu/Timetabling/sectioning#1')).toBe(true);
+    expect(isTimetablePage('https://mypurdue.purdue.edu/')).toBe(false);
   });
 
-  it('tells a sign-in page, a web page, an empty calendar and a failed request apart', async () => {
-    const login = await readFeed(FEED, fakeFetch({ [FEED]: { body: '<html>', redirectedTo: 'https://login.microsoftonline.com/x' } }).impl);
-    expect(login).toEqual({ ok: false, error: 'signed_out' });
-    expect(await readFeed(FEED, fakeFetch({ [FEED]: { body: '<!doctype html><p>UniTime</p>' } }).impl)).toEqual({ ok: false, error: 'not_calendar' });
-    expect(await readFeed(FEED, fakeFetch({ [FEED]: { body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR' } }).impl)).toEqual({ ok: false, error: 'empty' });
-    expect(await readFeed(FEED, fakeFetch({ [FEED]: { status: 500, body: '' } }).impl)).toEqual({ ok: false, error: 'network' });
+  it('reads the calendar, and an empty one (not registered yet) too', async () => {
+    const r = await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: ICS } }).impl);
+    expect(r.ok && r.events).toHaveLength(3);
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: EMPTY } }).impl)).toEqual({ ok: true, events: [] });
+  });
+
+  it('tells a sign-in page from a failed request', async () => {
+    const sso = await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: '<html>Sign in', redirectedTo: 'https://login.microsoftonline.com/x' } }).impl);
+    expect(sso).toEqual({ ok: false, error: 'signed_out' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: '<!doctype html><p>Login</p>' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 403, body: '' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 500, body: '' } }).impl)).toEqual({ ok: false, error: 'network' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } }).impl)).toEqual({ ok: false, error: 'not_calendar' });
     const offline = (async () => {
       throw new TypeError('Failed to fetch');
     }) as typeof fetch;
-    expect(await readFeed(FEED, offline)).toEqual({ ok: false, error: 'network' });
+    expect(await readFeed(SCHEDULE_URL, offline)).toEqual({ ok: false, error: 'network' });
   });
 });
 
-describe('setSchedule', () => {
-  it('saves the link and its classes once it has been read', async () => {
-    const m = memory();
-    expect(await setSchedule(m.deps(fakeFetch({ [FEED]: { body: ICS } }).impl), FEED)).toEqual({ ok: true, count: 2, from: '2026-08-24T13:30:00.000Z', to: '2026-12-14T13:00:00.000Z' });
-    expect(m.get().classSchedule).toMatchObject({ url: FEED, readAt: '2026-09-01T12:00:00.000Z' });
-    expect(m.get().classSchedule!.events).toHaveLength(3);
+describe('refreshDue', () => {
+  const s = (over: Partial<ClassSchedule> = {}): ClassSchedule => ({ url: SCHEDULE_URL, events: [], readAt: '2026-08-31T00:00:00Z', ...over });
+  const at = (iso: string) => new Date(iso);
+
+  it('reads at once without a schedule, then once a day, and 6 hours after a failure', () => {
+    expect(refreshDue(undefined, at('2026-09-01T00:00:00Z'))).toBe(true);
+    expect(refreshDue(s(), at('2026-08-31T23:00:00Z'))).toBe(false);
+    expect(refreshDue(s(), at('2026-09-01T00:00:00Z'))).toBe(true);
+    const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
+    expect(refreshDue(failed, at('2026-09-01T06:00:00Z'))).toBe(false);
+    expect(refreshDue(failed, at('2026-09-01T07:00:00Z'))).toBe(true);
   });
 
-  it('keeps the schedule already there when the new link cannot be read', async () => {
-    const old: ClassSchedule = { url: 'https://old.example.edu/c', events: [], readAt: '2026-01-10T00:00:00Z' };
-    const m = memory({ classSchedule: old });
-    expect(await setSchedule(m.deps(fakeFetch({ [FEED]: { body: '<html>' } }).impl), FEED)).toEqual({ ok: false, error: 'not_calendar' });
-    expect(await setSchedule(m.deps(fakeFetch({}).impl), 'not a link')).toEqual({ ok: false, error: 'bad_url' });
-    expect(m.get().classSchedule).toEqual(old);
+  it('while the student is on Timetabling: after an hour, or minutes after a failure', () => {
+    expect(refreshDue(s(), at('2026-08-31T00:30:00Z'), 'visit')).toBe(false);
+    expect(refreshDue(s(), at('2026-08-31T01:00:00Z'), 'visit')).toBe(true);
+    const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
+    expect(refreshDue(failed, at('2026-09-01T01:02:00Z'), 'visit')).toBe(false);
+    expect(refreshDue(failed, at('2026-09-01T01:05:00Z'), 'visit')).toBe(true);
   });
 });
 
 describe('refreshSchedule', () => {
-  const saved = (over: Partial<ClassSchedule> = {}): ClassSchedule => ({ url: FEED, events: [], readAt: '2026-08-31T00:00:00Z', ...over });
-
-  it('reads the link again once a day', async () => {
-    expect(refreshDue(undefined, new Date())).toBe(false);
-    expect(refreshDue(saved(), new Date('2026-08-31T23:00:00Z'))).toBe(false);
-    expect(refreshDue(saved(), new Date('2026-09-01T00:00:00Z'))).toBe(true);
-    // After a failed read: again 6 hours later.
-    const failed = saved({ error: { at: '2026-09-01T01:00:00Z', reason: 'network' } });
-    expect(refreshDue(failed, new Date('2026-09-01T06:00:00Z'))).toBe(false);
-    expect(refreshDue(failed, new Date('2026-09-01T07:00:00Z'))).toBe(true);
+  it('reads the schedule in the background and saves it', async () => {
+    const m = memory();
+    const f = fakeFetch({ [SCHEDULE_URL]: { body: ICS } });
+    expect(await refreshSchedule(m.deps(f.impl))).toEqual({ ok: true, count: 2 });
+    expect(f.calls).toEqual([SCHEDULE_URL]);
+    expect(m.get().classSchedule).toEqual({ url: SCHEDULE_URL, events: expect.any(Array), readAt: '2026-09-01T12:00:00.000Z' });
+    expect(scheduleRange(m.get().classSchedule!)).toEqual({ from: '2026-08-24T13:30:00.000Z', to: '2026-12-14T13:00:00.000Z' });
   });
 
-  it('replaces the classes with the fresh copy and clears an earlier error', async () => {
-    const m = memory({ classSchedule: saved({ error: { at: '2026-08-31T01:00:00Z', reason: 'network' } }) });
-    const f = fakeFetch({ [FEED]: { body: ICS } });
-    await refreshSchedule(m.deps(f.impl));
-    expect(f.calls).toEqual([FEED]);
-    expect(m.get().classSchedule).toEqual({ url: FEED, events: expect.any(Array), readAt: '2026-09-01T12:00:00.000Z' });
-    expect(scheduleCount(m.get().classSchedule!)).toBe(2);
+  it('keeps the classes it has and records why when a read fails', async () => {
+    const m = memory({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '2026-08-30T00:00:00Z' } });
+    const before = m.get().classSchedule!;
+    expect(await refreshSchedule(m.deps(fakeFetch({ [SCHEDULE_URL]: { body: '<html>', redirectedTo: 'https://login.purdue.edu/cas/login' } }).impl))).toEqual({ ok: false, error: 'signed_out' });
+    expect(m.get().classSchedule).toEqual({ ...before, error: { at: '2026-09-01T12:00:00.000Z', reason: 'signed_out' } });
   });
 
-  it('keeps the last copy and records why when the read fails', async () => {
-    const before = saved({ events: [{ uid: 'x', summary: 'CS 18000 Lec', start: { wall: { y: 2026, mo: 9, d: 2, h: 9, mi: 30, s: 0 }, tz: null, allDay: false }, minutes: 50, exdates: [] }] });
-    const m = memory({ classSchedule: before });
-    await refreshSchedule(m.deps(fakeFetch({ [FEED]: { status: 503, body: '' } }).impl));
-    expect(m.get().classSchedule).toEqual({ ...before, error: { at: '2026-09-01T12:00:00.000Z', reason: 'network' } });
+  it('records a failure before the first read, so Settings can say what to do', async () => {
+    const m = memory();
+    await refreshSchedule(m.deps(fakeFetch({}).impl, { allowed: async () => false }));
+    expect(m.get().classSchedule).toEqual({ url: SCHEDULE_URL, events: [], readAt: '', error: { at: '2026-09-01T12:00:00.000Z', reason: 'no_access' } });
   });
 
-  it('does nothing without a schedule or before it is due', async () => {
-    const f = fakeFetch({ [FEED]: { body: ICS } });
-    await refreshSchedule(memory().deps(f.impl));
-    await refreshSchedule(memory({ classSchedule: saved({ readAt: '2026-09-01T11:00:00Z' }) }).deps(f.impl));
+  it('does nothing when turned off or not due; Update now reads anyway', async () => {
+    const f = fakeFetch({ [SCHEDULE_URL]: { body: ICS } });
+    expect(await refreshSchedule(memory({}, { schedule: false }).deps(f.impl), 'now')).toEqual({ skipped: true });
+    const fresh = memory({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '2026-09-01T11:30:00Z' } });
+    expect(await refreshSchedule(fresh.deps(f.impl))).toEqual({ skipped: true });
+    expect(await refreshSchedule(fresh.deps(f.impl), 'visit')).toEqual({ skipped: true });
     expect(f.calls).toEqual([]);
+    expect(await refreshSchedule(fresh.deps(f.impl), 'now')).toEqual({ ok: true, count: 2 });
+  });
+
+  it('does not save when the schedule was turned off while it was being read', async () => {
+    const m = memory();
+    const slow = (async () => {
+      await m.deps(fetch).save({ settings: { ...m.get().settings, schedule: false } });
+      return new Response(ICS);
+    }) as typeof fetch;
+    expect(await refreshSchedule(m.deps(slow))).toEqual({ skipped: true });
+    expect(m.get().classSchedule).toBeUndefined();
   });
 });
 
 describe('store', () => {
-  it('keeps a saved schedule and drops a malformed one', () => {
-    const s = withError();
+  it('keeps a saved schedule, drops a malformed one, and has the schedule on by default', () => {
+    const s: ClassSchedule = { url: SCHEDULE_URL, events: [], readAt: '', error: { at: '2026-08-31T01:00:00Z', reason: 'network' } };
     expect(migrate({ classSchedule: s }).classSchedule).toEqual(s);
-    expect(migrate({ classSchedule: { url: FEED } }).classSchedule).toBeUndefined();
+    expect(migrate({ classSchedule: { url: SCHEDULE_URL } }).classSchedule).toBeUndefined();
     expect('classSchedule' in migrate({})).toBe(false);
+    expect(migrate({}).settings.schedule).toBe(true);
+    expect(migrate({ settings: { schedule: false } }).settings.schedule).toBe(false);
+    expect(scheduleCount(s)).toBe(0);
   });
 });
-
-function withError(): ClassSchedule {
-  return { url: FEED, events: [], readAt: '2026-08-31T00:00:00Z', error: { at: '2026-08-31T01:00:00Z', reason: 'network' } };
-}

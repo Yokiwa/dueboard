@@ -33,6 +33,8 @@ export interface IcsEvent {
   summary: string;
   location?: string;
   url?: string;
+  /** UniTime puts the kind of class first ("Lecture", "Recitation"), then the instructors, one per line. */
+  description?: string;
   /** Instructor names (ORGANIZER / ATTENDEE common names), "Last, First" in UniTime feeds. */
   instructors?: string[];
   start: IcsTime;
@@ -50,6 +52,7 @@ export interface Occurrence {
   summary: string;
   location?: string;
   url?: string;
+  description?: string;
   instructors?: string[];
   startAt: string;
   endAt: string;
@@ -164,6 +167,9 @@ export function parseIcs(text: string): IcsEvent[] {
       case 'LOCATION':
         cur.location = unescape(value) || undefined;
         break;
+      case 'DESCRIPTION':
+        cur.description = unescape(value) || undefined;
+        break;
       case 'URL':
         cur.url = value.trim() || undefined;
         break;
@@ -210,6 +216,7 @@ function finish(e: Partial<IcsEvent> & { end?: IcsTime | null; duration?: number
   const ev: IcsEvent = { uid: e.uid ?? '', summary: e.summary ?? '', start: e.start, minutes, exdates: e.exdates };
   if (e.location) ev.location = e.location;
   if (e.url) ev.url = e.url;
+  if (e.description) ev.description = e.description;
   if (e.instructors?.length) ev.instructors = e.instructors;
   if (e.rule) ev.rule = e.rule;
   if (e.recurrenceId) ev.recurrenceId = e.recurrenceId;
@@ -322,6 +329,7 @@ export function expand(events: IcsEvent[]): Occurrence[] {
     const o: Occurrence = { uid: e.uid, summary: e.summary, startAt: new Date(ms).toISOString(), endAt: new Date(ms + e.minutes * 60_000).toISOString() };
     if (e.location) o.location = e.location;
     if (e.url) o.url = e.url;
+    if (e.description) o.description = e.description;
     if (e.instructors) o.instructors = e.instructors;
     out.push(o);
   };

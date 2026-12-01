@@ -6,7 +6,7 @@ import { handleInstalled, settingsAfterUpdate } from '../background/install';
 import { createBrightspaceConnector } from '../connectors/brightspace';
 import { createGradescopeConnector } from '../connectors/gradescope';
 import { collectFixtures, probe } from '../diagnostics/probe';
-import { appendVisitLog, getLoginTab, getScheduleTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setScheduleTab, setVisitProgress } from '../storage/store';
+import { appendVisitLog, getLoginTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
 import { acceptCapture } from '../capture/accept';
 import { isStale, runSync } from '../sync/runSync';
 import { parsers } from '../sync/parsers';
@@ -29,9 +29,8 @@ import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
 import { isOwnPageSender } from '../visits/frame/probe';
 import { beginLogin, beginLoginNewTab, onTabUpdated } from '../background/login';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
-import { refreshSchedule, setSchedule, type ScheduleDeps } from '../schedule/feed';
-import { onCaptureTabUpdated, onScheduleLink, SCHEDULING_ASSISTANT_URL, watchForScheduleLink, type CaptureDeps } from '../schedule/capture';
-import { captureNote } from '../ui/scheduleText';
+import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
+import { TIMETABLE_ORIGIN } from '../core/platformRegistry';
 
 const ALARM = 'dueboard-sync';
 
@@ -43,15 +42,13 @@ const CONNECTORS: Record<SourceId, () => Connector> = {
   gradescope: () => createGradescopeConnector({ parser: parsers.gradescope }),
   pearson: () => createPearsonConnector({ parse: parsers.pearson, completion: knownCompletion }),
 };
-const scheduleDeps: ScheduleDeps = { load: loadStore, save: (patch) => patchStore(patch), fetch: (...args) => fetch(...args), now: () => new Date() };
-/** Getting the class schedule from the Scheduling Assistant tab opened from Settings. */
-const captureDeps: CaptureDeps = {
-  pending: getScheduleTab,
-  remember: (id) => setScheduleTab(id),
-  inject: async (tabId) => void (await browser.scripting.executeScript({ target: { tabId }, func: watchForScheduleLink })),
-  save: (url) => setSchedule(scheduleDeps, url),
-  describe: captureNote,
-  now: () => Date.now(),
+/** The class schedule, read from Purdue's Timetabling with the student's MyPurdue sign-in. */
+const scheduleDeps: ScheduleDeps = {
+  load: loadStore,
+  save: (patch) => patchStore(patch),
+  fetch: (...args) => fetch(...args),
+  allowed: () => browser.permissions.contains({ origins: [TIMETABLE_ORIGIN] }).catch(() => false),
+  now: () => new Date(),
 };
 const visitApi = createBrowserVisitApi();
 const frameApi = createFrameApi();
@@ -69,7 +66,7 @@ const syncNow = (trigger: Trigger = 'auto') => {
           const report = await syncWithDiscovery(loadStore, (ids) => ids.map((id) => CONNECTORS[id]()), (cs) => runSync(cs));
           // What the sources said about each item is kept across syncs.
           await recordCompletion(loadStore, patchStore, new Date()).catch((e: unknown) => console.warn('DueBoard: could not keep completion', e));
-          // The class schedule link, at most once a day (room changes, cancellations).
+          // The class schedule from MyPurdue, at most once a day (room changes, cancellations, next term).
           await refreshSchedule(scheduleDeps).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
           return report;
         },
@@ -168,11 +165,9 @@ export default defineBackground({
       dashboardUrl: browser.runtime.getURL('/dashboard.html') + '?start=1',
     }).catch(() => undefined);
   });
-  browser.tabs.onUpdated.addListener((tabId, info, tab) => {
-    void onCaptureTabUpdated(tabId, tab.url, info.status === 'complete', captureDeps).catch(() => undefined);
-  });
-  browser.tabs.onRemoved.addListener((tabId) => {
-    void getScheduleTab().then((t) => (t?.id === tabId ? setScheduleTab(null) : undefined)).catch(() => undefined);
+  // The student is on Purdue's Timetabling (signed in for sure): a good moment to read the class schedule.
+  browser.tabs.onUpdated.addListener((_tabId, info, tab) => {
+    if (info.status === 'complete' && isTimetablePage(tab.url)) void refreshSchedule(scheduleDeps, 'visit').catch(() => undefined);
   });
   browser.tabs.onRemoved.addListener((tabId) => {
     void getLoginTab().then((t) => (t?.id === tabId ? setLoginTab(null) : undefined)).catch(() => undefined);
@@ -243,20 +238,11 @@ export default defineBackground({
       if (tabId !== undefined) return beginLogin(tabId, loginDeps);
       return beginLoginNewTab({ signedIn: loginDeps.signedIn, createTab: (url) => browser.tabs.create({ url }), remember: loginDeps.remember });
     },
-    // Settings: a class schedule link the student pasted (site access was granted there, with their click).
-    setSchedule: async (msg, sender) => {
+    // Settings: read the class schedule now (Update now, or the schedule was just turned on).
+    refreshSchedule: async (_msg, sender) => {
       if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
-      return setSchedule(scheduleDeps, String(msg.url ?? ''));
+      return refreshSchedule(scheduleDeps, 'now');
     },
-    // Settings: open the Scheduling Assistant (site access was granted there, with the student's click) and watch it.
-    captureSchedule: async (_msg, sender) => {
-      if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
-      const tab = await browser.tabs.create({ url: SCHEDULING_ASSISTANT_URL });
-      if (tab.id !== undefined) await setScheduleTab(tab.id);
-      return true;
-    },
-    // The watcher in that tab found the schedule's iCalendar link.
-    scheduleLink: (msg, sender) => onScheduleLink(msg.url, sender, captureDeps),
     probe: () => probe(),
     collectFixtures: () => collectFixtures(),
     captureDue: async (msg, sender) => {

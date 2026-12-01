@@ -27,6 +27,7 @@ function migrateSettings(v: unknown): Settings {
       r.theme === 'nightowl' || r.theme === 'morning-dew' || r.theme === 'noon-cafe' || r.theme === 'dusk-lullaby' || r.theme === 'automatic'
         ? r.theme
         : DEFAULT_SETTINGS.theme,
+    schedule: typeof r.schedule === 'boolean' ? r.schedule : DEFAULT_SETTINGS.schedule,
   };
 }
 
@@ -293,16 +294,6 @@ export async function setLoginTab(id: number | null, at: number = Date.now()): P
 export async function getLoginTab(): Promise<{ id: number; at: number } | undefined> {
   const r = (await sessionArea().get('loginTab')) as { loginTab?: { id?: unknown; at?: unknown } | null };
   const t = r.loginTab;
-  return t && typeof t.id === 'number' && typeof t.at === 'number' ? { id: t.id, at: t.at } : undefined;
-}
-
-/** The Scheduling Assistant tab DueBoard opened to get the class schedule (Settings); forgotten once it is closed. */
-export async function setScheduleTab(id: number | null, at: number = Date.now()): Promise<void> {
-  await sessionArea().set({ scheduleTab: id === null ? null : { id, at } });
-}
-export async function getScheduleTab(): Promise<{ id: number; at: number } | undefined> {
-  const r = (await sessionArea().get('scheduleTab')) as { scheduleTab?: { id?: unknown; at?: unknown } | null };
-  const t = r.scheduleTab;
   return t && typeof t.id === 'number' && typeof t.at === 'number' ? { id: t.id, at: t.at } : undefined;
 }
 

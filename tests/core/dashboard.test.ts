@@ -904,6 +904,17 @@ describe('buildDashboard — class schedule', () => {
     expect(build([event('ft', '', 5, 12)]).meetings).toEqual([]);
   });
 
+  it("matches Purdue's Timetabling names to the course and names each meeting by its kind", () => {
+    const d = build([
+      event('1', 'MA 26100HDPT 23266-300', 5, 9, { description: 'Recitation\nSmith, Jane' }),
+      event('2', 'TDM 10100 32120-LC6*', 5, 13, { description: 'Lecture' }),
+    ]);
+    expect(d.meetings.map((m) => [m.courseId, m.title, m.instructors])).toEqual([
+      ['brightspace:43', 'Recitation', ['Smith, Jane']],
+      ['', 'TDM 10100 Lecture', undefined],
+    ]);
+  });
+
   it('keeps the instructors', () => {
     expect(build([event('1', 'CS 18000 Lec 001', 5, 9, { instructors: ['Turkstra, Jeffrey'] })]).meetings[0]!.instructors).toEqual(['Turkstra, Jeffrey']);
   });

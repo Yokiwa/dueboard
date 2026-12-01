@@ -112,16 +112,16 @@ export interface Snapshot {
 }
 
 /** Why a class schedule link could not be read. */
-export type ScheduleError = 'bad_url' | 'no_access' | 'network' | 'signed_out' | 'not_calendar' | 'empty';
+export type ScheduleError = 'no_access' | 'network' | 'signed_out' | 'not_calendar';
 
 /**
- * The student's class schedule, read from an iCalendar link they pasted in Settings (Purdue: Timetabling →
- * Personal Schedule → Export iCalendar). Shown in the calendar only, never as work.
+ * The student's class schedule, read in the background from Purdue's Timetabling (see schedule/feed.ts). Shown in the
+ * calendar only, never as work.
  */
 export interface ClassSchedule {
   url: string;
   events: IcsEvent[];
-  /** Last successful read. */
+  /** Last successful read; '' before the first one. */
   readAt: string;
   /** The last read failed (the events are from readAt). */
   error?: { at: string; reason: ScheduleError };
@@ -253,9 +253,11 @@ export interface Settings {
   windowFallback: boolean;
   /** Visual palette used by the dashboard. */
   theme: DashboardTheme;
+  /** Read the class schedule from MyPurdue and show it in the calendar. */
+  schedule: boolean;
 }
 export type CompletedPlacement = 'card' | 'section';
-export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic' };
+export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true };
 export interface VisitState {
   /** The minimized window of a run in progress, so a restart can close it. */
   windowId?: number;

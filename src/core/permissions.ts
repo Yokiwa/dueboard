@@ -1,9 +1,9 @@
 import { platformOfLink } from './platforms';
-import { hostMatches, manifestOrigins, originPatterns, PLATFORMS, platformByHost, type PlatformDef } from './platformRegistry';
+import { hostMatches, hostPermissions, originPatterns, PLATFORMS, platformByHost, type PlatformDef } from './platformRegistry';
 import type { StoreShape } from './types';
 
 /** Sites DueBoard needs to sync at all (the manifest's host_permissions). */
-export const REQUIRED_ORIGINS = manifestOrigins();
+export const REQUIRED_ORIGINS = hostPermissions();
 const SNOOZE_MS = 7 * 86_400_000;
 
 /** A site-access request to show the student: a known platform, or a bare host DueBoard landed on. */

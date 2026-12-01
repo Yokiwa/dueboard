@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { manifestOrigins } from '../../src/core/platformRegistry';
+import { hostPermissions } from '../../src/core/platformRegistry';
 
 const listing = readFileSync('store/listing.md', 'utf8');
 /** The short host permission text pasted into the Chrome Web Store dashboard's single field. */
@@ -13,8 +13,8 @@ describe('Chrome Web Store host permission justification', () => {
   });
 
   it('explains every host that is not just a homework platform page reader, and each is still in the manifest', () => {
-    const origins = manifestOrigins();
-    for (const host of ['purdue.brightspace.com', '*.gradescope.com', 'mylab.pearson.com', 'socket.pearsoned.com', 'education.wiley.com']) {
+    const origins = hostPermissions();
+    for (const host of ['purdue.brightspace.com', '*.gradescope.com', 'mylab.pearson.com', 'socket.pearsoned.com', 'education.wiley.com', 'timetable.mypurdue.purdue.edu']) {
       expect(origins, host).toContain(`https://${host}/*`);
       expect(short, host).toContain(`${host}:`);
     }
