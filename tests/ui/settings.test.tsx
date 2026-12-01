@@ -116,7 +116,26 @@ describe('Settings: class schedule', () => {
     await seed();
   });
 
-  it("asks for the link's site, then has the background read it", async () => {
+  it('opens the Scheduling Assistant once its site is allowed, for DueBoard to take the schedule from it', async () => {
+    const request = vi.spyOn(browser.permissions, 'request').mockResolvedValue(true as never);
+    const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue(true as never);
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Get my schedule from MyPurdue' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'captureSchedule' }));
+    expect(request).toHaveBeenCalledWith({ origins: ['https://timetable.mypurdue.purdue.edu/*'] });
+    expect(await screen.findByText(/Scheduling Assistant opened in a new tab/)).toBeTruthy();
+  });
+
+  it('does not open it without site access', async () => {
+    vi.spyOn(browser.permissions, 'request').mockResolvedValue(false as never);
+    const send = vi.spyOn(browser.runtime, 'sendMessage');
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Get my schedule from MyPurdue' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/permission/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("asks for a pasted link's site, then has the background read it", async () => {
     const request = vi.spyOn(browser.permissions, 'request').mockResolvedValue(true as never);
     const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ ok: true, count: 5 } as never);
     render(<Settings />);
@@ -160,9 +179,8 @@ describe('Settings: class schedule', () => {
       },
     });
     render(<Settings />);
-    expect(await screen.findByText('1 class · updated 2 h ago')).toBeTruthy();
+    expect(await screen.findByText('1 class · Sep 1 – Sep 1 · updated 2 h ago')).toBeTruthy();
     expect(screen.getByText(/Last update failed: Couldn't reach that link/)).toBeTruthy();
-    expect(screen.getByLabelText("New semester? Paste this semester's link")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove schedule' }));
     await waitFor(async () => expect((await loadStore()).classSchedule).toBeUndefined());
   });

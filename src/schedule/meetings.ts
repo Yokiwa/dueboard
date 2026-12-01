@@ -18,6 +18,8 @@ export function scheduleMeetings(schedule: ClassSchedule | undefined, courses: C
   }
   const out: Meeting[] = [];
   for (const o of expand(schedule.events)) {
+    // Free time the student blocked in the Scheduling Assistant comes without a name: not a class.
+    if (!o.summary) continue;
     const code = extractCourseCode(o.summary);
     const course = code ? byCode.get(code) : undefined;
     if (course?.hidden) continue;
@@ -31,6 +33,7 @@ export function scheduleMeetings(schedule: ClassSchedule | undefined, courses: C
       url: course?.url ?? o.url ?? '',
     };
     if (o.location) m.location = o.location;
+    if (o.instructors) m.instructors = o.instructors;
     out.push(m);
   }
   return out;

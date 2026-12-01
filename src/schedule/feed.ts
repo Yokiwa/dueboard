@@ -1,5 +1,5 @@
 import type { ClassSchedule, ScheduleError, StoreShape } from '../core/types';
-import { isCalendar, parseIcs, type IcsEvent } from './ics';
+import { expand, isCalendar, parseIcs, type IcsEvent } from './ics';
 
 /** How often a saved schedule link is read again (room changes, cancellations). */
 export const REFRESH_MS = 24 * 3600_000;
@@ -38,13 +38,19 @@ export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<Re
   const text = await res.text().catch(() => '');
   if (!isCalendar(text)) return { ok: false, error: 'not_calendar' };
   const events = parseIcs(text);
-  if (!events.some((e) => !e.recurrenceId && !e.cancelled)) return { ok: false, error: 'empty' };
+  if (!events.some((e) => !e.recurrenceId && !e.cancelled && e.summary)) return { ok: false, error: 'empty' };
   return { ok: true, events };
 }
 
 /** The number of classes and exams in a schedule (moved single meetings are not counted again). */
 export function scheduleCount(s: ClassSchedule): number {
-  return new Set(s.events.filter((e) => !e.recurrenceId).map((e) => e.uid || e.summary)).size;
+  return new Set(s.events.filter((e) => !e.recurrenceId && e.summary).map((e) => e.uid || e.summary)).size;
+}
+
+/** The first and last class of a schedule, or null when it has none. */
+export function scheduleRange(s: ClassSchedule): { from: string; to: string } | null {
+  const all = expand(s.events).filter((o) => o.summary);
+  return all.length ? { from: all[0]!.startAt, to: all.at(-1)!.startAt } : null;
 }
 
 /** Whether a saved schedule should be read again now. */
@@ -67,14 +73,16 @@ export interface ScheduleDeps {
  * Saves a new schedule link once it has been read. A link that can't be read is not saved, and the schedule
  * already there (if any) is kept.
  */
-export async function setSchedule(deps: ScheduleDeps, input: string): Promise<{ ok: true; count: number } | { ok: false; error: ScheduleError }> {
+export type SetResult = { ok: true; count: number; from?: string; to?: string } | { ok: false; error: ScheduleError };
+
+export async function setSchedule(deps: ScheduleDeps, input: string): Promise<SetResult> {
   const url = normalizeFeedUrl(input);
   if (!url) return { ok: false, error: 'bad_url' };
   const r = await readFeed(url, deps.fetch);
   if (!r.ok) return r;
   const schedule: ClassSchedule = { url, events: r.events, readAt: deps.now().toISOString() };
   await deps.save({ classSchedule: schedule });
-  return { ok: true, count: scheduleCount(schedule) };
+  return { ok: true, count: scheduleCount(schedule), ...scheduleRange(schedule) };
 }
 
 /** Reads the saved link again when it is due (once a day). A failed read keeps the last copy and records why. */

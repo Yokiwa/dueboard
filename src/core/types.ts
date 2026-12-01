@@ -134,6 +134,8 @@ export interface Meeting {
   url: string;
   /** The room, when the class schedule gives one. */
   location?: string;
+  /** The class's instructors, when the class schedule gives them. */
+  instructors?: string[];
 }
 
 /** A syllabus DueBoard can read for one course: a file in Content, or a launch (Simple Syllabus) read by a visit. */

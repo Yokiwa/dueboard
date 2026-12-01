@@ -75,7 +75,7 @@ describe('readFeed', () => {
 describe('setSchedule', () => {
   it('saves the link and its classes once it has been read', async () => {
     const m = memory();
-    expect(await setSchedule(m.deps(fakeFetch({ [FEED]: { body: ICS } }).impl), FEED)).toEqual({ ok: true, count: 2 });
+    expect(await setSchedule(m.deps(fakeFetch({ [FEED]: { body: ICS } }).impl), FEED)).toEqual({ ok: true, count: 2, from: '2026-08-24T13:30:00.000Z', to: '2026-12-14T13:00:00.000Z' });
     expect(m.get().classSchedule).toMatchObject({ url: FEED, readAt: '2026-09-01T12:00:00.000Z' });
     expect(m.get().classSchedule!.events).toHaveLength(3);
   });

@@ -866,6 +866,14 @@ describe('buildDashboard — class schedule', () => {
     expect(d.items).toEqual([]);
   });
 
+  it('leaves out free time the student blocked in the Scheduling Assistant (it has no name)', () => {
+    expect(build([event('ft', '', 5, 12)]).meetings).toEqual([]);
+  });
+
+  it('keeps the instructors', () => {
+    expect(build([event('1', 'CS 18000 Lec 001', 5, 9, { instructors: ['Turkstra, Jeffrey'] })]).meetings[0]!.instructors).toEqual(['Turkstra, Jeffrey']);
+  });
+
   it('expands weekly classes', () => {
     const d = build([event('1', 'MA 26100 Rec 012', 2, 13, { rule: { freq: 'WEEKLY', interval: 1, byDay: [1, 3], count: 4 } })]);
     expect(d.meetings.map((m) => m.startAt.slice(0, 10))).toEqual(['2026-11-02', '2026-11-04', '2026-11-09', '2026-11-11']);

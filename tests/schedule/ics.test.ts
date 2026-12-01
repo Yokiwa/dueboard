@@ -53,6 +53,23 @@ describe('parseIcs', () => {
     expect(ev).toMatchObject({ summary: 'MA 26100 Rec 012, room change', minutes: 75 });
   });
 
+  it('reads the instructors from ORGANIZER and ATTENDEE', () => {
+    const [ev] = parseIcs(
+      cal(
+        'BEGIN:VEVENT',
+        'UID:1',
+        'DTSTART:20261001T140000Z',
+        'DTEND:20261001T145000Z',
+        'SUMMARY:CS 18000 Lec 001',
+        'ORGANIZER;CN="Turkstra, Jeffrey":mailto:jt@example.edu',
+        'ATTENDEE;ROLE=CHAIR;CN="Dunsmore, Buster":mailto:bd@example.edu',
+        'END:VEVENT',
+      ),
+    );
+    expect(ev!.instructors).toEqual(['Turkstra, Jeffrey', 'Dunsmore, Buster']);
+    expect(expand([ev!])[0]!.instructors).toEqual(['Turkstra, Jeffrey', 'Dunsmore, Buster']);
+  });
+
   it('recognizes a calendar file', () => {
     expect(isCalendar(cal())).toBe(true);
     expect(isCalendar('<!doctype html><title>Purdue Login</title>')).toBe(false);

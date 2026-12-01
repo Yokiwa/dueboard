@@ -5,7 +5,7 @@ import { handleInstalled, settingsAfterUpdate } from '../background/install';
 import { createBrightspaceConnector } from '../connectors/brightspace';
 import { createGradescopeConnector } from '../connectors/gradescope';
 import { collectFixtures, probe } from '../diagnostics/probe';
-import { appendVisitLog, getLoginTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
+import { appendVisitLog, getLoginTab, getScheduleTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setScheduleTab, setVisitProgress } from '../storage/store';
 import { acceptCapture } from '../capture/accept';
 import { isStale, runSync } from '../sync/runSync';
 import { parsers } from '../sync/parsers';
@@ -29,6 +29,8 @@ import { isOwnPageSender } from '../visits/frame/probe';
 import { beginLogin, beginLoginNewTab, onTabUpdated } from '../background/login';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
 import { refreshSchedule, setSchedule, type ScheduleDeps } from '../schedule/feed';
+import { onCaptureTabUpdated, onScheduleLink, SCHEDULING_ASSISTANT_URL, watchForScheduleLink, type CaptureDeps } from '../schedule/capture';
+import { captureNote } from '../ui/scheduleText';
 
 const ALARM = 'dueboard-sync';
 
@@ -41,6 +43,15 @@ const CONNECTORS: Record<SourceId, () => Connector> = {
   pearson: () => createPearsonConnector({ parse: parsers.pearson, completion: knownCompletion }),
 };
 const scheduleDeps: ScheduleDeps = { load: loadStore, save: (patch) => patchStore(patch), fetch: (...args) => fetch(...args), now: () => new Date() };
+/** Getting the class schedule from the Scheduling Assistant tab opened from Settings. */
+const captureDeps: CaptureDeps = {
+  pending: getScheduleTab,
+  remember: (id) => setScheduleTab(id),
+  inject: async (tabId) => void (await browser.scripting.executeScript({ target: { tabId }, func: watchForScheduleLink })),
+  save: (url) => setSchedule(scheduleDeps, url),
+  describe: captureNote,
+  now: () => Date.now(),
+};
 const visitApi = createBrowserVisitApi();
 const frameApi = createFrameApi();
 
@@ -156,6 +167,12 @@ export default defineBackground({
       dashboardUrl: browser.runtime.getURL('/dashboard.html') + '?start=1',
     }).catch(() => undefined);
   });
+  browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+    void onCaptureTabUpdated(tabId, tab.url, info.status === 'complete', captureDeps).catch(() => undefined);
+  });
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void getScheduleTab().then((t) => (t?.id === tabId ? setScheduleTab(null) : undefined)).catch(() => undefined);
+  });
   browser.tabs.onRemoved.addListener((tabId) => {
     void getLoginTab().then((t) => (t?.id === tabId ? setLoginTab(null) : undefined)).catch(() => undefined);
   });
@@ -225,6 +242,15 @@ export default defineBackground({
       if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
       return setSchedule(scheduleDeps, String(msg.url ?? ''));
     },
+    // Settings: open the Scheduling Assistant (site access was granted there, with the student's click) and watch it.
+    captureSchedule: async (_msg, sender) => {
+      if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
+      const tab = await browser.tabs.create({ url: SCHEDULING_ASSISTANT_URL });
+      if (tab.id !== undefined) await setScheduleTab(tab.id);
+      return true;
+    },
+    // The watcher in that tab found the schedule's iCalendar link.
+    scheduleLink: (msg, sender) => onScheduleLink(msg.url, sender, captureDeps),
     probe: () => probe(),
     collectFixtures: () => collectFixtures(),
     captureDue: async (msg, sender) => {

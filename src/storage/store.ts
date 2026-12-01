@@ -296,6 +296,16 @@ export async function getLoginTab(): Promise<{ id: number; at: number } | undefi
   return t && typeof t.id === 'number' && typeof t.at === 'number' ? { id: t.id, at: t.at } : undefined;
 }
 
+/** The Scheduling Assistant tab DueBoard opened to get the class schedule (Settings); forgotten once it is closed. */
+export async function setScheduleTab(id: number | null, at: number = Date.now()): Promise<void> {
+  await sessionArea().set({ scheduleTab: id === null ? null : { id, at } });
+}
+export async function getScheduleTab(): Promise<{ id: number; at: number } | undefined> {
+  const r = (await sessionArea().get('scheduleTab')) as { scheduleTab?: { id?: unknown; at?: unknown } | null };
+  const t = r.scheduleTab;
+  return t && typeof t.id === 'number' && typeof t.at === 'number' ? { id: t.id, at: t.at } : undefined;
+}
+
 /** The local visit log (Diagnostics): the latest 100 visits. Never sent anywhere. */
 const LOG_MAX = 100;
 export interface StoredVisitLogEntry {

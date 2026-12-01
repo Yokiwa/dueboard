@@ -33,6 +33,8 @@ export interface IcsEvent {
   summary: string;
   location?: string;
   url?: string;
+  /** Instructor names (ORGANIZER / ATTENDEE common names), "Last, First" in UniTime feeds. */
+  instructors?: string[];
   start: IcsTime;
   /** Length in minutes (from DTEND or DURATION). */
   minutes: number;
@@ -48,6 +50,7 @@ export interface Occurrence {
   summary: string;
   location?: string;
   url?: string;
+  instructors?: string[];
   startAt: string;
   endAt: string;
 }
@@ -185,6 +188,12 @@ export function parseIcs(text: string): IcsEvent[] {
       case 'RECURRENCE-ID':
         cur.recurrenceId = parseTime(value, params) ?? undefined;
         break;
+      case 'ORGANIZER':
+      case 'ATTENDEE': {
+        const name = params.CN ? unescape(params.CN) : '';
+        if (name && !(cur.instructors ??= []).includes(name)) cur.instructors.push(name);
+        break;
+      }
       case 'STATUS':
         if (value.trim().toUpperCase() === 'CANCELLED') cur.cancelled = true;
         break;
@@ -201,6 +210,7 @@ function finish(e: Partial<IcsEvent> & { end?: IcsTime | null; duration?: number
   const ev: IcsEvent = { uid: e.uid ?? '', summary: e.summary ?? '', start: e.start, minutes, exdates: e.exdates };
   if (e.location) ev.location = e.location;
   if (e.url) ev.url = e.url;
+  if (e.instructors?.length) ev.instructors = e.instructors;
   if (e.rule) ev.rule = e.rule;
   if (e.recurrenceId) ev.recurrenceId = e.recurrenceId;
   if (e.cancelled) ev.cancelled = true;
@@ -312,6 +322,7 @@ export function expand(events: IcsEvent[]): Occurrence[] {
     const o: Occurrence = { uid: e.uid, summary: e.summary, startAt: new Date(ms).toISOString(), endAt: new Date(ms + e.minutes * 60_000).toISOString() };
     if (e.location) o.location = e.location;
     if (e.url) o.url = e.url;
+    if (e.instructors) o.instructors = e.instructors;
     out.push(o);
   };
   for (const e of events) {

@@ -50,7 +50,7 @@ function MeetingBlock({ placed, course, from }: { placed: PlacedMeeting; course:
   const { meeting, top, height, col, cols } = placed;
   const range = timeRange(meeting.startAt, meeting.endAt);
   const label = course ? `${course.code} · ${meeting.title}` : meeting.title;
-  const title = [label, range, meeting.location].filter(Boolean).join(' · ');
+  const title = [label, range, meeting.location, meeting.instructors?.join('; ')].filter(Boolean).join(' · ');
   const className = 'db-press absolute flex flex-col overflow-hidden rounded-md border-l-[3px] border-db-border px-1.5 py-1 text-db-text no-underline hover:brightness-95';
   const style = {
     top: `${(top - from * 60) * PX_PER_MIN}px`,
