@@ -12,7 +12,8 @@ import { PlatformAccess } from '../../ui/components/PermissionBanner';
 import { SiteAccessBanner } from '../../ui/components/SiteAccessBanner';
 import { useGranted } from '../../ui/hooks/useGranted';
 import { useVisitProgress } from '../../ui/hooks/useVisitProgress';
-import { StatChips } from '../../ui/components/StatChips';
+import { StatTiles } from '../../ui/components/StatTiles';
+import { WeekLoad } from '../../ui/components/WeekLoad';
 import { ThemeSwitcher } from '../../ui/components/ThemeSwitcher';
 import { ViewTabs, type View } from '../../ui/components/ViewTabs';
 import { useDashboard } from '../../ui/hooks/useDashboard';
@@ -118,18 +119,25 @@ export function App() {
   return (
     <DoneToastProvider>
       <AppShell nav={<ViewTabs view={view} onChange={changeView} />}>
-        <Header now={now} pendingWeek={counts.week} lastSynced={lastSynced(store)} failing={failingSources(store)} syncing={syncing} progress={progress} onRefresh={refresh} onSettings={() => window.location.assign(browser.runtime.getURL('/options.html'))}>
-          <div className="dashboard-header-tools">
-            <StatChips within48={counts.within48} week={counts.week} />
-            <ThemeSwitcher theme={store.settings.theme} onChange={(theme) => void saveSettings({ theme })} />
-          </div>
-        </Header>
+        <Header
+          now={now}
+          pendingWeek={counts.week}
+          lastSynced={lastSynced(store)}
+          failing={failingSources(store)}
+          syncing={syncing}
+          progress={progress}
+          onRefresh={refresh}
+          onSettings={() => window.location.assign(browser.runtime.getURL('/options.html'))}
+          actions={<ThemeSwitcher theme={store.settings.theme} onChange={(theme) => void saveSettings({ theme })} />}
+        />
         {granted && <SiteAccessBanner granted={granted} />}
         <SourceBanners store={store} now={now} busy={syncing || progress !== null} onBrightspaceSignIn={signInBrightspace} />
         {granted && <PlatformAccess store={store} granted={granted} now={now} />}
-        <div className="dashboard-priority" data-has-deadline={Boolean(dashboard.nextDue)}>
+        <section aria-label={t('stats.label')} className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
           <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
-        </div>
+          <StatTiles within48={counts.within48} week={counts.week} />
+          <WeekLoad items={dashboard.items} now={now} />
+        </section>
         <section aria-labelledby="dashboard-view-heading" className="dashboard-view">
           <h2 id="dashboard-view-heading" className="dashboard-view-heading">{t(VIEW_LABEL[view])}</h2>
           <div key={view} className="dashboard-view-content" data-view={view}>

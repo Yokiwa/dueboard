@@ -18,8 +18,10 @@ export interface HeaderProps {
   onSettings?(): void;
   /** Platforms whose last sync failed, named after the sync time so "Synced" never hides them. */
   failing?: { name: string; signedOut: boolean }[];
-  /** Optional row under the heading (the dashboard puts the stat chips here). */
+  /** Optional row under the heading. */
   children?: ReactNode;
+  /** Controls shown next to Refresh (the dashboard puts its theme switcher here). */
+  actions?: ReactNode;
 }
 
 function greetingKey(now: Date) {
@@ -29,7 +31,7 @@ function greetingKey(now: Date) {
   return 'greeting.evening' as const;
 }
 
-export function Header({ now, pendingWeek, lastSynced, syncing, progress, failing = [], onRefresh, onSettings, children }: HeaderProps) {
+export function Header({ now, pendingWeek, lastSynced, syncing, progress, failing = [], onRefresh, onSettings, children, actions }: HeaderProps) {
   const t = useT();
   const date = format(now, 'EEEE, MMMM d');
   const greet = t(greetingKey(now));
@@ -63,6 +65,7 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
           <ArrowClockwise aria-hidden="true" size={16} weight="bold" />
           {syncing ? t('sync.syncing') : t('refresh')}
         </button>
+        {actions}
         {onSettings && (
           <button type="button" onClick={onSettings} aria-label={t('settings')} title={t('settings')} className={iconBtn}>
             <Gear aria-hidden="true" size={18} />

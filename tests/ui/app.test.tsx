@@ -27,13 +27,14 @@ describe('dashboard App', () => {
     localStorage.clear();
   });
 
-  it('renders header, next-due banner, tabs and stat chips from storage', async () => {
+  it('renders header, next-due banner, tabs, stat tiles and the 7-day strip from storage', async () => {
     await seed();
     render(<App />);
     await waitFor(() => expect(screen.getByText('CS 18000 · Project 3')).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('1 due this week');
     expect(screen.getByRole('tab', { name: 'Courses' })).toBeTruthy();
-    expect(screen.getByText('1 due in 48 h')).toBeTruthy();
+    expect(screen.getByRole('group', { name: '1 due in 48 h' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Next 7 days' })).toBeTruthy();
   });
 
   it('has no Pomodoro timer (removed)', async () => {
