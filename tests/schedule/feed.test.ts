@@ -181,3 +181,15 @@ describe('refresh integrity', () => {
     expect(f.calls).toHaveLength(2);
   });
 });
+
+it('reports a sign-in redirect before the browser attempts a cross-origin fetch', async () => {
+  const fetchPage: typeof fetch = async (_url, init) => {
+    if (init?.redirect !== 'manual') throw new TypeError('Failed to fetch');
+    const redirect = new Response(null);
+    Object.defineProperty(redirect, 'type', { value: 'opaqueredirect' });
+    return redirect;
+  };
+  const m = memory();
+  expect(await refreshSchedule(m.deps(fetchPage), 'now')).toEqual({ ok: false, error: 'signed_out' });
+  expect(m.get().classSchedule?.error?.reason).toBe('signed_out');
+});
