@@ -4,7 +4,6 @@ import type { RawCourse, RawItem, Score } from '../../core/types';
 
 export const GS_BASE = 'https://www.gradescope.com';
 
-/** The page loaded but did not have the structure we expect (Gradescope may have changed its design). */
 export class GradescopeParseError extends Error {
   constructor(detail: string) {
     super(detail);
@@ -12,17 +11,12 @@ export class GradescopeParseError extends Error {
   }
 }
 
-/** Sync in pages and tests (DOMParser available); async when proxied to the offscreen document. */
 export interface GradescopeParser {
   home(html: string): RawCourse[] | Promise<RawCourse[]>;
   course(html: string, courseId: string): RawItem[] | Promise<RawItem[]>;
 }
 
-// ---------- helpers ----------
-
-/** Cached, pure: identical input → identical output. Cheap map; bounded by HTML size. */
 const textCache = new WeakMap<Node, string>();
-
 const text = (el: Element | null | undefined): string => {
   if (!el) return '';
   const hit = textCache.get(el);
@@ -32,7 +26,6 @@ const text = (el: Element | null | undefined): string => {
   return out;
 };
 
-/** "2026-11-04 23:59:00 -0500" → ISO string in UTC. */
 export function parseGsDate(value: string | null): string | null {
   const m = value?.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)\s*([+-]\d{2}):?(\d{2})$/);
   if (!m) return null;
@@ -44,34 +37,28 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
-// Hoisted selector — avoids re-compiling the selector string per iteration.
 const HEADING_SEL = 'h1, h2, .pageHeading';
 const INSTRUCTOR_RE = /instructor/i;
 
 function home(html: string): RawCourse[] {
   const doc = parse(html);
-  // for…of over NodeList avoids the array allocation
-  let studentList: Element | undefined;
-  for (const list of doc.querySelectorAll('.courseList')) {
-    let prev = list.previousElementSibling;
+  const lists = doc.querySelectorAll('.courseList');
+  if (lists.length === 0) throw new GradescopeParseError('account page has no .courseList');
+
+  // FIX (L86): keep studentList as `Element | null` so `??` below narrows cleanly.
+  let studentList: Element | null = null;
+  for (const list of lists) {
+    let prev: Element | null = list.previousElementSibling;
     while (prev && !prev.matches(HEADING_SEL)) prev = prev.previousElementSibling;
-    if (prev && !INSTRUCTOR_RE.test(text(prev))) {
-      studentList = list;
-      break; // first match wins — matches original `.find`
-    }
-    // If we hit a list with no heading at all, treat as student (original behavior)
-    if (!prev) {
+    if (!prev || !INSTRUCTOR_RE.test(text(prev))) {
       studentList = list;
       break;
     }
   }
-  if (studentList === undefined && doc.querySelector('.courseList') === null) {
-    throw new GradescopeParseError('account page has no .courseList');
-  }
   if (!studentList) return [];
 
   const firstTerm = studentList.querySelector('.courseList--coursesForTerm');
-  const scope = firstTerm ?? studentList;
+  const scope: Element = firstTerm ?? studentList;   // <-- now `Element`, not `Element | undefined`
   const courses: RawCourse[] = [];
   for (const a of scope.querySelectorAll('a.courseBox')) {
     const href = a.getAttribute('href');
@@ -92,7 +79,6 @@ function home(html: string): RawCourse[] {
   return courses;
 }
 
-// Hoisted regexes
 const SCORE_RE = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/;
 const LATE_RE = /^\s*late/i;
 const SUBMITTED_RE = /submitted/i;
@@ -112,36 +98,37 @@ function course(html: string, courseId: string): RawItem[] {
     const title = text(head);
     if (!title) continue;
 
-    // --- URL / assignment id ---
     const link = head?.querySelector('a[href]');
     const href = link?.getAttribute('href') ?? null;
+
+    // FIX (L121): make every branch produce `string | null`, then narrow once.
     let assignmentId: string | null = null;
     if (href) {
       const m = href.match(ASSIGNMENT_ID_RE);
-      if (m) assignmentId = m[1];
+      if (m) assignmentId = m[1] ?? null;            // `m[1]` is `string` but ?? keeps it `string | null`
     }
     if (!assignmentId) {
       const dataId = head?.querySelector('[data-assignment-id]')?.getAttribute('data-assignment-id');
-      if (dataId) assignmentId = dataId;
+      assignmentId = dataId ?? null;                 // <-- explicit null, not undefined
     }
-    const url = href
+
+    const url: string = href
       ? new URL(href, GS_BASE).href
       : assignmentId
         ? `${courseUrl}/assignments/${assignmentId}`
         : courseUrl;
 
-    // --- due date: first non-late <time.submissionTimeChart--dueDate> ---
+    // dueAt is `string | null` end-to-end.
     let dueAt: string | null = null;
     for (const t of row.querySelectorAll('time.submissionTimeChart--dueDate')) {
       if (!LATE_RE.test(t.textContent ?? '')) {
-        dueAt = parseGsDate(t.getAttribute('datetime'));
+        dueAt = parseGsDate(t.getAttribute('datetime') ?? null);   // <-- getAttribute returns string|null already, `?? null` is belt-and-suspenders
         break;
       }
     }
 
-    // --- status: computed ONCE, reused ---
     const status = row.querySelector('.submissionStatus');
-    const statusText = status ? text(status) : ''; // one normalization pass
+    const statusText = status ? text(status) : '';
     const scoreEl = status?.querySelector('.submissionStatus--score');
     const scoreText = scoreEl ? text(scoreEl) : '';
     const sm = scoreText ? SCORE_RE.exec(scoreText) : null;
