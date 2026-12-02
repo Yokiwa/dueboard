@@ -9,12 +9,11 @@ export interface PearsonOptions {
   sessionHtml?: string;
   fetchImpl?: typeof fetch;
   now?: () => Date;
-  /** What is already known, so rows known done are asked again only for regrades (see addScores). */
+  /** Previously read scores, so full-credit rows only need an occasional regrade check. */
   completion?: () => Promise<Record<string, CompletionRecord>>;
 }
 
 const DAY = 86_400_000;
-const MAX_SCORE_REQUESTS = 10;
 /** Done work due within this many days is asked for its score again once a day. */
 const REGRADE_DAYS = 14;
 
@@ -28,13 +27,13 @@ export function createPearsonConnector(opts: PearsonOptions): Connector {
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
   /** The same read-only callback the "see score" link sends. Failures leave the row without a score. */
   async function addScores(page: PearsonPage) {
-    // Rows not known done, of any date; rows known done only when due in the last 14 days and not checked for a day
-    // (a regrade).
+    // Read incomplete or ungraded rows of any date. A full-credit row only needs an occasional regrade check.
     const now = (opts.now?.() ?? new Date()).getTime();
     const known = (await opts.completion?.().catch(() => undefined)) ?? {};
     const wanted = (c: { itemId: string; dueAt: string }) => {
       const r = known[`pearson:${c.itemId}`];
-      if (r?.state !== 'done') return true;
+      const score = r?.score?.text.trim();
+      if (r?.state !== 'done' || !score?.endsWith('%') || !(Number(score.slice(0, -1)) >= 100)) return true;
       const due = Date.parse(c.dueAt);
       return due <= now && due > now - REGRADE_DAYS * DAY && now - Date.parse(r.checkedAt) > DAY;
     };
@@ -42,11 +41,11 @@ export function createPearsonConnector(opts: PearsonOptions): Connector {
     const pastDue = (c: { dueAt: string }) => Date.parse(c.dueAt) <= now;
     const targets = (page.scoreCells ?? [])
       .filter(wanted)
-      .sort((a, b) => Number(pastDue(b)) - Number(pastDue(a)) || Date.parse(b.dueAt) - Date.parse(a.dueAt))
-      .slice(0, MAX_SCORE_REQUESTS);
+      .sort((a, b) => Number(pastDue(b)) - Number(pastDue(a)) || Date.parse(b.dueAt) - Date.parse(a.dueAt));
     if (!targets.length || !Object.keys(page.form ?? {}).length) return;
     const url = new URL('./DoAssignments.aspx?view=all', PEARSON_ASSIGNMENTS_URL).href;
     const limit = createLimiter(2);
+    const itemsById = new Map(page.items.map(item => [item.sourceItemId, item]));
     await Promise.all(
       targets.map((t) =>
         limit(async () => {
@@ -60,7 +59,7 @@ export function createPearsonConnector(opts: PearsonOptions): Connector {
             });
             if (!res.ok) return;
             const score = parseScoreAnswer(await res.text(), t.cellId);
-            const item = page.items.find((i) => i.sourceItemId === t.itemId);
+            const item = itemsById.get(t.itemId);
             if (score && item) item.score = { text: score, from: 'Pearson' };
           } catch {
             /* no score; the sync still succeeds */
