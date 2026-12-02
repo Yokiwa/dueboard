@@ -173,15 +173,23 @@ describe('pearson scores', () => {
   const many = (dates: string[]) =>
     scores.replace(/<tr>[\s\S]*<\/tr>/, dates.map((d, i) => `<tr><td><div class="past due nowrap">${d}<br>11:59pm</div></td><th scope="row"><a>HW ${i}</a><i title="Homework"></i></th><td><div id="H_${200 + i}_IVF_2_False"><a href="javascript:WebForm_DoCallback('__Page','H_${200 + i}_IVF_2_False',x)">see score</a></div></td></tr>`).join('\n'));
 
-  it('sends at most 10 requests, most recently due first', async () => {
+  it('reads all 15 score cells in the first refresh, most recently due first', async () => {
     const dates = Array.from({ length: 15 }, (_, i) => `11/${String(25 - i).padStart(2, '0')}/26`); // 25 down to 11
-    const s = spy((b) => `s${b.get('__CALLBACKPARAM')}_90%`, many(dates));
+    let active = 0;
+    let peak = 0;
+    const s = spy(async (b) => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      active--;
+      return `s${b.get('__CALLBACKPARAM')}_90%`;
+    }, many(dates));
     const r = await make(s.impl).fetchAll();
     if (!r.ok) throw new Error('not ok');
     const params = s.calls.filter((c) => c.init?.method === 'POST').map((c) => new URLSearchParams(String(c.init!.body)).get('__CALLBACKPARAM'));
-    expect(params).toHaveLength(10);
-    // most recently due = 11/25 = index 0, then 1, ... up to index 9
-    expect(new Set(params)).toEqual(new Set(Array.from({ length: 10 }, (_, k) => `H_${200 + k}_IVF_2_False`)));
+    expect(params).toHaveLength(15);
+    expect(peak).toBe(2);
+    expect(r.items.filter(i => Number(i.sourceItemId) >= 200 && i.score?.text === '90%')).toHaveLength(15);
     expect(params[0]).toBe('H_200_IVF_2_False');
   });
 
@@ -191,22 +199,23 @@ describe('pearson scores', () => {
     const s = spy((b) => `s${b.get('__CALLBACKPARAM')}_90%`, many([...future, '10/31/26', '09/01/26']));
     await createPearsonConnector({ parse: async (h) => parsePearson(h), fetchImpl: s.impl, now: () => NOW, completion: async () => ({}) }).fetchAll();
     const params = postsOf(s).map((c) => new URLSearchParams(String(c.init!.body)).get('__CALLBACKPARAM'));
-    expect(params).toHaveLength(10);
-    expect(params).toContain('H_210_IVF_2_False');
+    expect(params).toHaveLength(12);
+    expect(params.slice(0, 2)).toEqual(['H_210_IVF_2_False', 'H_211_IVF_2_False']);
     expect(params).toContain('H_211_IVF_2_False');
   });
 
-  it('asks rows of any age not known done; a row known done only when due in the last 14 days and not checked today', async () => {
+  it('refreshes partial scores and only occasionally rechecks full-credit scores', async () => {
     // NOW is 11/10. Rows: 09/01 (long past), 10/31 (10 days ago), 11/01 (9 days ago), 10/20 (21 days ago).
     const s = spy((b) => `s${b.get('__CALLBACKPARAM')}_90%`, many(['09/01/26', '10/31/26', '11/01/26', '10/20/26']));
     const day = 86_400_000;
     const completion = {
-      // done, due in the last 14 days, checked 2 days ago: asked again (a regrade)
-      'pearson:201': { state: 'done' as const, by: 'score' as const, checkedAt: new Date(NOW.getTime() - 2 * day).toISOString() },
+      'pearson:200': { state: 'done' as const, by: 'score' as const, score: { text: '90%', from: 'Pearson' }, checkedAt: NOW.toISOString() },
+      // Full credit, due in the last 14 days and checked 2 days ago: ask again.
+      'pearson:201': { state: 'done' as const, by: 'score' as const, score: { text: '100%', from: 'Pearson' }, checkedAt: new Date(NOW.getTime() - 2 * day).toISOString() },
       // done, due in the last 14 days, checked an hour ago: not asked
-      'pearson:202': { state: 'done' as const, by: 'score' as const, checkedAt: new Date(NOW.getTime() - 3_600_000).toISOString() },
+      'pearson:202': { state: 'done' as const, by: 'score' as const, score: { text: '100%', from: 'Pearson' }, checkedAt: new Date(NOW.getTime() - 3_600_000).toISOString() },
       // done, due 21 days ago: never asked again
-      'pearson:203': { state: 'done' as const, by: 'score' as const, checkedAt: new Date(NOW.getTime() - 5 * day).toISOString() },
+      'pearson:203': { state: 'done' as const, by: 'score' as const, score: { text: '100%', from: 'Pearson' }, checkedAt: new Date(NOW.getTime() - 5 * day).toISOString() },
     };
     await createPearsonConnector({ parse: async (h) => parsePearson(h), fetchImpl: s.impl, now: () => NOW, completion: async () => completion }).fetchAll();
     const params = postsOf(s).map((c) => new URLSearchParams(String(c.init!.body)).get('__CALLBACKPARAM'));
