@@ -77,8 +77,8 @@ function home(html: string): RawCourse[] {
     const href = a.getAttribute('href');
     if (!href) continue;
     const idMatch = href.match(/^\/courses\/(\d+)/);
-    if (!idMatch) continue;
-    const id = idMatch[1];
+    const id = idMatch?.[1];
+    if (!id) continue;
     const short = text(a.querySelector('.courseBox--shortname'));
     const long = text(a.querySelector('.courseBox--name'));
     courses.push({
@@ -118,7 +118,7 @@ function course(html: string, courseId: string): RawItem[] {
     let assignmentId: string | null = null;
     if (href) {
       const m = href.match(ASSIGNMENT_ID_RE);
-      if (m) assignmentId = m[1];
+      assignmentId = m?.[1] ?? null;
     }
     if (!assignmentId) {
       const dataId = head?.querySelector('[data-assignment-id]')?.getAttribute('data-assignment-id');
