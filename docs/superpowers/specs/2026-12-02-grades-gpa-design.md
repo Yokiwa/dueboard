@@ -1,6 +1,6 @@
 # Grades tab: live course grades, GPA, What-if
 
-Date: 2026-12-02. Decided with Raymond in conversation; this replaces the planning spec (Plan my week, Goals and Week
+Date: 2026-12-02. Status: waiting for Raymond's approval. Decided with Raymond in conversation; this replaces the planning spec (Plan my week, Goals and Week
 in review were dropped: DueBoard already shows what is due and whether it was handed in, and nobody asked for them).
 
 ## 1. Why
@@ -91,9 +91,18 @@ before PR 2.
 - Default scale, editable per course: A+ 97, A 93, A− 90, B+ 87, B 83, B− 80, C+ 77, C 73, C− 70, D+ 67, D 63, D− 60,
   else F. Grade points: A+ 4.0, A 4.0, A− 3.7, B+ 3.3, B 3.0, B− 2.7, C+ 2.3, C 2.0, C− 1.7, D+ 1.3, D 1.0, D− 0.7,
   F 0.
-- Credits: the first time the Grades tab opens, a one-time setup lists the shown courses with credits prefilled 3;
-  the student corrects them (0 = leave out of GPA, e.g. pass/fail). Editable later.
-- Optional: current cumulative GPA and credits already completed. Without them only the semester GPA shows.
+- **Cumulative GPA and credits completed (decided: read automatically from myPurdue, else ask).** DueBoard already
+  reads the class schedule with the student's MyPurdue sign-in (Timetabling, `src/schedule/feed.ts`), but not academic
+  records. New: read the official overall GPA and credits completed from the myPurdue page that shows them
+  (transcript / student profile; exact page and host found in PR 1), in the background with the student's sign-in,
+  like the schedule. Refreshed once a day and when a new term's courses appear, so the cumulative GPA always starts
+  from the official number, never from DueBoard's own estimates. If it cannot be read (signed out, no access, page
+  changed): the student types the two numbers, and when the courses change to a new term the Grades tab says
+  "New term: update your cumulative GPA" with a sign-in button.
+- **Credits per course**: read from the same myPurdue source (or the schedule) when it shows credit hours; otherwise
+  the first time the Grades tab opens, a one-time setup lists the shown courses with credits prefilled 3 and the
+  student corrects them (0 = leave out of GPA, e.g. pass/fail). Always editable.
+- Without a cumulative GPA (not read, not typed) only the semester GPA shows.
 - Semester GPA = Σ(credits × points) / Σ credits over courses with a grade and credits > 0.
   Cumulative = (prior GPA × prior credits + Σ semester credits × points) / (prior credits + Σ semester credits).
 
@@ -158,7 +167,11 @@ itself, so a PIN only stops a casual click. Can be added later as an option if s
 
 1. **Verify** — diagnostics "Grades check": for each course, counts and field presence only (grade rows, rows with
    weighted values, category rows, final grade released / hidden / error, grade item list with weights readable or
-   not). Raymond runs it on his account and reports. Gate for the rules in 5.
+   not). Raymond runs it on his account and reports. Also find the myPurdue page with overall GPA, credits completed
+   and per-course credit hours: Raymond names the page and exports it with Settings → developer tools → "Export page"
+   (he may blank out his own numbers first; only the page structure is needed). Gate for the rules in 5.
+2b. **myPurdue GPA read** (after 2): host permission, background read with the student's sign-in, parser with a
+   fixture from that export, signed-out handling like the schedule's. Tests.
 2. **Read & store** — keep the gradebook and final grade in the snapshot; `grades` store key + migration. Tests.
 3. **Math** — `src/core/grades.ts`: course grade by source order, letters, semester/cumulative GPA, What-if
    projection, reverse. Pure functions, tests in `tests/core/grades.test.ts`.
@@ -166,8 +179,8 @@ itself, so a PIN only stops a casual click. Can be added later as an option if s
 5. **Syllabus weights** — extraction from syllabus lines + confirm UI. Tests on real syllabus lines.
 6. **What-if & reverse** — UI on top of 3.
 
-Each PR: from latest `main`, `npm run compile` and `npm test` green, screenshots for UI. Merging follows AGENTS.md
-(maintainer merges) unless Raymond says otherwise for this series.
+Each PR: from latest `main`, `npm run compile` and `npm test` green, screenshots for UI. Raymond (the maintainer,
+@Yokiwa) decided Claude merges each PR of this series itself once CI is green; never with red CI.
 
 ## 10. Calls made after the builder check (Claude's, Raymond can change)
 
