@@ -92,3 +92,18 @@ describe('findScore', () => {
     expect(findScore(lines, 'WileyPLUS')?.text).toBe('1.5/25');
   });
 });
+
+describe('fraction evidence on a platform page', () => {
+  it.each([
+    'Score: 8/10 required to pass',
+    '8 / 10 points needed',
+    'Score: 2/10 late penalty',
+    'Score: 2/10 points complete',
+    'Score: 8/10 points required to pass',
+  ])('does not report %s as an earned grade', (line) => {
+    expect(findScore([line], 'WileyPLUS')).toBeNull();
+  });
+  it('keeps the earned score when the page also gives a passing threshold', () => {
+    expect(findScore(['Your score: 9/10 points', '8/10 points required to pass'], 'WileyPLUS')?.text).toBe('9/10');
+  });
+});

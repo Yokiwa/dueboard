@@ -62,13 +62,19 @@ function* matches(re: RegExp, line: string): Generator<RegExpExecArray> {
   for (let m = re.exec(line); m; m = re.exec(line)) yield m;
 }
 
+/** A label may end before the unit ("Score: 2/10 points complete") or include it. */
+function excludedFractionSuffix(suffix: string): boolean {
+  const after = suffix.replace(/^\s*(?:points?|pts?)\b/i, '');
+  return PROGRESS_AFTER.test(after) || THRESHOLD_AFTER.test(after) || /^\s*(?:late\s+)?(?:penalty|deduction|reduction)\b/i.test(after);
+}
+
 function candidates(line: string): Candidate[] {
   const out: Candidate[] = [];
   for (const re of [FRACTION_UNIT, FRACTION_EARNED, FRACTION_LABELED]) {
     for (const m of matches(re, line)) {
       const before = line.slice(0, m.index);
       const after = line.slice(m.index + m[0].length);
-      if (QUALIFIED_BEFORE.test(before) || PROGRESS_BEFORE.test(before) || PROGRESS_AFTER.test(after)) continue;
+      if (QUALIFIED_BEFORE.test(before) || PROGRESS_BEFORE.test(before) || excludedFractionSuffix(after)) continue;
       if (re !== FRACTION_LABELED && DATE_BEFORE.test(before)) continue;
       const earned = Number(m[1]);
       const possible = Number(m[2]);
@@ -90,7 +96,9 @@ function candidates(line: string): Candidate[] {
 function unitSlots(lines: string[]): number {
   let n = 0;
   for (const line of lines) {
-    for (const m of matches(UNIT_SLOT, line)) if (!QUALIFIED_BEFORE.test(line.slice(0, m.index))) n++;
+    for (const m of matches(UNIT_SLOT, line)) {
+      if (!QUALIFIED_BEFORE.test(line.slice(0, m.index)) && !excludedFractionSuffix(line.slice(m.index + m[0].length))) n++;
+    }
   }
   return n;
 }
