@@ -12,6 +12,7 @@ export interface FrameReaderDeps {
   extensionOrigin: string;
   send(m: ReaderMessage): Promise<unknown>;
   openHereUrl: string;
+  earlyOpenHere?: boolean;
 }
 
 function makeNonce(): string {
@@ -70,9 +71,11 @@ export function startFrameReader(win: Window, deps: FrameReaderDeps): void {
 
   const begin = (config: FrameConfig) => {
     if (config.mode === 'launch') {
-      if (config.launch) addOpenHere(win.document, deps.openHereUrl, () => {
-        resolveAssignmentInFrame(win, config.launch!, nonce, deps.send);
-      });
+      const launch = config.launch;
+      if (!launch) return;
+      const resolve = () => resolveAssignmentInFrame(win, launch, nonce, deps.send);
+      if (deps.earlyOpenHere && ancestors?.length) resolve();
+      else addOpenHere(win.document, deps.openHereUrl, resolve);
       return;
     }
     w.__dueboardMode = config.mode;
@@ -94,6 +97,11 @@ function addOpenHere(doc: Document, url: string, ready?: () => void): void {
   script.src = url;
   script.addEventListener('load', () => {
     script.remove();
+    ready?.();
+  });
+  script.addEventListener('error', () => {
+    script.remove();
+    // Plain assignment links and already-landed pages still work when the site blocks script injection.
     ready?.();
   });
   parent.appendChild(script);

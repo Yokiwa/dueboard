@@ -621,3 +621,16 @@ describe('frame host: check mode', () => {
     await expect(p).resolves.toMatchObject({ status: 'none' });
   });
 });
+
+it('hands off a Wiley launcher anchor without loading its destination in the hidden frame', async () => {
+  const { host, child, hello } = setup();
+  const origin = 'https://education.wiley.com';
+  const frameUrl = origin + '/was/ui/v2/lti-tool-launcher/index.html';
+  const result = host.visit(req({ mode: 'launch', launch: { title: 'HW15' } }));
+  hello(child(), n(1), origin);
+  const link = { type: 'frameLaunchLink', nonce: n(1), via: 'wiley-anchor', frameUrl };
+  expect(host.onMessage({ ...link, frameUrl: origin + '/was/course', url: origin + '/was/homework/15' })).toBe(false);
+  expect(host.onMessage({ ...link, url: origin + '/was/homework/15?token=ephemeral' })).toBe(false);
+  expect(host.onMessage({ ...link, url: origin + '/was/homework/15' })).toBe(true);
+  await expect(result).resolves.toMatchObject({ status: 'assignment', assignmentUrl: origin + '/was/homework/15', clicked: [] });
+});

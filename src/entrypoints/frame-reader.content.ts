@@ -13,6 +13,7 @@ export default defineContentScript({
     startFrameReader(window, {
       extensionOrigin: new URL(browser.runtime.getURL('/')).origin,
       send: (m: ReaderMessage) => browser.runtime.sendMessage(m),
+      earlyOpenHere: import.meta.env.CHROME,
       openHereUrl: browser.runtime.getURL('/open-here.js'),
     });
   },

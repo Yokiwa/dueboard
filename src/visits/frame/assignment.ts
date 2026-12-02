@@ -1,7 +1,8 @@
-import { launchControl, pearsonHomeworkAccess } from '../../background/assignmentControls';
+import { launchControl, pearsonHomeworkAccess, usable } from '../../background/assignmentControls';
 import { launchStepFor } from '../../core/assignmentLaunch';
 import { normalizeTitle } from '../../core/courseCode';
 import { platformByHost } from '../../core/platformRegistry';
+import { hiddenInPage, visibleText } from '../finders/lines';
 import { SIGN_IN } from '../hosts';
 import type { FrameLaunch, ReaderMessage } from './protocol';
 
@@ -21,18 +22,45 @@ export function isAssignmentPlatform(url: URL): boolean {
     platform.reader !== 'syllabus' && platform.id !== 'pearson';
 }
 
+const TITLE_MARKERS: Record<string, RegExp> = {
+  achieve: /^\s*(?:macmillan\s+)?achieve\s*[:–—-]\s*/i,
+  aleks: /^\s*aleks\s*[:–—-]\s*/i,
+  connect: /^\s*(?:mcgraw[ -]?hill(?:\s+connect)?|connect)\s*[:–—-]\s*/i,
+};
+const ASSIGNMENT_PATH = /\/(?:homework|assignments?|activities|activity|assessments?)(?:[/.?_-]|$)/i;
+const PAGE_HEADING = 'h1, h2, h3, [role="heading"]';
+
 function assignmentTitle(title: string, url: URL): string {
   if (platformByHost(url.hostname)?.id === 'norton') {
     title = title.replace(/^\s*(?:inquizitive|smartwork)\s*[:–—-]?\s*|\s*[-–—:]\s*(?:inquizitive|smartwork)\s*$/gi, '');
   }
-  return normalizeTitle(title);
+  const marker = TITLE_MARKERS[platformByHost(url.hostname)?.id ?? ''];
+  return normalizeTitle(marker ? title.replace(marker, '') : title);
 }
 
 export function recognizesAssignment(doc: Document, url: URL, launch: FrameLaunch): boolean {
   if (launch.pearsonId || !assignmentDestination(url)) return false;
-  const title = assignmentTitle(launch.title, url);
-  return title.length > 0 && [...doc.querySelectorAll('h1, h2, h3, [role="heading"], title')]
-    .some((heading) => assignmentTitle(heading.textContent ?? '', url) === title);
+  if (launchControl(doc, url, 'open-assignment') || connectAssignmentLink(doc, url, launch.title)) return false;
+  return hasAssignmentTitle(doc, url, launch.title) ||
+    (assignmentTitle(launch.title, url).length > 0 && assignmentTitle(doc.title, url) === assignmentTitle(launch.title, url));
+}
+
+function hasAssignmentTitle(doc: Document, url: URL, title: string): boolean {
+  const expected = assignmentTitle(title, url);
+  return expected.length > 0 && [...doc.querySelectorAll(PAGE_HEADING)]
+    .some((heading) => !hiddenInPage(heading) && assignmentTitle(visibleText(heading), url) === expected);
+}
+
+/** McGraw Hill documents a Continue step. Only a plain assignment link on an exact-title page qualifies. */
+export function connectAssignmentLink(doc: Document, url: URL, title: string): HTMLAnchorElement | undefined {
+  if (platformByHost(url.hostname)?.id !== 'connect' || !ASSIGNMENT_PATH.test(url.pathname) || !hasAssignmentTitle(doc, url, title)) return;
+  const matches = [...doc.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(link => {
+    if (!/^continue$/i.test(visibleText(link).trim()) || !usable(link) || !URL.canParse(link.href)) return false;
+    const target = new URL(link.href);
+    return target.href !== url.href && ASSIGNMENT_PATH.test(target.pathname) &&
+      assignmentDestination(target) && isDirectAssignmentLink(link, url);
+  });
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export function exactAssignmentLink(doc: Document, url: URL, title: string): HTMLAnchorElement | undefined {
@@ -40,12 +68,13 @@ export function exactAssignmentLink(doc: Document, url: URL, title: string): HTM
   if (!platform || !isAssignmentPlatform(url)) return;
   const expected = assignmentTitle(title, url);
   if (expected.length < 4) return;
-  const matches = [...doc.querySelectorAll<HTMLAnchorElement>('main a[href], [role="main"] a[href]')].filter((link) => {
-    const label = link.textContent?.trim() ?? '';
-    if (link.closest('[hidden], [aria-hidden="true"], [aria-disabled="true"], [inert]') ||
+  const matches = [...doc.querySelectorAll<HTMLAnchorElement>('a[href]')].filter((link) => {
+    const label = visibleText(link).trim();
+    if (!usable(link) || link.closest('nav, header, footer, [role="navigation"]') ||
       ACTION.test(label) || assignmentTitle(label, url) !== expected || !URL.canParse(link.href)) return false;
     const target = new URL(link.href);
-    return target.href !== url.href && platformByHost(target.hostname)?.id === platform && assignmentDestination(target);
+    return target.href !== url.href && platformByHost(target.hostname)?.id === platform && assignmentDestination(target) &&
+      (!!link.closest('main, [role="main"]') || ASSIGNMENT_PATH.test(target.pathname));
   });
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -62,6 +91,14 @@ export function isWileyAssignmentPopup(page: URL, destination: URL): boolean {
     /\/(?:lti-tool|assessment-player)-launcher\//i.test(page.pathname) &&
     /^\/was\/(?:[^/]+\/)*(?:hw\d+|homework|assignments?|(?:assessment-)?player)(?:[/.\-_]|$)/i.test(destination.pathname) &&
     assignmentDestination(destination);
+}
+
+export function directLaunchControl(control: HTMLElement | undefined, page: URL): URL | undefined {
+  if (control?.tagName !== 'A') return;
+  const link = control as HTMLAnchorElement;
+  if (!URL.canParse(link.href) || !isDirectAssignmentLink(link, page)) return;
+  const target = new URL(link.href);
+  if (isWileyAssignmentPopup(page, target)) return target;
 }
 
 export function resolveAssignmentInFrame(
@@ -92,7 +129,11 @@ export function resolveAssignmentInFrame(
       await send({ type: 'frameLaunchReady', nonce, url: url.href }) === true) return true;
     if (!matches || !step || pressed === url.href) return false;
     const button = launchControl(doc, url, step);
-    const link = !button && !launch.pearsonId ? exactAssignmentLink(doc, url, launch.title) : undefined;
+    const direct = directLaunchControl(button, url);
+    if (direct && await send({ type: 'frameLaunchLink', nonce, frameUrl: url.href, url: direct.href, via: 'wiley-anchor' }) === true) return true;
+    const link = !button && !launch.pearsonId
+      ? connectAssignmentLink(doc, url, launch.title) ?? exactAssignmentLink(doc, url, launch.title)
+      : undefined;
     if (link && isDirectAssignmentLink(link, url) &&
       await send({ type: 'frameLaunchLink', nonce, frameUrl: url.href, url: link.href, via: 'anchor' }) === true) return true;
     const control = button ?? link;
