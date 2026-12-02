@@ -320,6 +320,8 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
           if (r.via === 'wiley-popup') {
             if (!previous || previous.source !== binding.source || previous.url !== url.href ||
               !isWileyAssignmentPopup(url, destination)) return false;
+          } else if (r.via === 'wiley-anchor') {
+            if (!isWileyAssignmentPopup(url, destination)) return false;
           } else if (r.via !== 'anchor' || !isAssignmentPlatform(url)) return false;
           v.finish('assignment', { assignmentUrl: destination.href });
           return true;

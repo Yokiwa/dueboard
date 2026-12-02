@@ -70,7 +70,7 @@ export type ReaderMessage =
   | { type: 'frameConfig'; nonce: string }
   | { type: 'frameLaunchStep'; nonce: string; step: LaunchStep; frameUrl: string }
   | { type: 'frameLaunchReady'; nonce: string; url: string }
-  | { type: 'frameLaunchLink'; nonce: string; frameUrl: string; url: string; via: 'anchor' | 'wiley-popup' }
+  | { type: 'frameLaunchLink'; nonce: string; frameUrl: string; url: string; via: 'anchor' | 'wiley-anchor' | 'wiley-popup' }
   | { type: 'framePearsonHomework'; nonce: string; frameUrl: string; access: 'available' | 'closed' }
   | { type: 'frameMessage'; nonce: string; message: VisitMessage | { type: 'visitListed'; listed: Listed[] } };
 

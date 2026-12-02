@@ -7,7 +7,7 @@ type Control = HTMLElement;
 const TARGETS = 'button, a[href], [role="button"]';
 const PEARSON_LINKS = PEARSON_TABLE.split(', ').map((table) => table + ' th[scope="row"] a[href]').join(', ');
 
-function usable(element: HTMLElement): boolean {
+export function usable(element: HTMLElement): boolean {
   if (element.closest('[hidden], [inert], [disabled], [aria-disabled="true"], [aria-hidden="true"]')) return false;
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     if (node.style.display === 'none' || node.style.visibility === 'hidden') return false;
@@ -41,7 +41,7 @@ export function assignmentButton(doc: Document, url: URL): Control | undefined {
   // must identify their page as a launcher before we trust an exact navigation label.
   const wileyLauncher = url.hostname === 'education.wiley.com' && /\/(?:lti-tool|assessment-player)-launcher\//.test(url.pathname);
   const launcherHeading = [...doc.querySelectorAll('h1, h2, h3, [role="heading"]')]
-    .some((heading) => /^assignment launch$/i.test(heading.textContent?.trim() ?? ''));
+    .some((heading) => usable(heading as HTMLElement) && /^assignment launch$/i.test(heading.textContent?.trim() ?? ''));
   if (!wileyLauncher && !launcherHeading) return;
   const buttons = [...doc.querySelectorAll<Control>(TARGETS)].filter((element) => {
     const text = element.textContent?.replace(/\s+/g, ' ').trim();

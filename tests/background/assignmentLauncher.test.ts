@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { assignmentButton, pearsonHomework, pearsonHomeworkAccess } from '../../src/background/assignmentControls';
-import { exactAssignmentLink, recognizesAssignment } from '../../src/visits/frame/assignment';
+import { connectAssignmentLink, directLaunchControl, exactAssignmentLink, recognizesAssignment } from '../../src/visits/frame/assignment';
 import { assignmentLaunch } from '../../src/core/assignmentLaunch';
 import { checkPearsonAccess } from '../../src/background/assignmentResolution';
 import { parsePearson } from '../../src/connectors/pearson/parse';
@@ -84,4 +84,44 @@ describe('supported homework controls', () => {
     document.body.insertAdjacentHTML('beforeend', '<button>Open Assignment</button>');
     expect(assignmentButton(document, new URL(topic))).toBeUndefined();
   });
+});
+
+
+describe('publisher assignment launch regressions', () => {
+  it('finds exact Achieve and ALEKS assignments in a list without a main landmark', () => {
+    for (const [url, title, prefix] of [
+      ['https://achieve.macmillanlearning.com/course/42', 'Chapter 6 Homework', 'Achieve'],
+      ['https://www.aleks.com/course/42', 'Chemical Bonding', 'ALEKS'],
+    ]) {
+      document.body.innerHTML = '<div><a href="' + new URL('/assignments/6', url) + '">' + title + '</a></div>';
+      expect(exactAssignmentLink(document, new URL(url!), prefix + ': ' + title)?.pathname).toBe('/assignments/6');
+    }
+  });
+
+  it('does not confirm a hidden heading or a launch page that repeats the assignment name', () => {
+    const url = new URL('https://connect.mheducation.com/assignment/42');
+    document.body.innerHTML = '<h1 hidden>Cell Biology Homework</h1>';
+    expect(recognizesAssignment(document, url, { title: 'Cell Biology Homework' })).toBe(false);
+    document.body.innerHTML = '<h1>Cell Biology Homework</h1><h2>Assignment Launch</h2><button>Open Assignment</button>';
+    expect(recognizesAssignment(document, url, { title: 'Cell Biology Homework' })).toBe(false);
+  });
+});
+
+
+it('hands a plain Wiley Open Assignment link directly to the final tab', () => {
+  document.body.innerHTML = '<a href="https://education.wiley.com/was/assignment/15" target="_blank">Open Assignment</a>';
+  const control = assignmentButton(document, new URL(wiley));
+  expect(directLaunchControl(control, new URL(wiley))?.pathname).toBe('/was/assignment/15');
+  control?.setAttribute('onclick', 'return false');
+  expect(directLaunchControl(control, new URL(wiley))).toBeUndefined();
+});
+
+it('recognizes the documented Connect Continue link to the exact assignment', () => {
+  const url = new URL('https://connect.mheducation.com/assignment/42');
+  document.body.innerHTML = '<h1>Cell Biology Homework</h1><a href="https://connect.mheducation.com/assignments/42">Continue</a>';
+  const target = connectAssignmentLink(document, url, 'Cell Biology Homework');
+  expect(target?.pathname).toBe('/assignments/42');
+  expect(connectAssignmentLink(document, url, 'Different Homework')).toBeUndefined();
+  document.body.innerHTML = '<h1>Cell Biology Homework</h1><button>Continue</button>';
+  expect(connectAssignmentLink(document, url, 'Cell Biology Homework')).toBeUndefined();
 });
