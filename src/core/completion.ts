@@ -20,8 +20,9 @@ export function termStart(course: { start?: string | null; end?: string | null }
 
 /** What a raw item from a source says, or null when it says nothing (a "submitted: false" that was never asked). */
 export function answerOf(raw: RawItem, source: string): CheckAnswer | null {
-  // Keep the latest homework score as evidence, including zero. Other item types retain their submission rules.
-  if (raw.score && (raw.type === 'assignment' || !isZero(raw.score))) return { state: 'done', by: 'score', source, score: raw.score };
+  // Calendar deadlines can also represent homework: retain its latest score, including zero.
+  // Other item types retain their submission rules.
+  if (raw.score && (raw.type === 'assignment' || raw.type === 'event' || !isZero(raw.score))) return { state: 'done', by: 'score', source, score: raw.score };
   if (!raw.submissionKnown) return null;
   if (raw.score && raw.submitted) return { state: 'done', by: 'score', source, score: raw.score };
   return raw.submitted ? { state: 'done', by: 'submitted', source } : { state: 'not_done', source };
