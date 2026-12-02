@@ -162,3 +162,17 @@ describe('gradescope connector', () => {
     expect(r).toMatchObject({ ok: false, reason: 'not_logged_in' });
   });
 });
+
+
+it('retries a transient Gradescope failure and keeps the recovered course', async () => {
+  let attempts = 0;
+  const f = fakeFetch({
+    [G + '/account']: { body: home },
+    [G + '/courses/123456']: () => ++attempts === 1 ? { status: 503, body: '' } : { body: course },
+    [G + '/courses/123457']: { status: 403, body: '' },
+  });
+  const result = await createGradescopeConnector({ parser: domGradescopeParser, fetchImpl: f.impl, backoffMs: 0 }).fetchAll();
+  expect(attempts).toBe(2);
+  expect(f.calls.filter(url => url === G + '/courses/123457')).toHaveLength(1);
+  expect(result).toMatchObject({ ok: true, partial: ['123457'], items: expect.arrayContaining([expect.objectContaining({ title: 'Project 3' })]) });
+});
