@@ -139,7 +139,7 @@ npm run lint:firefox  # lint the Firefox build with web-ext (run build:firefox f
 ```
 
 ```bash
-npm run e2e:visits    # end-to-end check of platform visits in Chromium (needs Playwright)
+npm run e2e:visits    # end-to-end check of platform visits in Chromium (needs Playwright, Chromium and OpenSSL)
 ```
 
 ```bash
