@@ -22,6 +22,8 @@
   --theme-countdown: #477d70;
   --theme-overlay: rgb(255 255 255 / 0.56);
   --theme-shadow: rgb(65 58 87 / 0.1);
+  /* The 1px light along the top edge of every tile: depth without a heavy shadow. */
+  --theme-highlight: rgb(255 255 255 / 0.9);
   --pastel-ink: var(--theme-ink);
   --pastel-muted: var(--theme-muted);
   --pastel-line: var(--theme-line);
@@ -76,30 +78,35 @@
   transition: background-color 1.4s ease, color 1.4s ease;
 }
 
+/*
+ * Nightowl is designed for the dark, not inverted from a light theme: the page is the darkest layer and each raised
+ * layer (shell, tile, control) is a step lighter, with a faint top highlight instead of a shadow that a dark page hides.
+ */
 .dueboard-themed[data-theme='nightowl'] {
-  --theme-page: #11131d;
-  --theme-page-glow-a: rgb(82 75 151 / 0.28);
-  --theme-page-glow-b: rgb(58 101 122 / 0.24);
-  --theme-shell: rgb(24 26 39 / 0.98);
-  --theme-rail: rgb(20 22 34 / 0.98);
-  --theme-surface: #202334;
-  --theme-subtle: #292c40;
-  --theme-ink: #eef0fa;
-  --theme-muted: #aeb3c9;
-  --theme-faint: #7f849c;
-  --theme-line: #34384f;
-  --theme-accent: #8f86e8;
-  --theme-accent-soft: #343353;
-  --theme-hover: #30334a;
-  --theme-next-a: #292b48;
-  --theme-next-b: #233947;
-  --theme-course-1: #253a3d;
-  --theme-course-2: #352e49;
-  --theme-course-3: #3b3540;
-  --theme-course-4: #27384c;
-  --theme-countdown: #a69fff;
-  --theme-overlay: rgb(255 255 255 / 0.09);
-  --theme-shadow: rgb(0 0 0 / 0.28);
+  --theme-page: #0a0b12;
+  --theme-page-glow-a: rgb(94 84 214 / 0.2);
+  --theme-page-glow-b: rgb(40 110 150 / 0.16);
+  --theme-shell: rgb(15 16 25 / 0.94);
+  --theme-rail: rgb(13 14 22 / 0.96);
+  --theme-surface: #161826;
+  --theme-subtle: #1d2031;
+  --theme-ink: #eceefb;
+  --theme-muted: #a6abc6;
+  --theme-faint: #7b809e;
+  --theme-line: #25293c;
+  --theme-accent: #8f87ff;
+  --theme-accent-soft: #25234d;
+  --theme-hover: #22253a;
+  --theme-next-a: #1c1b3d;
+  --theme-next-b: #11263a;
+  --theme-course-1: #1f3237;
+  --theme-course-2: #2d2747;
+  --theme-course-3: #3a3240;
+  --theme-course-4: #1f2f46;
+  --theme-countdown: #b8b2ff;
+  --theme-overlay: rgb(255 255 255 / 0.07);
+  --theme-shadow: rgb(0 0 0 / 0.45);
+  --theme-highlight: rgb(255 255 255 / 0.06);
   color-scheme: dark;
 }
 
@@ -155,7 +162,8 @@
   --theme-course-4: #55405f;
   --theme-countdown: #f0b0bb;
   --theme-overlay: rgb(255 255 255 / 0.08);
-  --theme-shadow: rgb(0 0 0 / 0.25);
+  --theme-shadow: rgb(0 0 0 / 0.3);
+  --theme-highlight: rgb(255 255 255 / 0.07);
   color-scheme: dark;
 }
 
@@ -168,7 +176,7 @@
   border: 1px solid var(--theme-line);
   border-radius: 28px;
   background: var(--theme-shell);
-  box-shadow: 0 22px 70px var(--theme-shadow);
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 22px 70px var(--theme-shadow);
   transition: background-color 1.4s ease, border-color 1.4s ease, box-shadow 1.4s ease;
 }
 
@@ -212,61 +220,66 @@
   width: 100%;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   padding-top: 14px;
 }
 
 .dashboard-tab {
   display: flex;
-  min-height: 48px;
+  min-height: 54px;
   cursor: pointer;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   background: transparent;
   color: var(--theme-faint);
-  font-size: 8px;
-  font-weight: 650;
+  font-size: 10px;
+  font-weight: 600;
   transition: color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 
 .dashboard-tab:hover {
   background: var(--theme-hover);
   color: var(--theme-ink);
-  transform: translateY(-1px);
 }
 
 .dashboard-tab[aria-selected='true'] {
-  background: var(--pastel-lavender);
-  color: var(--pastel-purple);
-  box-shadow: inset 3px 0 0 var(--theme-accent);
+  background: var(--theme-accent-soft);
+  color: var(--theme-ink);
+  box-shadow: inset 0 1px 0 var(--theme-highlight);
+}
+
+.dashboard-tab[aria-selected='true'] svg {
+  color: var(--theme-accent);
 }
 
 .dashboard-main {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   margin-left: 78px;
-  padding: 28px 34px 38px;
+  padding: 30px 36px 40px;
 }
 
 .dashboard-header {
   min-height: 0;
-  align-items: center;
+  align-items: flex-end;
   border: 0;
   background: transparent;
-  padding: 2px 2px 12px;
+  padding: 2px 2px 6px;
 }
 
+/* Typography first: the greeting is the largest text on the page after the countdown. */
 .dashboard-header h1 {
-  max-width: 720px;
-  font-size: clamp(1.55rem, 2.8vw, 2.5rem);
+  max-width: 760px;
+  font-size: clamp(1.75rem, 3.4vw, 3rem);
   font-weight: 650;
-  letter-spacing: -0.045em;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
 }
 
 .dueboard-dashboard .hero-text {
@@ -277,41 +290,32 @@
 
 .dashboard-date {
   color: var(--theme-muted);
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  font-size: 12px;
 }
 
 .dashboard-sync {
-  align-self: center;
+  align-self: flex-end;
   border: 0;
   padding: 0;
 }
 
-.dashboard-header-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
 .dashboard-theme-switcher {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 36px;
   cursor: pointer;
   align-items: center;
   gap: 7px;
   border: 1px solid var(--theme-line);
-  background: var(--theme-subtle);
+  background: var(--theme-surface);
   color: var(--theme-ink);
-  padding: 6px 10px;
-  font-size: 11px;
-  font-weight: 650;
-  transition: transform 180ms ease, background-color 1.4s ease, color 1.4s ease, border-color 1.4s ease;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 1.4s ease, color 1.4s ease, border-color 1.4s ease;
 }
 
 .dashboard-theme-switcher:hover {
   background: var(--theme-hover);
-  transform: translateY(-1px);
 }
 
 .theme-switcher-dots {
@@ -334,64 +338,87 @@
   border-radius: 10px;
 }
 
-.dashboard-priority {
+/* One tile style for the whole bento: a surface, a hairline border and a light top edge. */
+.db-tile {
+  position: relative;
+  border: 1px solid var(--theme-line);
+  border-radius: 22px;
+  background: var(--theme-surface);
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 1px 2px color-mix(in srgb, var(--theme-shadow) 40%, transparent);
+}
+
+/*
+ * The bento row: the next deadline is the big tile; the two counts and the 7-day strip fill the rest.
+ *   [ next deadline (2×2) ][ 48 h ][ week ]
+ *   [                     ][  next 7 days ]
+ */
+.dashboard-bento {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+}
+
+.dashboard-bento > * {
+  animation: bento-in 620ms var(--ease-db) both;
+}
+
+.dashboard-bento > :nth-child(2) { animation-delay: 70ms; }
+.dashboard-bento > :nth-child(3) { animation-delay: 140ms; }
+.dashboard-bento > :nth-child(4) { animation-delay: 210ms; }
+
+.dashboard-bento > .next-due-banner {
+  grid-column: span 2;
+  grid-row: span 2;
 }
 
 .next-due-banner {
   position: relative;
-  min-height: 132px;
+  min-height: 268px;
   overflow: hidden;
-  border: 1px solid transparent !important;
-  border-radius: 20px !important;
-  box-shadow: none !important;
-}
-
-.next-due-banner {
+  border: 1px solid var(--theme-line) !important;
+  border-radius: 24px !important;
+  padding: 26px 28px !important;
   background:
-    radial-gradient(circle at 88% 25%, var(--theme-overlay), transparent 28%),
-    linear-gradient(135deg, var(--theme-next-a), var(--theme-next-b)) !important;
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--course-color, var(--theme-accent)) 16%, transparent), transparent 62%),
+    linear-gradient(140deg, var(--theme-next-a), var(--theme-next-b)) !important;
   color: var(--pastel-ink);
-  animation: deadline-arrive 520ms cubic-bezier(.2,.75,.25,1) both;
 }
 
+/* The light along the top edge, drawn over the gradient. Decoration only: it never takes clicks. */
 .next-due-banner::after {
   position: absolute;
-  top: -38px;
-  right: 10%;
-  width: 125px;
-  height: 125px;
-  border: 24px solid var(--theme-overlay);
-  border-radius: 50%;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 var(--theme-highlight);
   content: '';
   pointer-events: none;
 }
 
-/* The ring above is decoration: the deadline, countdown and Open/Done buttons are drawn over it. */
+/* The highlight above is decoration: the deadline, countdown and Open/Done buttons are drawn over it. */
 .next-due-banner > * {
   position: relative;
   z-index: 1;
 }
 
-.next-due-banner .heading-6 {
+.next-due-banner .next-due-title {
   color: var(--pastel-ink);
-  font-size: clamp(1.05rem, 1.7vw, 1.35rem);
-  letter-spacing: -0.02em;
+  font-size: clamp(1.15rem, 1.9vw, 1.6rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 .next-due-banner .caption-2 {
   color: var(--theme-muted);
 }
 
-.next-due-banner [role='timer'] {
-  position: relative;
-  z-index: 1;
+/* The countdown is the one big moment on the page. */
+.next-due-countdown {
   color: var(--theme-countdown);
-  font-size: clamp(1.75rem, 3.4vw, 3rem);
-  font-weight: 560;
-  letter-spacing: -0.07em;
+  font-size: clamp(3rem, 6.4vw, 5.5rem);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
 }
 
 .next-due-banner .bg-db-ink {
@@ -405,18 +432,129 @@
   color: var(--theme-ink);
 }
 
+.bento-stat {
+  display: flex;
+  min-height: 127px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 20px 22px;
+}
+
+.bento-stat-number {
+  color: var(--theme-ink);
+  font-size: clamp(2.5rem, 4.2vw, 3.5rem);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-stat[data-tone='hot'] .bento-stat-number {
+  color: var(--color-db-flame);
+}
+
+.bento-stat-label {
+  color: var(--theme-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bento-stat-icon {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+
+.bento-week {
+  display: flex;
+  grid-column: span 2;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px 16px;
+}
+
+.bento-tile-title {
+  margin: 0;
+  color: var(--theme-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bento-week-days {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bento-week-days li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.bento-week-count {
+  min-height: 16px;
+  color: var(--theme-ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-week-bar {
+  width: 100%;
+  max-width: 34px;
+  height: calc(6px + var(--load, 0) * 46px);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-accent) 45%, var(--theme-subtle));
+  transform-origin: bottom;
+  animation: bar-grow 700ms var(--ease-db) both 260ms;
+}
+
+.bento-week-days li[data-empty] .bento-week-bar {
+  background: var(--theme-subtle);
+  box-shadow: inset 0 0 0 1px var(--theme-line);
+}
+
+.bento-week-days li[data-today]:not([data-empty]) .bento-week-bar {
+  background: var(--theme-accent);
+}
+
+.bento-week-day {
+  color: var(--theme-faint);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.bento-week-days li[data-today] .bento-week-day {
+  color: var(--theme-ink);
+  font-weight: 650;
+}
+
+/* With no dated deadline ahead, the counts and the 7-day strip share one row. */
+.dashboard-bento[data-has-deadline='false'] .bento-stat {
+  min-height: 140px;
+}
+
 .dashboard-view {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 4px;
+  padding-top: 8px;
 }
 
 .dashboard-view-heading {
   margin: 0;
   color: var(--pastel-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -464,43 +602,35 @@
   }
 }
 
+/* Course tiles: a course with more work this week gets a taller cell, and the grid packs the gaps. */
+.dashboard-courses {
+  grid-auto-flow: dense;
+}
+
+.dashboard-course[data-size='tall'] {
+  grid-row: span 2;
+}
+
+/* Each tile takes its course color as a faint wash at the top, and as its border on hover. */
 .dashboard-course {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--theme-line) !important;
-  border-radius: 20px !important;
-  background: var(--pastel-mint) !important;
-  box-shadow: none !important;
-  transition: transform 200ms ease, box-shadow 200ms ease !important;
-}
-
-.dashboard-course:nth-child(4n + 2) {
-  background: var(--pastel-pink) !important;
-}
-
-.dashboard-course:nth-child(4n + 3) {
-  background: var(--pastel-butter) !important;
-}
-
-.dashboard-course:nth-child(4n + 4) {
-  background: var(--pastel-blue) !important;
-}
-
-.dashboard-course::after {
-  position: absolute;
-  top: -24px;
-  right: -24px;
-  width: 92px;
-  height: 92px;
-  border: 18px solid var(--theme-overlay);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
+  border-radius: 22px !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--course-color, var(--theme-accent)) 10%, var(--theme-surface)), var(--theme-surface) 150px) !important;
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 1px 2px color-mix(in srgb, var(--theme-shadow) 40%, transparent) !important;
+  transition: transform 260ms var(--ease-db), box-shadow 260ms var(--ease-db), border-color 260ms var(--ease-db) !important;
 }
 
 .dashboard-course:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 28px var(--theme-shadow) !important;
+  border-color: color-mix(in srgb, var(--course-color, var(--theme-accent)) 45%, var(--theme-line)) !important;
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 16px 32px -14px var(--theme-shadow) !important;
+}
+
+.dashboard-course > div > ul > li:first-child {
+  border-top-color: transparent;
 }
 
 .dashboard-course span[style*='background'],
@@ -511,9 +641,9 @@
 .dashboard-view > section,
 .dashboard-view-content > section {
   border-color: var(--pastel-line) !important;
-  border-radius: 20px !important;
+  border-radius: 22px !important;
   background: var(--theme-surface) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 1px 2px color-mix(in srgb, var(--theme-shadow) 40%, transparent) !important;
 }
 
 .dashboard-onboarding {
@@ -527,16 +657,25 @@
   border-radius: 24px;
   background: var(--theme-surface);
   padding: clamp(28px, 5vw, 56px);
-  box-shadow: 0 22px 60px var(--theme-shadow);
+  box-shadow: inset 0 1px 0 var(--theme-highlight), 0 22px 60px var(--theme-shadow);
 }
 
-@keyframes deadline-arrive {
+@keyframes bento-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.99);
+    transform: translateY(10px) scale(0.985);
   }
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
     transform: none;
   }
 }
@@ -567,6 +706,17 @@
   to { clip-path: inset(0); }
 }
 
+@media (max-width: 1100px) {
+  .dashboard-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-bento > .next-due-banner {
+    grid-row: auto;
+    min-height: 0;
+  }
+}
+
 @media (max-width: 900px) {
   .dueboard-dashboard {
     padding: 12px;
@@ -580,10 +730,6 @@
   .dashboard-main {
     padding: 24px 22px 32px;
   }
-
-  .dashboard-priority {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 680px) {
@@ -591,6 +737,7 @@
     overflow: visible;
   }
 
+  /* On a phone the rail is a frosted bar that stays at the top while the page scrolls under it. */
   .dashboard-rail {
     position: sticky;
     inset: 0 0 auto;
@@ -599,7 +746,11 @@
     flex-direction: row;
     border-right: 0;
     border-bottom: 1px solid var(--pastel-line);
+    border-radius: 22px 22px 0 0;
+    background: color-mix(in srgb, var(--theme-rail) 72%, transparent);
     padding: 9px 12px;
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
   }
 
   .dashboard-brand {
@@ -616,11 +767,7 @@
     min-height: 48px;
     flex: 1;
     flex-direction: row;
-    font-size: 10px;
-  }
-
-  .dashboard-tab[aria-selected='true'] {
-    box-shadow: inset 0 -3px 0 var(--theme-accent);
+    font-size: 12px;
   }
 
   .dashboard-main {
@@ -636,15 +783,28 @@
     width: 100%;
     justify-content: flex-start;
   }
+
+  .next-due-banner {
+    padding: 22px !important;
+  }
+
+  .dashboard-course[data-size='tall'] {
+    grid-row: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .next-due-banner,
+  .dashboard-bento > *,
+  .bento-week-bar,
   .dashboard-view-content,
   :root.theme-transitioning::view-transition-old(root),
   :root.theme-transitioning::view-transition-new(root),
   ::view-transition-old(dashboard-content),
   ::view-transition-new(dashboard-content) {
     animation: none;
+  }
+
+  .dashboard-course:hover {
+    transform: none;
   }
 }

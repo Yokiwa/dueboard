@@ -39,7 +39,7 @@ export function CoursesView({
   }
   return (
     <>
-      <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))]">
+      <div className="dashboard-courses grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))]">
         {dashboard.courses.map((c) => (
           <CourseCard
             key={c.id}

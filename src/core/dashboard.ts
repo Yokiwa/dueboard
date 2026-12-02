@@ -386,6 +386,27 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
 }
 
 /** Pending (not done, not submitted) items due in the next 48 hours / next 7 days. Overdue items are not counted. */
+/**
+ * Unfinished work due on each of the next 7 days (today first, local midnights), for the week strip on the dashboard.
+ * Today counts only what is still ahead; overdue, done, submitted and undated work is left out.
+ */
+export function weekLoad(items: Item[], now: Date): { date: Date; count: number }[] {
+  const days = Array.from({ length: 7 }, (_, n) => ({ date: new Date(now.getFullYear(), now.getMonth(), now.getDate() + n), count: 0 }));
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7).getTime();
+  for (const i of items) {
+    if (i.doneByUser || i.submitted || !i.dueAt) continue;
+    const t = Date.parse(i.dueAt);
+    if (t <= now.getTime() || t >= end) continue;
+    for (let n = 6; n >= 0; n--) {
+      if (t >= days[n]!.date.getTime()) {
+        days[n]!.count++;
+        break;
+      }
+    }
+  }
+  return days;
+}
+
 export function dueCounts(items: Item[], now: Date): { within48: number; week: number } {
   let within48 = 0;
   let week = 0;

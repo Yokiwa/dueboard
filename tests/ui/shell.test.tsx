@@ -3,7 +3,8 @@ import { screen, fireEvent, render } from '@testing-library/react';
 import { renderIn } from './render';
 import { Header } from '../../src/ui/components/Header';
 import { NextDueBanner } from '../../src/ui/components/NextDueBanner';
-import { StatChips } from '../../src/ui/components/StatChips';
+import { StatTiles } from '../../src/ui/components/StatTiles';
+import { WeekLoad } from '../../src/ui/components/WeekLoad';
 import { ViewTabs } from '../../src/ui/components/ViewTabs';
 import { failingSources, SourceBanners } from '../../src/ui/components/SourceBanners';
 import { DueBadge } from '../../src/ui/components/DueBadge';
@@ -81,7 +82,7 @@ describe('NextDueBanner', () => {
   });
   it('shows course code · title, source and due, countdown, Open link to item.url', () => {
     renderIn('en', <NextDueBanner item={nextItem} course={course} now={now} />);
-    expect(screen.getByText('NEXT DEADLINE')).toBeTruthy();
+    expect(screen.getByText('Next deadline')).toBeTruthy();
     expect(screen.getByText('CS 18000 · Project 3')).toBeTruthy();
     expect(screen.getByText('Gradescope · Today 5:42 PM')).toBeTruthy();
     expect(screen.getByText('05:42:18')).toBeTruthy();
@@ -91,19 +92,41 @@ describe('NextDueBanner', () => {
   });
 });
 
-describe('StatChips', () => {
-  it('shows 48h count and week count', () => {
-    renderIn('en', <StatChips within48={3} week={9} />);
-    expect(screen.getByText('3 due in 48 h')).toBeTruthy();
-    expect(screen.getByText('9 this week')).toBeTruthy();
+describe('StatTiles', () => {
+  it('shows the 48 h count and the week count, each named in full for screen readers', () => {
+    renderIn('en', <StatTiles within48={3} week={9} />);
+    const hot = screen.getByRole('group', { name: '3 due in 48 h' });
+    expect(hot.textContent).toBe('3due in 48 h');
+    expect(screen.getByRole('group', { name: '9 this week' }).textContent).toBe('9due this week');
   });
 
-  it('the 48 h chip has a flame of its own color, bigger than the text, so it stands out', () => {
-    const { container } = renderIn('en', <StatChips within48={3} week={9} />);
-    const flame = container.querySelector('svg.db-flame');
+  it('the 48 h tile has a flame of its own color, bigger than the text, so it stands out', () => {
+    renderIn('en', <StatTiles within48={3} week={9} />);
+    const flame = screen.getByRole('group', { name: '3 due in 48 h' }).querySelector('svg.db-flame');
     expect(flame).toBeTruthy();
-    expect(flame!.getAttribute('width')).toBe('16');
-    expect(screen.getByText('3 due in 48 h').contains(flame)).toBe(true);
+    expect(Number(flame!.getAttribute('width'))).toBeGreaterThan(16);
+  });
+
+  it('no flame when nothing is due in 48 h', () => {
+    const { container } = renderIn('en', <StatTiles within48={0} week={2} />);
+    expect(container.querySelector('svg.db-flame')).toBeNull();
+    expect(screen.getByRole('group', { name: '0 due in 48 h' })).toBeTruthy();
+  });
+});
+
+describe('WeekLoad', () => {
+  it('names each of the next 7 days with its count, today first', () => {
+    const items: Item[] = [
+      { ...nextItem, id: 'a', dueAt: '2026-11-04T22:00:00.000Z' },
+      { ...nextItem, id: 'b', dueAt: '2026-11-06T16:00:00.000Z' },
+      { ...nextItem, id: 'c', dueAt: '2026-11-06T18:00:00.000Z' },
+    ];
+    renderIn('en', <WeekLoad items={items} now={now} />);
+    const days = screen.getAllByRole('listitem');
+    expect(days).toHaveLength(7);
+    expect(days[0]!.getAttribute('aria-label')).toBe('Today: 1 due');
+    expect(days[1]!.getAttribute('aria-label')).toBe('Thursday: 0 due');
+    expect(days[2]!.getAttribute('aria-label')).toBe('Friday: 2 due');
   });
 });
 
