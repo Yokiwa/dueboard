@@ -6,6 +6,7 @@ import { handleInstalled, settingsAfterUpdate } from '../background/install';
 import { createBrightspaceConnector } from '../connectors/brightspace';
 import { createGradescopeConnector } from '../connectors/gradescope';
 import { collectFixtures, probe } from '../diagnostics/probe';
+import { gradesCheck } from '../diagnostics/gradesCheck';
 import { appendVisitLog, getLoginTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
 import { acceptCapture } from '../capture/accept';
 import { isStale, runSync } from '../sync/runSync';
@@ -245,6 +246,7 @@ export default defineBackground({
     },
     probe: () => probe(),
     collectFixtures: () => collectFixtures(),
+    gradesCheck: () => gradesCheck(),
     captureDue: async (msg, sender) => {
       const c = acceptCapture(msg, sender?.url, new Date(), { fromVisit: isVisitTab(sender?.tab?.id) });
       if (c) await saveCaptured([c]);

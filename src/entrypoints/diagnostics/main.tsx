@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ProbeReport, ProbeResult, FixtureBundle } from '../../diagnostics/probe';
+import { gradesReportText, type GradesCheckReport } from '../../diagnostics/gradesCheck';
 import { loadStore } from '../../storage/store';
 import { useStore } from '../../ui/hooks/useStore';
 import { useT } from '../../ui/i18n';
@@ -36,6 +37,20 @@ function App() {
     setBusy(true);
     setReport((await browser.runtime.sendMessage({ type: 'probe' })) as ProbeReport);
     setBusy(false);
+  };
+
+  const [grades, setGrades] = useState<GradesCheckReport | null>(null);
+  const [gradesNote, setGradesNote] = useState('');
+  const runGradesCheck = async () => {
+    setBusy(true);
+    setGradesNote('');
+    setGrades((await browser.runtime.sendMessage({ type: 'gradesCheck' })) as GradesCheckReport);
+    setBusy(false);
+  };
+  const copyGrades = async () => {
+    if (!grades) return;
+    await navigator.clipboard.writeText(gradesReportText(grades));
+    setGradesNote(t('diagnostics.grades.copied'));
   };
 
   const [syncNote, setSyncNote] = useState('');
@@ -83,6 +98,9 @@ function App() {
         </button>{' '}
         <button type="button" onClick={runSyncNow} disabled={busy}>
           3. Sync now
+        </button>{' '}
+        <button type="button" onClick={runGradesCheck} disabled={busy}>
+          {t('diagnostics.grades.check')}
         </button>
       </p>
       {report && (
@@ -90,6 +108,17 @@ function App() {
           <Row name="Brightspace" r={report.brightspace} />
           <Row name="Gradescope" r={report.gradescope} />
         </ul>
+      )}
+      {grades && (
+        <section aria-label={t('diagnostics.grades.check')}>
+          <p>{t('diagnostics.grades.note')}</p>
+          {grades.courses.length === 0 && grades.errors.length === 0 && <p>{t('diagnostics.grades.none')}</p>}
+          <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, background: '#F3F4F6', padding: 8 }}>{gradesReportText(grades)}</pre>
+          <button type="button" onClick={() => void copyGrades()}>
+            {t('diagnostics.grades.copy')}
+          </button>{' '}
+          {gradesNote}
+        </section>
       )}
       {exportNote && <pre style={{ whiteSpace: 'pre-wrap' }}>{exportNote}</pre>}
       {syncNote && <pre style={{ whiteSpace: 'pre-wrap' }}>{syncNote}</pre>}

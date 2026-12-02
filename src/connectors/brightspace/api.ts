@@ -12,6 +12,11 @@ export interface GradeValue {
   PointsNumerator: number | null;
   PointsDenominator: number | null;
   DisplayedGrade: string | null;
+  /** 9 is a category row (its items are listed separately). */
+  GradeObjectType?: number;
+  /** Points after the gradebook's weighting, in percent of the course; null when not weighted or not graded. */
+  WeightedNumerator?: number | null;
+  WeightedDenominator?: number | null;
 }
 export interface MySubmission { Submissions: unknown[]; CompletionDate?: string | null }
 export interface Quiz { QuizId: number; GradeItemId?: number | null; Name: string; IsActive: boolean; DueDate: string | null; EndDate?: string | null }
