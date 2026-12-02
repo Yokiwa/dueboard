@@ -1,6 +1,6 @@
 # Grades tab: live course grades, GPA, What-if
 
-Date: 2026-12-02. Status: waiting for Raymond's approval. Decided with Raymond in conversation; this replaces the planning spec (Plan my week, Goals and Week
+Date: 2026-12-02. Status: approved by Raymond on 2026-12-02. Decided with Raymond in conversation; this replaces the planning spec (Plan my week, Goals and Week
 in review were dropped: DueBoard already shows what is due and whether it was handed in, and nobody asked for them).
 
 ## 1. Why
