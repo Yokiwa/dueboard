@@ -945,3 +945,13 @@ describe('buildDashboard — class schedule', () => {
     expect(d.meetings.map((m) => m.id)).toEqual(['brightspace:event:7', 'schedule:1:2026-11-05T14:30:00.000Z', 'brightspace:event:22']);
   });
 });
+
+it('omits old synced recitation and announcement rows while preserving recitation worksheets', () => {
+  const rows = [
+    item({ source: 'brightspace', sourceCourseId: '42', sourceItemId: 'topic:1', title: 'REC14' }),
+    item({ source: 'brightspace', sourceCourseId: '42', sourceItemId: 'event:2', title: 'Announcement: Homework 7 update' }),
+    item({ source: 'brightspace', sourceCourseId: '42', sourceItemId: 'topic:3', title: 'Recitation 14 Worksheet' }),
+  ];
+  const dashboard = buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'Math', 'MA 26100')], rows) } }), now);
+  expect(dashboard.items.map(task => task.title)).toEqual(['Recitation 14 Worksheet']);
+});

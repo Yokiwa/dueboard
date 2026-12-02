@@ -16,6 +16,14 @@ export function stripDueSuffix(title: string): string {
 }
 
 /** Lowercase, drop a trailing "due" marker, keep only letters and digits (any script). */
+/** Calendar notices and class sessions are not homework, even when linked from an Assignments module. */
+export function isNonHomeworkTitle(title: string): boolean {
+  if (/^\s*(?:course\s+)?announcements?\b/i.test(title)) return true;
+  const recitation = /^\s*(?:recitations?\b|rec\.?(?=\s|[-#:]*\s*\d))/i;
+  const assignedWork = /\b(?:due|hw\d*|homework|assignments?|worksheets?|quizzes?|quiz|exercises?|problem\s*sets?|exams?|midterms?|projects?|reports?)\b/i;
+  return recitation.test(title) && !assignedWork.test(title);
+}
+
 export function normalizeTitle(title: string): string {
   return stripDueSuffix(title)
     .toLowerCase()

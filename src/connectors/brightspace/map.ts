@@ -1,4 +1,4 @@
-import { extractCourseCode, normalizeTitle } from '../../core/courseCode';
+import { extractCourseCode, isNonHomeworkTitle, normalizeTitle } from '../../core/courseCode';
 import { formatPoints } from '../../core/scoreText';
 import type { RawCourse, RawItem, RawLink, RawMeeting, Score } from '../../core/types';
 import type { CalendarEvent, DropboxFolder, Enrollment, GradeValue, Quiz, Toc, TocModule } from './api';
@@ -132,9 +132,10 @@ function lengthMs(ev: CalendarEvent): number | null {
 export function classifyEvent(ev: CalendarEvent): 'work' | 'meeting' | 'drop' {
   if (ev.AssociatedEntity && DUPLICATE_ENTITY.test(ev.AssociatedEntity.AssociatedEntityType)) return 'drop';
   const title = ev.Title;
-  if (DAYS_OFF.test(title)) return 'drop';
+  if (DAYS_OFF.test(title) || /^\s*(?:course\s+)?announcements?\b/i.test(title) ||
+    /\/d2l\/[^?#]*\/news(?:\/|\?|$)/i.test(ev.AssociatedEntity?.Link ?? '')) return 'drop';
   // A meeting word decides for linked events too: a lecture is often linked to its slides in Content.
-  if (MEETING_WORDS.test(title)) {
+  if (MEETING_WORDS.test(title) || isNonHomeworkTitle(title)) {
     if (WORK_WORDS.test(title) || EXAM_IN_CLASS.test(title)) return 'work';
     return ev.IsAllDayEvent || !ev.StartDateTime ? 'drop' : 'meeting';
   }
@@ -226,10 +227,10 @@ export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
     const workHere = inWorkModule || WORK_MODULE.test(m.Title ?? '');
     for (const t of m.Topics ?? []) {
       if (t.TopicId === undefined || !t.Url || !LAUNCH.test(t.Url)) continue;
-      if (NOT_WORK.test(t.Title)) continue;
+      if (NOT_WORK.test(t.Title) || isNonHomeworkTitle(t.Title)) continue;
       const publisherActivity = PUBLISHER_ACTIVITY.test(t.Title) ||
         (PUBLISHER_MODULE.test(m.Title ?? '') && CHAPTER_ACTIVITY.test(t.Title));
-      if (!workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title) && !publisherActivity) continue;
+      if (!t.DueDate && !workHere && !WORK_NUMBERED.test(t.Title) && !UNIT_THEN_WORK.test(t.Title) && !publisherActivity) continue;
       out.push({
         source: 'brightspace',
         sourceItemId: `topic:${t.TopicId}`,

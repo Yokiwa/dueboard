@@ -1,7 +1,7 @@
 import { foldSnapshots, itemState, termStart as courseStart } from './completion';
 import { platformById } from './platformRegistry';
 import { findDueMatches } from './dueText';
-import { extractCourseCode, normalizeTitle, stripDueSuffix } from './courseCode';
+import { extractCourseCode, isNonHomeworkTitle, normalizeTitle, stripDueSuffix } from './courseCode';
 import { classifyLink } from './links';
 import { mergeMeetings, scheduleMeetings } from '../schedule/meetings';
 import type {
@@ -321,6 +321,7 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   const raw: Item[] = [];
   for (const source of ['brightspace', 'gradescope', 'pearson'] as const) {
     for (const r of input.snapshots[source]?.items ?? []) {
+      if (source === 'brightspace' && /^(?:topic|event):/.test(r.sourceItemId) && isNonHomeworkTitle(r.title)) continue;
       const cid = alias.get(courseId(source, r.sourceCourseId));
       if (cid && visible.has(cid) && inWindow(r, cid)) raw.push(fromRaw(r, cid));
     }
