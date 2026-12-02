@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createBrightspaceConnector } from '../../src/connectors/brightspace';
-import { attachGrades } from '../../src/connectors/brightspace/map';
+import { attachGrades, tocItems } from '../../src/connectors/brightspace/map';
 import type { CompletionRecord, RawItem } from '../../src/core/types';
 import { createLimiter } from '../../src/connectors/limit';
 import { fakeFetch, type FakeRoute } from '../helpers/fakeFetch';
@@ -537,5 +537,24 @@ describe('brightspace submissions for the whole term', () => {
     const { result } = await run(r);
     if (!result.ok) throw new Error('expected ok');
     expect(result.items.find((i) => i.sourceItemId === 'quiz:31')?.score).toEqual({ text: '9/10', earned: 9, possible: 10, from: 'Brightspace' });
+  });
+});
+
+
+describe('non-homework content', () => {
+  it('excludes recitation meetings and announcements while keeping assigned recitation work and dated publisher topics', () => {
+    const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
+    const due = '2026-11-14T23:59:00Z';
+    const items = tocItems({ Modules: [
+      { Title: 'Assignments', Modules: [], Topics: [
+        { TopicId: 1, Title: 'Recitation 14', Url },
+        { TopicId: 2, Title: 'Announcement: Homework 7 update', Url },
+        { TopicId: 3, Title: 'Recitation 14 Worksheet', Url },
+      ] },
+      { Title: 'Achieve', Modules: [], Topics: [
+        { TopicId: 4, Title: 'Chemical Bonding', Url, DueDate: due },
+      ] },
+    ] }, '42', 'https://purdue.brightspace.com');
+    expect(items.map(item => item.sourceItemId)).toEqual(['topic:3', 'topic:4']);
   });
 });
