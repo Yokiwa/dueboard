@@ -33,15 +33,16 @@ export function isTimetablePage(url: string | undefined): boolean {
 
 export type ReadResult = { ok: true; events: IcsEvent[] } | { ok: false; error: ScheduleError };
 
-/** Reads the schedule with the student's cookies. Ending anywhere but the Timetabling site means a sign-in page. */
+/** Reads the schedule with the student's cookies. UniTime sends signed-out users to a sign-in page. */
 export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<ReadResult> {
   let res: Response;
   try {
-    res = await fetchImpl(url, { credentials: 'include', cache: 'no-store' });
+    // A sign-in redirect can leave the permitted host and fail before fetch exposes the response.
+    res = await fetchImpl(url, { credentials: 'include', cache: 'no-store', redirect: 'manual' });
   } catch {
     return { ok: false, error: 'network' };
   }
-  if ((res.url && !isTimetablePage(res.url)) || res.status === 401 || res.status === 403) return { ok: false, error: 'signed_out' };
+  if (res.type === 'opaqueredirect' || (res.url && !isTimetablePage(res.url)) || res.status === 401 || res.status === 403) return { ok: false, error: 'signed_out' };
   if (!res.ok) return { ok: false, error: 'network' };
   let text: string;
   try {
