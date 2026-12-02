@@ -25,6 +25,8 @@ export interface IcsRule {
   interval: number;
   /** 0 = Sunday … 6 = Saturday. */
   byDay?: number[];
+  /** First day of the recurrence week (default Monday). */
+  weekStart?: number;
   until?: IcsTime;
   count?: number;
 }
@@ -125,6 +127,8 @@ function parseRule(v: string, params: Record<string, string>): IcsRule {
   }
   const freq = parts.FREQ === 'DAILY' || parts.FREQ === 'WEEKLY' ? parts.FREQ : 'OTHER';
   const rule: IcsRule = { freq, interval: Math.max(1, Number(parts.INTERVAL) || 1) };
+  const weekStart = DAYS.indexOf(parts.WKST?.toUpperCase() ?? '');
+  if (weekStart >= 0) rule.weekStart = weekStart;
   if (parts.BYDAY) {
     const days = parts.BYDAY.split(',')
       .map((d) => DAYS.indexOf(d.trim().slice(-2).toUpperCase()))
@@ -291,8 +295,7 @@ function starts(ev: IcsEvent): IcsTime[] {
   const untilDay = rule.until?.allDay ? dateKey(rule.until.wall) : null;
   const lastDay = dateKey(addDays(ev.start.wall, OPEN_ENDED_DAYS));
   const days = rule.freq === 'WEEKLY' ? (rule.byDay ?? [weekday(ev.start.wall)]) : null;
-  // Weeks start on Monday (WKST=MO, the default): used to count INTERVAL weeks.
-  const weekStart = addDays(ev.start.wall, -((weekday(ev.start.wall) + 6) % 7));
+  const weekStart = addDays(ev.start.wall, -((weekday(ev.start.wall) - (rule.weekStart ?? 1) + 7) % 7));
   for (let i = 0; out.length < MAX_OCCURRENCES; i++) {
     const wall = addDays(ev.start.wall, i);
     const key = dateKey(wall);
@@ -303,7 +306,7 @@ function starts(ev: IcsEvent): IcsTime[] {
     if (days) {
       const week = Math.floor((Date.UTC(wall.y, wall.mo - 1, wall.d) - Date.UTC(weekStart.y, weekStart.mo - 1, weekStart.d)) / (7 * 86_400_000));
       hit = days.includes(weekday(wall)) && week % rule.interval === 0;
-    } else hit = i % rule.interval === 0;
+    } else hit = i % rule.interval === 0 && (!rule.byDay || rule.byDay.includes(weekday(wall)));
     if (!hit) continue;
     const t: IcsTime = { ...ev.start, wall };
     if (untilMs !== null && toMs(t) > untilMs) break;

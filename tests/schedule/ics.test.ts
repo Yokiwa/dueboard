@@ -167,3 +167,19 @@ describe('expand', () => {
     expect(all.length).toBeLessThanOrEqual(29);
   });
 });
+
+describe('class weekdays from the export', () => {
+  const dates = (start: string, rule: string) => expand(parseIcs(cal(
+    'BEGIN:VEVENT', 'UID:lab', 'SUMMARY:Lab', 'DTSTART:' + start + 'T130000Z',
+    'DURATION:PT1H', 'RRULE:' + rule, 'END:VEVENT',
+  ))).map(o => o.startAt.slice(0, 10));
+
+  it('skips weekends for a daily weekday-only class before counting meetings', () => {
+    expect(dates('20260904', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=3')).toEqual(['2026-09-04', '2026-09-07', '2026-09-08']);
+  });
+
+  it('counts alternate weeks from the declared first weekday', () => {
+    expect(dates('20260904', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=FR,SU;WKST=SU;COUNT=3')).toEqual(['2026-09-04', '2026-09-13', '2026-09-18']);
+    expect(dates('20260904', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=FR,SU;COUNT=3')).toEqual(['2026-09-04', '2026-09-06', '2026-09-18']);
+  });
+});
