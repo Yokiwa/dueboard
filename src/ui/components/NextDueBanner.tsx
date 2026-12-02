@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { AssignmentLink } from './AssignmentLink';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { formatCountdown, formatDueAt } from '../../core/time';
@@ -13,6 +14,7 @@ export interface NextDueBannerProps {
   now: Date;
 }
 
+/** The large tile of the dashboard's bento row: the next deadline, its countdown, and Open / Done. */
 export function NextDueBanner({ item, course, now }: NextDueBannerProps) {
   const t = useT();
   const markDone = useMarkDone();
@@ -21,10 +23,11 @@ export function NextDueBanner({ item, course, now }: NextDueBannerProps) {
   return (
     <section
       aria-label={t('banner.label')}
-      className="next-due-banner db-rise flex flex-wrap items-center justify-between gap-6 rounded-2xl border border-db-banner-border bg-db-banner-bg p-6 shadow-sm"
+      style={course ? ({ '--course-color': course.color } as CSSProperties) : undefined}
+      className="next-due-banner flex flex-col justify-between gap-6 rounded-2xl border border-db-banner-border bg-db-banner-bg p-6"
     >
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className="flex items-center gap-2 caption-3 tracking-wide text-db-banner-label">
+      <div className="flex min-w-0 flex-col gap-3">
+        <span className="flex items-center gap-2 caption-3 text-db-banner-label">
           <span aria-hidden="true" className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-50" />
             <span className="relative inline-flex size-2 rounded-full bg-current" />
@@ -33,12 +36,12 @@ export function NextDueBanner({ item, course, now }: NextDueBannerProps) {
         </span>
         <span className="flex min-w-0 items-center gap-2">
           {course && <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: course.color }} />}
-          <span className="heading-6 text-db-text">{course ? `${course.code} · ${item.title}` : item.title}</span>
+          <span className="next-due-title heading-6 text-db-text">{course ? `${course.code} · ${item.title}` : item.title}</span>
         </span>
         <span className="caption-2 text-db-banner-sub">{`${sourceLabel(item, t)} · ${formatDueAt(due, now)}`}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-6">
-        <span className="font-mono heading-4 tracking-tight text-db-countdown tabular-nums sm:heading-3" role="timer">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <span className="next-due-countdown text-db-countdown tabular-nums" role="timer">
           {formatCountdown(due, now)}
         </span>
         <div className="flex gap-2">

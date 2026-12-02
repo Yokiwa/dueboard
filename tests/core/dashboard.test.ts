@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildDashboard, dueCounts, PALETTE, type DashboardInput } from '../../src/core/dashboard';
+import { buildDashboard, dueCounts, PALETTE, weekLoad, type DashboardInput } from '../../src/core/dashboard';
 import type { ClassSchedule, RawCourse, RawItem, RawMeeting, Snapshot, UserState } from '../../src/core/types';
 import type { IcsEvent } from '../../src/schedule/ics';
 
@@ -359,6 +359,32 @@ describe('dueCounts', () => {
       mk('h', null),
     ];
     expect(dueCounts(items, now)).toEqual({ within48: 2, week: 3 });
+  });
+});
+
+describe('weekLoad', () => {
+  const mk = (id: string, due: string | null, extra: Partial<import('../../src/core/types').Item> = {}) => ({
+    id, courseId: 'c', title: id, type: 'assignment' as const, dueAt: due ? iso(due) : null, url: '', sources: ['brightspace' as const],
+    sourceKeys: [id], submitted: false, doneByUser: false, ...extra,
+  });
+  it('counts unfinished work due on each of the next 7 days, starting today', () => {
+    const items = [
+      mk('later-today', '2026-11-04T23:59:00-05:00'),
+      mk('earlier-today', '2026-11-04T09:00:00-05:00'),
+      mk('tomorrow-1', '2026-11-05T08:00:00-05:00'),
+      mk('tomorrow-2', '2026-11-05T23:59:00-05:00'),
+      mk('done', '2026-11-05T12:00:00-05:00', { doneByUser: true }),
+      mk('submitted', '2026-11-06T12:00:00-05:00', { submitted: true }),
+      mk('day-7', '2026-11-10T23:59:00-05:00'),
+      mk('day-8', '2026-11-11T00:00:00-05:00'),
+      mk('undated', null),
+    ];
+    const load = weekLoad(items, now);
+    expect(load).toHaveLength(7);
+    expect(load.map((d) => d.count)).toEqual([1, 2, 0, 0, 0, 0, 1]);
+    expect(load[0]!.date.getDate()).toBe(4);
+    expect(load[0]!.date.getHours()).toBe(0);
+    expect(load[6]!.date.getDate()).toBe(10);
   });
 });
 
