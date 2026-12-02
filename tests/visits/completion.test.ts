@@ -67,3 +67,8 @@ describe('findCompletion', () => {
     expect(findCompletion(document, 'ALEKS', now)).toBeNull();
   });
 });
+
+it.each(['display:none', 'visibility:hidden'])('ignores stale submission badges inside a %s panel', (style) => {
+  const doc = page('<h1>HW 3</h1><section style="' + style + '"><div><span>Submitted</span></div></section>');
+  expect(findCompletion(doc, 'WileyPLUS', now)).toBeNull();
+});

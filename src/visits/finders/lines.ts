@@ -5,11 +5,19 @@ const BLOCK = new Set([
   'SECTION', 'SUMMARY', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL', 'BR',
 ]);
 
-function hiddenEl(el: Element): boolean {
+export function hiddenEl(el: Element): boolean {
   if (SKIP.has(el.tagName.toUpperCase())) return true;
   if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return true;
   const style = (el as HTMLElement).style;
   return Boolean(style && (style.display === 'none' || style.visibility === 'hidden'));
+}
+
+/** For elements selected directly, include visibility inherited from their containing panel. */
+export function hiddenInPage(el: Element): boolean {
+  for (let parent: Element | null = el; parent; parent = parent.parentElement) {
+    if (hiddenEl(parent)) return true;
+  }
+  return false;
 }
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -80,7 +88,7 @@ function holdsRows(el: Element): boolean {
 export function compactBlocks(doc: Document, maxLength = 160, oneRowOnly = false): string[] {
   const out: string[] = [];
   for (const el of Array.from(doc.body?.querySelectorAll('*') ?? [])) {
-    if (!isBlock(el) || !hasBlock(el) || el.closest('[hidden],[aria-hidden="true"]')) continue;
+    if (!isBlock(el) || hiddenInPage(el) || !hasBlock(el)) continue;
     if (Array.from(el.querySelectorAll('*')).some((c) => SKIP.has(c.tagName.toUpperCase()))) continue;
     if (oneRowOnly && holdsRows(el)) continue;
     const t = clean(visibleText(el));
@@ -91,7 +99,12 @@ export function compactBlocks(doc: Document, maxLength = 160, oneRowOnly = false
 
 /** The page's main heading: h1, else an ARIA heading, else the document title. At most 200 characters. */
 export function pageTitle(doc: Document): string {
-  const pick = [doc.querySelector('h1'), doc.querySelector('[role=heading]')].find((el) => el && !hiddenEl(el) && clean(el.textContent ?? ''));
-  const title = clean(pick?.textContent ?? doc.title ?? '');
-  return title.slice(0, 200);
+  for (const selector of ['h1', '[role=heading]']) {
+    for (const heading of doc.querySelectorAll(selector)) {
+      if (hiddenInPage(heading)) continue;
+      const title = clean(visibleText(heading));
+      if (title) return title.slice(0, 200);
+    }
+  }
+  return clean(doc.title ?? '').slice(0, 200);
 }
