@@ -134,7 +134,10 @@ function createMocks({ scenario = 'default' } = {}) {
     if (background && u.startsWith(`${LE}/103/content/toc`)) return json(backgroundToc(state));
     if (background && u.startsWith(`${LE}/103/grades/values/myGradeValues/`)) {
       const grades = [{ GradeObjectIdentifier: '702', GradeObjectName: 'Embedded Launcher', PointsNumerator: 18, PointsDenominator: 25, DisplayedGrade: '18 / 25' }];
-      if (state.completion) grades.push({ GradeObjectIdentifier: '701', GradeObjectName: 'Quiz 4', PointsNumerator: 9, PointsDenominator: 10, DisplayedGrade: '9 / 10' });
+      if (state.completion) grades.push(
+        { GradeObjectIdentifier: '701', GradeObjectName: 'Quiz 4', PointsNumerator: 9, PointsDenominator: 10, DisplayedGrade: '9 / 10' },
+        { GradeObjectIdentifier: '703', GradeObjectName: 'Essay 1', PointsNumerator: 10, PointsDenominator: 10, DisplayedGrade: '10 / 10' },
+      );
       return json(grades);
     }
     if (background && state.completion) {

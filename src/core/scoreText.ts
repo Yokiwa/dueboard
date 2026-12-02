@@ -87,7 +87,7 @@ function candidates(line: string): Candidate[] {
     if (pct > 100 * MAX_OVER || QUALIFIED_BEFORE.test(line.slice(0, m.index))) continue;
     const after = line.slice(m.index + m[0].length);
     if (PENALTY_AFTER.test(after) || THRESHOLD_AFTER.test(after) || DONE_AFTER.test(after)) continue;
-    out.push({ text: `${Number(pct.toFixed(2))}%`, line });
+    out.push({ text: `${pct}%`, line });
   }
   return out;
 }

@@ -12,12 +12,12 @@ describe('answerOf', () => {
   it('a score means done by score', () => {
     expect(answerOf(raw({ score, submitted: true }), 'Gradescope')).toEqual({ state: 'done', by: 'score', source: 'Gradescope', score });
   });
-  it('a zero score alone proves nothing (platforms give 0 for missing work); with a known submission it is done', () => {
+  it('a zero quiz score needs a known submission', () => {
     const zero: Score = { text: '0/25', earned: 0, possible: 25, from: 'Brightspace' };
-    expect(answerOf(raw({ score: zero }), 'Brightspace')).toBeNull();
-    expect(answerOf(raw({ score: { text: '0%', from: 'Pearson' } }), 'Pearson')).toBeNull();
-    expect(answerOf(raw({ score: zero, submitted: false, submissionKnown: true }), 'Brightspace')).toEqual({ state: 'not_done', source: 'Brightspace' });
-    expect(answerOf(raw({ score: zero, submitted: true, submissionKnown: true }), 'Brightspace')).toEqual({ state: 'done', by: 'score', source: 'Brightspace', score: zero });
+    expect(answerOf(raw({ type: 'quiz', score: zero }), 'Brightspace')).toBeNull();
+    expect(answerOf(raw({ type: 'quiz', score: { text: '0%', from: 'Pearson' } }), 'Pearson')).toBeNull();
+    expect(answerOf(raw({ type: 'quiz', score: zero, submitted: false, submissionKnown: true }), 'Brightspace')).toEqual({ state: 'not_done', source: 'Brightspace' });
+    expect(answerOf(raw({ type: 'quiz', score: zero, submitted: true, submissionKnown: true }), 'Brightspace')).toEqual({ state: 'done', by: 'score', source: 'Brightspace', score: zero });
   });
 
   it('submitted and known means done by submitted; known and not submitted means not_done; unknown means null', () => {
@@ -76,4 +76,13 @@ describe('itemState', () => {
     expect(itemState(['k'], {}, user())).toEqual({ done: false, known: 'unknown' });
     expect(itemState(['k'], { k: rec('unknown', { tries: 2 }) }, user())).toEqual({ done: false, known: 'unknown' });
   });
+});
+
+it.each([
+  ['100%', true], ['100.0 %', true], ['99.999%', false], ['0%', false],
+  ['10/10', true], ['16.2/50', false], ['0/0', false], ['A', false],
+])('applies full-credit homework completion to %s', (text, expected) => {
+  const key = 'homework';
+  const completion = { [key]: { state: 'done' as const, score: { text, from: 'WileyPLUS' }, checkedAt: now.toISOString() } };
+  expect(itemState([key], completion, user(), { requireFullCredit: true }).done).toBe(expected);
 });

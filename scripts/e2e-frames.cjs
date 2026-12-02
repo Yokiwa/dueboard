@@ -196,13 +196,13 @@ const brief = (r) => JSON.stringify({ status: r?.status, host: r?.host, landed: 
         return !!(k['brightspace:topic:34'] && k['brightspace:topic:35'] && k['brightspace:dropbox:502']);
       }, 'the completion of the past-due work to be read');
       let k = await completion();
-      check(k['brightspace:dropbox:501']?.state === 'done' && k['brightspace:dropbox:501'].by === 'submitted', `a folder with a submission is done (${JSON.stringify(k['brightspace:dropbox:501'])})`);
+      check(k['brightspace:dropbox:501']?.state === 'done' && k['brightspace:dropbox:501'].score?.earned === 10, `a folder with full credit has its score (${JSON.stringify(k['brightspace:dropbox:501'])})`);
       check(k['brightspace:dropbox:502']?.state === 'not_done', `a past-due folder without one is not done (${JSON.stringify(k['brightspace:dropbox:502'])})`);
       check(k['brightspace:quiz:601']?.state === 'done' && k['brightspace:quiz:601'].score?.earned === 9, `a quiz with a gradebook score is done with it (${JSON.stringify(k['brightspace:quiz:601'])})`);
-      check(k['brightspace:topic:34']?.state === 'done' && k['brightspace:topic:34'].score?.earned === 18 && k['brightspace:topic:34'].score?.possible === 25, `a platform page showing "Score: 18/25" made its homework done (${JSON.stringify(k['brightspace:topic:34'])})`);
+      check(k['brightspace:topic:34']?.state === 'done' && k['brightspace:topic:34'].score?.earned === 18 && k['brightspace:topic:34'].score?.possible === 25, `a platform page showing "Score: 18/25" was recorded as a score (${JSON.stringify(k['brightspace:topic:34'])})`);
       check(k['brightspace:topic:35']?.state === 'unknown' && k['brightspace:topic:35'].tries === 1, `a page that says nothing is one try with no answer (${JSON.stringify(k['brightspace:topic:35'])})`);
       check(Object.entries(k).some(([key, r]) => key.startsWith('gradescope:') && r.state === 'not_done'), 'a Gradescope "No Submission" row is not done');
-      check(Object.entries(k).some(([key, r]) => key.startsWith('pearson:') && r.state === 'done' && r.score?.text === '92%'), `a Pearson score from its "see score" callback made that row done (${JSON.stringify(Object.entries(k).filter(([key]) => key.startsWith('pearson:')).map(([, r]) => r.score?.text ?? r.state))})`);
+      check(Object.entries(k).some(([key, r]) => key.startsWith('pearson:') && r.state === 'done' && r.score?.text === '92%'), `a Pearson score from its "see score" callback was recorded (${JSON.stringify(Object.entries(k).filter(([key]) => key.startsWith('pearson:')).map(([, r]) => r.score?.text ?? r.state))})`);
       log = await visitLog();
       const c34 = log.find((e) => e.key === 'brightspace:topic:34');
       check(c34?.mode === 'frame' && c34.result === 'checked' && c34.answer === 'done (score 18/25)' && c34.evidence?.includes('18/25'), `the check ran in the background and the log shows its answer (${JSON.stringify({ mode: c34?.mode, result: c34?.result, answer: c34?.answer, evidence: c34?.evidence })})`);
@@ -222,11 +222,13 @@ const brief = (r) => JSON.stringify({ status: r?.status, host: r?.host, landed: 
       check((await notSure.getByRole('checkbox', { name: 'Blank Homework', exact: true }).count()) === 1, `it is under "${await notSure.locator('summary').textContent()}"`);
       await showAll.click();
       check((await overdue.getByRole('button', { name: 'Show fewer' }).count()) === 1, '"Show fewer" after showing all');
-      for (const title of ['Essay 2', 'Essay 3', 'Essay 4']) check((await row(title).count()) === 1, `${title}, not handed in, is in Overdue`);
-      for (const title of ['Essay 1', 'Scored Homework', 'Quiz 4']) check((await row(title).count()) === 0, `${title}, done, is not in Overdue`);
+      for (const title of ['Essay 2', 'Essay 3', 'Essay 4', 'Scored Homework']) check((await row(title).count()) === 1, `${title}, not handed in, is in Overdue`);
+      for (const title of ['Essay 1', 'Quiz 4']) check((await row(title).count()) === 0, `${title}, done, is not in Overdue`);
+      check(!(await row('Scored Homework').getByRole('checkbox').isChecked()), 'partial-credit homework is unchecked');
+      await row('Scored Homework').getByRole('checkbox').click();
       await page.getByText(/^Completed \(\d+\)$/).click();
       const doneRow = (title) => page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: title, exact: true }) });
-      check(((await doneRow('Scored Homework').textContent()) ?? '').includes('18/25'), 'the scored homework shows its score');
+      check(((await doneRow('Scored Homework').textContent()) ?? '').includes('18/25'), 'the manually completed homework still shows its score');
       check(((await doneRow('Quiz 4').textContent()) ?? '').includes('9/10'), 'the quiz shows its gradebook score');
 
       console.log('e2e frames: un-ticking automatic done work keeps it not done after the next sync');
