@@ -213,11 +213,11 @@ describe('buildDashboard — items', () => {
     expect(d.items).toHaveLength(2);
   });
 
-  it('submitted if any source submitted', () => {
+  it('does not complete merged homework from an unscored submission', () => {
     const i = twoSides('2026-11-06T23:59:00-05:00');
     i.snapshots.gradescope!.items[0]!.submitted = true;
     i.snapshots.gradescope!.items[0]!.submissionKnown = true;
-    expect(buildDashboard(i, now).items[0]!.submitted).toBe(true);
+    expect(buildDashboard(i, now).items[0]!.submitted).toBe(false);
   });
 
   it('done flag survives resync and merge', () => {
@@ -290,7 +290,7 @@ describe('buildDashboard — items', () => {
           brightspace: snap([bsCourse('42', 'CS 18000', 'CS 18000')], [
             item({ source: 'brightspace', sourceItemId: '1', sourceCourseId: '42', title: 'Past', dueAt: iso('2026-11-03T12:00:00-05:00') }),
             item({ source: 'brightspace', sourceItemId: '2', sourceCourseId: '42', title: 'Done', dueAt: iso('2026-11-04T13:00:00-05:00') }),
-            item({ source: 'brightspace', sourceItemId: '3', sourceCourseId: '42', title: 'Sub', dueAt: iso('2026-11-04T14:00:00-05:00'), submitted: true, submissionKnown: true }),
+            item({ source: 'brightspace', sourceItemId: '3', sourceCourseId: '42', title: 'Sub', dueAt: iso('2026-11-04T14:00:00-05:00'), submitted: true, submissionKnown: true, score: { text: '100%', from: 'Brightspace' } }),
             item({ source: 'brightspace', sourceItemId: '4', sourceCourseId: '42', title: 'Next', dueAt: iso('2026-11-04T23:59:00-05:00') }),
           ]),
         },
@@ -771,7 +771,7 @@ describe('buildDashboard — every overdue item of the term (1.5.0)', () => {
   it('a source that also says done tells the item so, even when the student ticked it (so un-ticking can record notDone)', () => {
     const [it1] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '42', title: 'HW 1', dueAt: due(20) })], {
       userState: { ...emptyUser(), done: { 'brightspace:dropbox:1': true } },
-      completion: { 'brightspace:dropbox:1': { state: 'done', by: 'submitted', source: 'Brightspace', checkedAt: 'x' } },
+      completion: { 'brightspace:dropbox:1': { state: 'done', by: 'score', source: 'Brightspace', score: { text: '100%', from: 'Brightspace' }, checkedAt: 'x' } },
     });
     expect(it1).toMatchObject({ doneByUser: true, submitted: false, sourcesDone: true });
     const [it2] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:2', sourceCourseId: '42', title: 'HW 2', dueAt: due(20) })], {
@@ -780,8 +780,8 @@ describe('buildDashboard — every overdue item of the term (1.5.0)', () => {
     expect(it2!.sourcesDone).toBeFalsy();
   });
 
-  it('a done record makes the item submitted with its score and doneBy', () => {
-    const score = { text: '18/25', earned: 18, possible: 25, from: 'Brightspace' };
+  it('a full-credit score makes homework complete', () => {
+    const score = { text: '25/25', earned: 25, possible: 25, from: 'Brightspace' };
     const [it1] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '42', title: 'HW 1', dueAt: due(20) })], {
       completion: { 'brightspace:dropbox:1': { state: 'done', by: 'score', source: 'Brightspace', score, checkedAt: 'x' } },
     });
@@ -790,8 +790,8 @@ describe('buildDashboard — every overdue item of the term (1.5.0)', () => {
   });
 
   it("an answer in this sync's snapshot counts before it is folded into the records", () => {
-    const [it1] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '42', title: 'HW 1', dueAt: due(20), submitted: true, submissionKnown: true })]);
-    expect(it1).toMatchObject({ submitted: true, doneBy: { by: 'submitted', source: 'Brightspace' } });
+    const [it1] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '42', title: 'HW 1', dueAt: due(20), submitted: true, submissionKnown: true, score: { text: '100%', from: 'Brightspace' } })]);
+    expect(it1).toMatchObject({ submitted: true, doneBy: { by: 'score', source: 'Brightspace' } });
   });
 
   it('a past-due unknown assignment is notSure; a manual entry is not; a not_done one is not', () => {
@@ -830,7 +830,7 @@ describe('buildDashboard — every overdue item of the term (1.5.0)', () => {
       now,
     );
     expect(d.items).toHaveLength(1);
-    expect(d.items[0]).toMatchObject({ submitted: true, doneBy: { by: 'submitted', source: 'Gradescope' } });
+    expect(d.items[0]).toMatchObject({ submitted: false });
   });
 
   it('a deadline moved into the future leaves Overdue', () => {
@@ -843,7 +843,7 @@ describe('buildDashboard — every overdue item of the term (1.5.0)', () => {
 
   it('un-ticked automatic done work is not done and not "Not sure"', () => {
     const [it1] = run([item({ source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '42', title: 'HW 1', dueAt: due(20) })], {
-      completion: { 'brightspace:dropbox:1': { state: 'done', by: 'submitted', source: 'Brightspace', checkedAt: 'x' } },
+      completion: { 'brightspace:dropbox:1': { state: 'done', by: 'score', source: 'Brightspace', score: { text: '100%', from: 'Brightspace' }, checkedAt: 'x' } },
       userState: { ...emptyUser(), notDone: { 'brightspace:dropbox:1': true } },
     });
     expect(it1).toMatchObject({ submitted: false, doneByUser: false });
@@ -954,4 +954,17 @@ it('omits old synced recitation and announcement rows while preserving recitatio
   ];
   const dashboard = buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'Math', 'MA 26100')], rows) } }), now);
   expect(dashboard.items.map(task => task.title)).toEqual(['Recitation 14 Worksheet']);
+});
+
+it('reopens a cached partial WileyPLUS grade, and keeps it when manually completed', () => {
+  const key = 'brightspace:topic:15';
+  const score = { text: '16.2/50', earned: 16.2, possible: 50, from: 'WileyPLUS' };
+  const snapshots = { brightspace: snap([bsCourse('42', 'Physics', 'PHYS 17200')], [
+    item({ source: 'brightspace', sourceItemId: 'topic:15', sourceCourseId: '42', title: 'PHYS HW15' }),
+  ]) };
+  const completion = { [key]: { state: 'done' as const, by: 'score' as const, source: 'WileyPLUS', score, checkedAt: now.toISOString() } };
+  expect(buildDashboard(input({ snapshots, completion }), now).items[0])
+    .toMatchObject({ submitted: false, doneByUser: false });
+  expect(buildDashboard(input({ snapshots, completion, userState: { ...emptyUser(), done: { [key]: true } } }), now).items[0])
+    .toMatchObject({ submitted: false, doneByUser: true, score });
 });

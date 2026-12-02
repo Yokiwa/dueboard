@@ -260,7 +260,7 @@ function gradeScore(g: GradeValue): Score | null {
 /** A displayed grade is used only as a percentage, a letter grade or "x / y"; "-" or free text gives no score. */
 function displayedScore(shown: string): Score | null {
   const pct = /^(\d+(?:\.\d+)?)\s*%$/.exec(shown);
-  if (pct) return { text: `${Number(Number(pct[1]).toFixed(2))}%`, from: 'Brightspace' };
+  if (pct) return { text: `${Number(pct[1])}%`, from: 'Brightspace' };
   if (/^[A-F][+-]?$/.test(shown)) return { text: shown, from: 'Brightspace' };
   const frac = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(shown);
   if (frac && Number(frac[2]) > 0) {

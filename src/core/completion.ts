@@ -20,8 +20,8 @@ export function termStart(course: { start?: string | null; end?: string | null }
 
 /** What a raw item from a source says, or null when it says nothing (a "submitted: false" that was never asked). */
 export function answerOf(raw: RawItem, source: string): CheckAnswer | null {
-  // A zero proves nothing on its own: platforms and gradebooks give 0 for missing work.
-  if (raw.score && !isZero(raw.score)) return { state: 'done', by: 'score', source, score: raw.score };
+  // Keep the latest homework score as evidence, including zero. Other item types retain their submission rules.
+  if (raw.score && (raw.type === 'assignment' || !isZero(raw.score))) return { state: 'done', by: 'score', source, score: raw.score };
   if (!raw.submissionKnown) return null;
   if (raw.score && raw.submitted) return { state: 'done', by: 'score', source, score: raw.score };
   return raw.submitted ? { state: 'done', by: 'submitted', source } : { state: 'not_done', source };
@@ -61,14 +61,21 @@ export interface ItemCompletion {
 }
 
 /** An item's state from all its keys: the student's choices first, then any done, then any not_done. */
-export function itemState(keys: string[], completion: Record<string, CompletionRecord>, user: Pick<UserState, 'done' | 'notDone'>): ItemCompletion {
+export function itemState(
+  keys: string[], completion: Record<string, CompletionRecord>,
+  user: Pick<UserState, 'done' | 'notDone'>,
+  opts: { requireFullCredit?: boolean } = {},
+): ItemCompletion {
   if (keys.some((k) => user.notDone?.[k])) return { done: false, known: 'not_done' };
   const records = keys.map((k) => completion[k]).filter((r): r is CompletionRecord => r !== undefined);
-  const done = records.filter((r) => r.state === 'done');
+  const reportedDone = records.filter((r) => r.state === 'done');
+  const done = opts.requireFullCredit ? reportedDone.filter((r) => r.score && hasFullCredit(r.score)) : reportedDone;
   const scored = done.find((r) => r.score);
+  const incomplete = records.some((r) => r.state === 'not_done') || reportedDone.length > done.length;
   if (keys.some((k) => user.done[k])) {
-    const out: ItemCompletion = { done: true, known: done.length ? 'done' : records.some((r) => r.state === 'not_done') ? 'not_done' : 'unknown', doneBy: { by: 'user' } };
-    if (scored) out.score = scored.score;
+    const out: ItemCompletion = { done: true, known: done.length ? 'done' : incomplete ? 'not_done' : 'unknown', doneBy: { by: 'user' } };
+    const score = scored?.score ?? reportedDone.find((r) => r.score)?.score;
+    if (score) out.score = score;
     return out;
   }
   if (done.length) {
@@ -77,7 +84,19 @@ export function itemState(keys: string[], completion: Record<string, CompletionR
     if (scored) out.score = scored.score;
     return out;
   }
-  return { done: false, known: records.some((r) => r.state === 'not_done') ? 'not_done' : 'unknown' };
+  return { done: false, known: incomplete ? 'not_done' : 'unknown' };
+}
+
+/** Use the underlying values when available, since the displayed score can be rounded. */
+function hasFullCredit(score: Score): boolean {
+  if (typeof score.earned === 'number' && typeof score.possible === 'number') {
+    return Number.isFinite(score.earned) && Number.isFinite(score.possible) && score.possible > 0 && score.earned >= score.possible;
+  }
+  const mark = /^(\d+(?:\.\d+)?)\s*(%|\/\s*(\d+(?:\.\d+)?))$/.exec(score.text.trim());
+  if (!mark) return false;
+  const earned = Number(mark[1]);
+  const total = mark[2] === '%' ? 100 : Number(mark[3]);
+  return Number.isFinite(earned) && Number.isFinite(total) && total > 0 && earned >= total;
 }
 
 /** "0/25", "0%", "0": a score of zero. */

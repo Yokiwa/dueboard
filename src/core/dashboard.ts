@@ -354,7 +354,7 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   // Whether each item was handed in: the student's choices, then what the sources said (this sync's answers included).
   const completion = foldSnapshots(input.completion ?? {}, input.snapshots, now);
   for (const m of merged) {
-    const st = itemState(m.sourceKeys, completion, input.userState);
+    const st = itemState(m.sourceKeys, completion, input.userState, { requireFullCredit: m.type === 'assignment' });
     m.doneByUser = st.doneBy?.by === 'user';
     m.submitted = st.done && st.doneBy?.by !== 'user';
     if (st.score) m.score = st.score;
