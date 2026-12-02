@@ -64,8 +64,8 @@ function home(html: string): RawCourse[] {
     const href = a.getAttribute('href');
     if (!href) continue;
     const idMatch = href.match(/^\/courses\/(\d+)/);
-    if (!idMatch) continue;
-    const id = idMatch[1];
+    const id = idMatch?.[1];
+    if (!id) continue;
     const short = text(a.querySelector('.courseBox--shortname'));
     const long = text(a.querySelector('.courseBox--name'));
     courses.push({
