@@ -58,3 +58,123 @@ export function cumulativeGpa(prior: { gpa: number; credits: number } | null, se
   if (!(credits > 0)) return null;
   return (prior.gpa * prior.credits + semester.qualityPoints) / credits;
 }
+
+/** One row of a course's gradebook, normalized from Brightspace. Category rows sit next to the items they sum up. */
+export interface GradeRow {
+  id: string;
+  name: string;
+  isCategory: boolean;
+  earned: number | null;
+  possible: number | null;
+  /** Points after the gradebook's weighting, in percent of the course. */
+  weightedEarned: number | null;
+  weightedPossible: number | null;
+  /** This item's own share of the course in percent, when Brightspace gives it. */
+  weight: number | null;
+}
+export interface CourseGradebook {
+  rows: GradeRow[];
+  /** The final grade the instructor released, if any. */
+  final: { percent: number | null; letter: Letter | null } | null;
+}
+/** What the student set for one course. Never overwritten by a sync. */
+export interface CourseOverride {
+  percent?: number;
+  /** Category → percent of the course (typed, or accepted from the syllabus). */
+  weights?: Record<string, number>;
+  cutoffs?: Cutoffs;
+  /** Row or item id → category, where the student moved it. */
+  categoryOf?: Record<string, string>;
+}
+export type GradeSource = 'manual' | 'final' | 'weighted' | 'weights' | 'points' | 'none';
+/** The current percent and how much of the course it covers, in the units remaining rows use. null: no What-if. */
+export interface Standing {
+  percent: number;
+  done: number;
+}
+export interface CourseGrade {
+  source: GradeSource;
+  percent: number | null;
+  letter: Letter | null;
+  standing: Standing | null;
+}
+
+export const CATEGORIES = ['homework', 'quiz', 'exam', 'lab', 'project', 'participation', 'other'] as const;
+const KEYWORDS: [string, RegExp][] = [
+  ['exam', /\b(exam|midterm|final)s?\b/i],
+  ['quiz', /\bquiz(zes)?\b/i],
+  ['lab', /\blabs?\b/i],
+  ['project', /\bprojects?\b/i],
+  ['participation', /\b(participation|attendance|iclicker|reading)\b/i],
+  ['homework', /\b(hw\s*\d*|homework|assignments?|problem\s+sets?|psets?|webassign|mylab)\b/i],
+];
+
+/** The category of a gradebook row or item by its name; where the student moved it wins. */
+export function categoryFor(name: string, moved?: Record<string, string>, id?: string): string {
+  if (id !== undefined && moved?.[id]) return moved[id]!;
+  return KEYWORDS.find(([, re]) => re.test(name))?.[0] ?? 'other';
+}
+
+const NONE: CourseGrade = { source: 'none', percent: null, letter: null, standing: null };
+const pos = (n: number | null): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const isGraded = (r: GradeRow) => !r.isCategory && pos(r.possible) && typeof r.earned === 'number';
+
+/** Weighted average over categories that have grades, and how much of the course they cover so far. */
+function byWeights(book: CourseGradebook | undefined, o: CourseOverride, remaining: Record<string, number>): Standing | null {
+  const weights = o.weights ?? {};
+  const cats = new Map<string, { earned: number; possible: number; graded: number }>();
+  for (const r of book?.rows ?? []) {
+    if (!isGraded(r)) continue;
+    const c = categoryFor(r.name, o.categoryOf, r.id);
+    if (!(weights[c]! > 0)) continue;
+    const s = cats.get(c) ?? { earned: 0, possible: 0, graded: 0 };
+    s.earned += r.earned!;
+    s.possible += r.possible!;
+    s.graded++;
+    cats.set(c, s);
+  }
+  if (cats.size === 0) return null;
+  let sum = 0;
+  let wsum = 0;
+  let done = 0;
+  for (const [c, s] of cats) {
+    const w = weights[c]!;
+    sum += w * (s.earned / s.possible) * 100;
+    wsum += w;
+    done += (w * s.graded) / (s.graded + (remaining[c] ?? 0));
+  }
+  return { percent: sum / wsum, done };
+}
+
+/**
+ * A course's current grade from the best source it has: the student's own %, a released final grade, Brightspace's
+ * weighted values, category weights, plain points. `remainingByCategory` counts unfinished work per category, so
+ * weights can say how much of the course is graded.
+ */
+export function courseGrade(book: CourseGradebook | undefined, o: CourseOverride | undefined, remainingByCategory: Record<string, number> = {}): CourseGrade {
+  const graded = (percent: number, source: GradeSource, standing: Standing | null): CourseGrade => ({ source, percent, letter: letterFor(percent, o?.cutoffs), standing });
+  if (typeof o?.percent === 'number') {
+    const w = o.weights ? byWeights(book, o, remainingByCategory) : null;
+    return graded(o.percent, 'manual', w ? { percent: o.percent, done: w.done } : null);
+  }
+  const final = book?.final;
+  if (final && (final.percent !== null || final.letter !== null)) {
+    return { source: 'final', percent: final.percent, letter: final.letter ?? letterFor(final.percent!, o?.cutoffs), standing: null };
+  }
+  const items = (book?.rows ?? []).filter((r) => !r.isCategory);
+  const weighted = items.filter((r) => pos(r.weightedPossible) && typeof r.weightedEarned === 'number');
+  if (weighted.length > 0) {
+    const done = weighted.reduce((a, r) => a + r.weightedPossible!, 0);
+    const percent = (weighted.reduce((a, r) => a + r.weightedEarned!, 0) / done) * 100;
+    return graded(percent, 'weighted', { percent, done });
+  }
+  const w = o?.weights ? byWeights(book, o, remainingByCategory) : null;
+  if (w) return graded(w.percent, 'weights', w);
+  const points = items.filter(isGraded);
+  if (points.length > 0) {
+    const done = points.reduce((a, r) => a + r.possible!, 0);
+    const percent = (points.reduce((a, r) => a + r.earned!, 0) / done) * 100;
+    return graded(percent, 'points', { percent, done });
+  }
+  return NONE;
+}
