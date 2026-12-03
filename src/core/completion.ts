@@ -65,18 +65,14 @@ export interface ItemCompletion {
 export function itemState(
   keys: string[], completion: Record<string, CompletionRecord>,
   user: Pick<UserState, 'done' | 'notDone'>,
-  opts: {
-    requireFullCredit?: boolean;
-    /** These platforms report a recorded grade as completion evidence, even below full credit. */
-    gradedSources?: readonly string[];
-  } = {},
+  opts: { requireFullCredit?: boolean } = {},
 ): ItemCompletion {
   const records = keys.map((k) => completion[k]).filter((r): r is CompletionRecord => r !== undefined);
   const reportedDone = records.filter((r) => r.state === 'done');
   const done = opts.requireFullCredit ? reportedDone.filter((r) => {
     if (!r.score) return false;
     const credit = readCredit(r.score);
-    return credit !== null && (credit.earned >= credit.total || !!opts.gradedSources?.includes(r.score.from) && credit.earned > 0);
+    return credit !== null && credit.earned === credit.total;
   }) : reportedDone;
   const scored = done.find((r) => r.score);
   // A grade remains useful evidence even when it does not complete the work, or the student unticks it.

@@ -156,12 +156,12 @@ describe('pearson scores', () => {
   const postsOf = (s: { calls: { url: string; init?: RequestInit }[] }) => s.calls.filter((c) => c.init?.method === 'POST');
   const make = (impl: typeof fetch) => createPearsonConnector({ parse: async (h) => parsePearson(h), fetchImpl: impl, now: () => NOW });
 
-  it('keeps recorded MA 26100 grades completed through the connector and dashboard', async () => {
+  it.each(['92%', '100%'])('retains MA 26100 grades through the connector and only completes full credit: %s', async (text) => {
     // The captured fixture omits hidden form fields; supply a synthetic callback token.
     const list = page.replace('<form id="aspnetForm">', '<form id="aspnetForm"><input type="hidden" name="__VIEWSTATE" value="VS">');
-    const r = await make(spy((b) => `s${b.get('__CALLBACKPARAM')}_92%`, list).impl).fetchAll();
+    const r = await make(spy((b) => `s${b.get('__CALLBACKPARAM')}_${text}`, list).impl).fetchAll();
     if (!r.ok) throw new Error('not ok');
-    const graded = r.items.filter(i => i.score?.text === '92%');
+    const graded = r.items.filter(i => i.score?.text === text);
     expect(graded.length).toBeGreaterThan(0);
     const dashboard = buildDashboard({
       snapshots: { pearson: { ...r, syncedAt: NOW.toISOString() } },
@@ -170,7 +170,7 @@ describe('pearson scores', () => {
     }, NOW, { includeHidden: true });
     for (const raw of graded) {
       expect(dashboard.items.find(i => i.id === `pearson:${raw.sourceItemId}`))
-        .toMatchObject({ submitted: true, score: raw.score });
+        .toMatchObject({ submitted: text === '100%', score: raw.score });
     }
   });
 

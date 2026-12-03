@@ -30,11 +30,18 @@ it('shows a cached Physics grade beside Overdue without checking the homework', 
   expect(screen.getByText('Overdue · 19.4/50').title).toBe('Score from WileyPLUS');
 });
 
-it.each(['92%', '100%'])('keeps Pearson math graded %s out of Overdue', (text) => {
+it.each(['92%', '99%', '99.999%', '100%', '105%'])('only automatically completes Pearson math at exactly 100%: %s', (text) => {
   const { title } = detail('pearson', { text, from: 'Pearson' });
+  const completed = text === '100%';
+  expect((screen.getByRole('checkbox', { name: `Mark done: ${title}` }) as HTMLInputElement).checked).toBe(completed);
+  expect(screen.getByText(`${completed ? 'Submitted' : 'Overdue'} · ${text}`).title).toBe('Score from Pearson');
+  expect(screen.queryByRole('heading', { name: 'Overdue' }) === null).toBe(completed);
+});
+
+it('lets the student complete Pearson work below 100% without hiding its grade', () => {
+  const { title } = detail('pearson', { text: '92%', from: 'Pearson' }, { done: { 'pearson:729259670': true } });
   expect((screen.getByRole('checkbox', { name: `Mark done: ${title}` }) as HTMLInputElement).checked).toBe(true);
-  expect(screen.getByText(`Submitted · ${text}`).title).toBe('Score from Pearson');
-  expect(screen.queryByRole('heading', { name: 'Overdue' })).toBeNull();
+  expect(screen.getByText('Done · 92%')).toBeTruthy();
 });
 
 it('retains the Pearson grade when the student explicitly leaves it unchecked', () => {

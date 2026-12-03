@@ -79,7 +79,7 @@ describe('itemState', () => {
 });
 
 it.each([
-  ['100%', true], ['100.0 %', true], ['99.999%', false], ['0%', false],
+  ['100%', true], ['100.0 %', true], ['99.999%', false], ['105%', false], ['0%', false],
   ['10/10', true], ['16.2/50', false], ['0/0', false], ['A', false],
 ])('applies full-credit homework completion to %s', (text, expected) => {
   const key = 'homework';
@@ -88,12 +88,13 @@ it.each([
 });
 
 it.each([
-  ['Pearson', '92%', true], ['Pearson', '0%', false], ['Pearson', '0/25', false], ['Pearson', 'N/A', false],
+  ['Pearson', '92%', false], ['Pearson', '99.999%', false], ['Pearson', '100%', true], ['Pearson', '105%', false],
+  ['Pearson', '0%', false], ['Pearson', '0/25', false], ['Pearson', 'N/A', false],
   ['WileyPLUS', '19.4/50', false], ['WileyPLUS', '50/50', true],
-])('recognizes %s grade %s without confusing a Physics attempt or missing grade with completion', (from, text, expected) => {
+])('requires full credit from %s at %s and always retains the grade', (from, text, expected) => {
   const score = { text, from };
   const completion = { k: { state: 'done' as const, by: 'score' as const, source: from, score, checkedAt: now.toISOString() } };
-  const result = itemState(['k'], completion, user(), { requireFullCredit: true, gradedSources: ['Pearson'] });
+  const result = itemState(['k'], completion, user(), { requireFullCredit: true });
   expect(result.done).toBe(expected);
   expect(result.score).toEqual(score);
 });
