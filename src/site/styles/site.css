@@ -1,6 +1,7 @@
 @import '../../ui/tokens.css';
 @import '../../entrypoints/dashboard/dashboard.css';
 @import './home.css';
+@import './pages.css';
 
 /* Tailwind classes used by the dashboard components the demo renders. */
 @source '../../ui';
@@ -28,6 +29,12 @@ body.site {
 
 :where(.site) a:not(:where(.demo-root *)) {
   color: inherit;
+}
+/* Links inside text are underlined; buttons, cards and navigation are not. */
+:where(.site main) a:not([class]):not(:where(.demo-root *)) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .site-wrap {

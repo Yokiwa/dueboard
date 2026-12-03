@@ -1,9 +1,10 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { parseChangelog, renderChangelog } from './src/site/build/changelog.ts';
 import { SITE_BASE, siteHtmlPlugin } from './src/site/build/html.ts';
 
 /** The website (https://yokiwa.github.io/dueboard/), built from src/site. See docs/superpowers/specs/2026-12-03-website-relaunch-design.md. */
@@ -27,7 +28,7 @@ export default defineConfig({
   root: siteRoot,
   base: SITE_BASE,
   publicDir: 'public',
-  plugins: [react(), tailwindcss(), siteHtmlPlugin({ repoRoot })],
+  plugins: [react(), tailwindcss(), siteHtmlPlugin({ repoRoot, changelogHtml: (root) => renderChangelog(parseChangelog(readFileSync(resolve(root, 'CHANGELOG.md'), 'utf8'))) })],
   resolve: {
     // The live demo runs the real dashboard and store on an in-memory browser: no extension, nothing saved.
     alias: [{ find: /^wxt\/browser$/, replacement: resolve(siteRoot, 'demo/shims/browser.ts') }],
