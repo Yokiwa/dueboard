@@ -48,7 +48,7 @@ export function SourceBanners({
 }) {
   const t = useT();
   // After onboarding, the header owns connection status and the single user-invoked reconnect action.
-  if (store.snapshots.brightspace || store.syncMeta.brightspace?.lastSuccess) return null;
+  if (Object.keys(store.snapshots).length || store.syncMeta.brightspace?.lastSuccess) return null;
   const rows = failingSources(store).flatMap(({ src, name, signedOut, err }) => {
     if (signedOut) {
       return [

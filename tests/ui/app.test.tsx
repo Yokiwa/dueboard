@@ -172,6 +172,8 @@ describe('dashboard App: site access', () => {
     await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } } });
     render(<App />);
     await waitFor(() => expect(screen.getByText('Saved data · just now · Sign-in needed').title).toContain('Brightspace signed out'));
+    expect(screen.getAllByRole('button', { name: 'Reconnect Brightspace' })).toHaveLength(1);
+    expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
   });
 
   describe('Brightspace signed out after another platform synced (onboarding no longer shows)', () => {
@@ -186,14 +188,16 @@ describe('dashboard App: site access', () => {
       await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } } });
     }
 
-    it('the banner Sign in uses the login that comes back to DueBoard, not a plain new tab', async () => {
+    it('has one reconnect action that starts the normal Brightspace login', async () => {
       await seedSignedOut();
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
       vi.mocked(sendToBackground).mockClear();
       vi.mocked(sendToBackground).mockImplementation(async (m) => (m.type === 'beginLogin' ? { signedIn: false } : null) as never);
       render(<App />);
-      await waitFor(() => screen.getByText('Brightspace needs you to sign in again'));
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => screen.getByRole('button', { name: 'Reconnect Brightspace' }));
+      expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect Brightspace' }));
       await waitFor(() => expect(sendToBackground).toHaveBeenCalledWith({ type: 'beginLogin' }));
       expect(open).not.toHaveBeenCalled();
       await new Promise((r) => setTimeout(r, 20));
@@ -202,13 +206,14 @@ describe('dashboard App: site access', () => {
       vi.mocked(sendToBackground).mockImplementation(async () => null);
     });
 
-    it('already signed in: the banner Sign in reads the courses right away', async () => {
+    it('already signed in: reconnect reads the courses right away', async () => {
       await seedSignedOut();
       vi.mocked(sendToBackground).mockClear();
       vi.mocked(sendToBackground).mockImplementation(async (m) => (m.type === 'beginLogin' ? { signedIn: true } : null) as never);
       render(<App />);
-      await waitFor(() => screen.getByText('Brightspace needs you to sign in again'));
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => screen.getByRole('button', { name: 'Reconnect Brightspace' }));
+      expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect Brightspace' }));
       await waitFor(() => expect(sendToBackground).toHaveBeenCalledWith({ type: 'sync', trigger: 'manual' }));
       vi.mocked(sendToBackground).mockImplementation(async () => null);
     });

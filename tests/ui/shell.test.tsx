@@ -218,6 +218,15 @@ describe('SourceBanners: only Brightspace ever asks the student for anything', (
     expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
     expect(failingSources(store).map((f) => f.name)).toEqual(['Brightspace']);
   });
+  it.each(['gradescope', 'pearson'] as const)('after %s has returned data, the header owns Brightspace reconnection', (source) => {
+    const store = migrate({
+      snapshots: { [source]: { syncedAt: minsAgo(120), partial: [], courses: [], items: [], links: [] } },
+      syncMeta: { brightspace: { lastError: { at: minsAgo(1), reason: 'not_logged_in' } } },
+    });
+    const { container } = renderIn('en', <SourceBanners store={store} now={now} />);
+    expect(container.textContent).toBe('');
+    expect(failingSources(store).map(f => f.name)).toEqual(['Brightspace']);
+  });
   it('waits while a sync is running (DueBoard may sign back in by itself)', () => {
     const store = migrate({ syncMeta: { brightspace: { lastError: { at: minsAgo(1), reason: 'not_logged_in' } } } });
     const { container } = renderIn('en', <SourceBanners store={store} now={now} busy />);
