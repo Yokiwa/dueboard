@@ -1,6 +1,6 @@
 # Local silent-session recovery preview
 
-This experiment stays local for testing. This revision combines main `c53faf4` with the previous recovery preview `002c42e`. Automatic homework completion still requires exactly 100% or the student's manual choice.
+This experiment stays local for testing. This revision combines main `f282d8b` with the previous recovery preview `002c42e`. Automatic homework completion still requires exactly 100% or the student's manual choice.
 
 ## Live-test finding and campus handoff
 
@@ -25,7 +25,7 @@ Modern Microsoft/Purdue identity redirects and explicit sign-in forms are classi
 
 ## Validation
 
-Type checking and 1,331 tests pass. Isolated Chromium against local mock HTTPS platforms verifies:
+Type checking and 1,452 tests pass. The merged website build and site checks also pass; its privacy page matches the legacy policy. Isolated Chromium against local mock HTTPS platforms verifies:
 
 1. Expired Brightspace, Gradescope and Pearson sessions recover through hidden frames; Pearson assignments arrive in the same sync.
 2. A sign-in that requires interaction retains snapshots and their last-success times, presents the compact reconnect action, and creates no visible tab/window or dashboard navigation.
