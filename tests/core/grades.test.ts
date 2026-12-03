@@ -174,6 +174,16 @@ describe('What-if', () => {
     expect(rows).toEqual([{ id: 'g2', name: 'Final Exam', category: 'exam', weight: 30, predicted: 90 }]);
   });
 
+  it('an ungraded bonus or 0-point row is not unfinished work', () => {
+    const b = book([
+      row({ name: 'Quiz 1', earned: 9, possible: 10, weightedEarned: 9, weightedPossible: 10 }),
+      row({ id: 'bonus', name: 'Extra credit', possible: 0, weightedPossible: 0 }),
+      row({ id: 'g2', name: 'Final Exam', weight: 30 }),
+    ]);
+    const rows = remainingRows({ book: b, items: [], grade: courseGrade(b, undefined) });
+    expect(rows.map((r) => r.id)).toEqual(['g2']);
+  });
+
   it('weighted with no per-item weights: the rest of the course is shared equally', () => {
     const b = book([row({ name: 'Quiz 1', earned: 9, possible: 10, weightedEarned: 9, weightedPossible: 10 })]);
     const rows = remainingRows({ book: b, items: [item('a', 'Exam 1'), item('b', 'Exam 2')], grade: courseGrade(b, undefined) });

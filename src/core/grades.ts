@@ -211,6 +211,8 @@ interface Candidate {
 }
 
 const hasGrade = (r: GradeRow) => r.earned !== null || r.weightedEarned !== null;
+/** Bonus and 0-point rows: worth nothing toward the course, so never unfinished work. */
+const isZero = (r: GradeRow) => r.possible === 0 && (r.weightedPossible ?? 0) === 0 && !pos(r.weight);
 
 /**
  * Unfinished work: the gradebook's own ungraded rows when it has any; otherwise the course's unfinished DueBoard items
@@ -218,7 +220,7 @@ const hasGrade = (r: GradeRow) => r.earned !== null || r.weightedEarned !== null
  */
 function candidates({ book, items, override, extra = [] }: RowsInput): Candidate[] {
   const rows = (book?.rows ?? []).filter((r) => !r.isCategory);
-  const open = rows.filter((r) => !hasGrade(r));
+  const open = rows.filter((r) => !hasGrade(r) && !isZero(r));
   const cat = (name: string, id: string) => categoryFor(name, override?.categoryOf, id);
   let out: Candidate[];
   if (open.length > 0) {
