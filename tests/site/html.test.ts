@@ -1,6 +1,6 @@
-import { pageRoot, renderHtml } from '../../src/site/build/html';
+import { pageRoot, pageUrl, renderHtml } from '../../src/site/build/html';
 
-const ctx = (p: Partial<Parameters<typeof renderHtml>[1]>) => ({ version: '0', root: './', partials: {}, changelogHtml: '', ...p });
+const ctx = (p: Partial<Parameters<typeof renderHtml>[1]>) => ({ version: '0', root: './', pageUrl: 'https://yokiwa.github.io/dueboard/', partials: {}, changelogHtml: '', ...p });
 
 describe('renderHtml', () => {
   it('injects the version everywhere', () => {
@@ -23,6 +23,13 @@ describe('renderHtml', () => {
   it('points %ROOT% links at the site root, from any page', () => {
     expect(renderHtml('<a href="%ROOT%install.html">', ctx({ root: '../' }))).toBe('<a href="../install.html">');
     expect(renderHtml('<!-- @include nav -->', ctx({ root: './', partials: { nav: '<a href="%ROOT%demo/">' } }))).toBe('<a href="./demo/">');
+  });
+
+  it('fills in the public URL of each page', () => {
+    expect(renderHtml('<link rel="canonical" href="%PAGE_URL%">', ctx({ pageUrl: 'https://yokiwa.github.io/dueboard/demo/' }))).toBe('<link rel="canonical" href="https://yokiwa.github.io/dueboard/demo/">');
+    expect(pageUrl('index.html')).toBe('https://yokiwa.github.io/dueboard/');
+    expect(pageUrl('demo/index.html')).toBe('https://yokiwa.github.io/dueboard/demo/');
+    expect(pageUrl('install.html')).toBe('https://yokiwa.github.io/dueboard/install.html');
   });
 
   it('works out the root for each page', () => {

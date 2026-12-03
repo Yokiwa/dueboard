@@ -6,6 +6,8 @@ export interface HtmlContext {
   version: string;
   /** How this page reaches the site root: './', '../', or the absolute base on the 404 page. */
   root: string;
+  /** This page's public address, for canonical and share tags. */
+  pageUrl: string;
   partials: Record<string, string>;
   changelogHtml: string;
 }
@@ -27,10 +29,17 @@ export function renderHtml(html: string, ctx: HtmlContext): string {
   return includePartials(html, ctx.partials, 0)
     .replaceAll('%DUEBOARD_VERSION%', ctx.version)
     .replaceAll('%ROOT%', ctx.root)
+    .replaceAll('%PAGE_URL%', ctx.pageUrl)
     .replaceAll('<!-- @changelog -->', ctx.changelogHtml);
 }
 
 export const SITE_BASE = '/dueboard/';
+export const SITE_ORIGIN = 'https://yokiwa.github.io';
+
+/** The public address of a page, from its path under src/site ("demo/index.html" → ".../dueboard/demo/"). */
+export function pageUrl(pagePath: string): string {
+  return SITE_ORIGIN + SITE_BASE + pagePath.replace(/(^|\/)index\.html$/, '$1');
+}
 
 /** The %ROOT% of a page, from its path under src/site. GitHub Pages serves 404.html at any depth: absolute links there. */
 export function pageRoot(pagePath: string): string {
@@ -51,6 +60,7 @@ export function readPartials(dir: string): Record<string, string> {
 /** Vite plugin applying renderHtml to every page, at dev time and in the build. */
 export function siteHtmlPlugin(opts: { repoRoot: string; changelogHtml?: (repoRoot: string) => string }): Plugin {
   const { repoRoot } = opts;
+  const pagePath = (file: string) => relative(resolve(repoRoot, 'src/site'), file).split(sep).join('/');
   return {
     name: 'dueboard-site-html',
     transformIndexHtml: {
@@ -59,7 +69,8 @@ export function siteHtmlPlugin(opts: { repoRoot: string; changelogHtml?: (repoRo
         const version = (JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as { version: string }).version;
         return renderHtml(html, {
           version,
-          root: pageRoot(relative(resolve(repoRoot, 'src/site'), ctx.filename).split(sep).join('/')),
+          root: pageRoot(pagePath(ctx.filename)),
+          pageUrl: pageUrl(pagePath(ctx.filename)),
           partials: readPartials(resolve(repoRoot, 'src/site/partials')),
           changelogHtml: opts.changelogHtml?.(repoRoot) ?? '',
         });

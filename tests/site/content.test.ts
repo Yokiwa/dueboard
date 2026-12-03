@@ -1,9 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
-const ALL_PAGES = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html'];
-// Until every page exists (Task 6), check the ones that do.
-const pages = ALL_PAGES.filter((p) => existsSync(`src/site/${p}`));
+const pages = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html'];
 
 const html = (p: string) => readFileSync(`src/site/${p}`, 'utf8');
 const doc = (p: string) => new DOMParser().parseFromString(html(p), 'text/html');
@@ -28,6 +26,16 @@ describe.each(pages)('%s', (p) => {
     // Source HTML uses relative paths or %ROOT%; Vite and the HTML plugin turn them into working links.
     const refs = [...html(p).matchAll(/\s(?:href|src)="([^"]*)"/g)].map((m) => m[1]!);
     expect(refs.filter((r) => r.startsWith('/') && !r.startsWith('//'))).toEqual([]);
+  });
+
+  it('is English, with a canonical URL and a share card', () => {
+    expect(html(p)).toMatch(/<html lang="en">/);
+    expect(html(p)).toContain('<!-- @include head -->');
+    const head = readFileSync('src/site/partials/head.html', 'utf8');
+    expect(head).toContain('<link rel="canonical" href="%PAGE_URL%">');
+    expect(head).toContain('<meta property="og:url" content="%PAGE_URL%">');
+    expect(head).toContain('<meta property="og:image" content="https://yokiwa.github.io/dueboard/og.png">');
+    expect(head).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 
   it('uses the shared header and footer', () => {
