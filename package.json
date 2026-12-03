@@ -18,7 +18,8 @@
     "e2e:frames": "npm run build && node scripts/e2e-frames.cjs",
     "site:dev": "vite --config site.config.ts",
     "site:build": "vite build --config site.config.ts",
-    "site:preview": "vite preview --config site.config.ts"
+    "site:preview": "vite preview --config site.config.ts",
+    "site:check": "node scripts/site-check.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.4",

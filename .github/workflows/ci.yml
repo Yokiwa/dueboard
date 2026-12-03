@@ -35,3 +35,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Build the website
+        run: npm run site:build
+
+      - name: Check the website
+        run: npm run site:check
