@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { categoryFor, courseGrade, cumulativeGpa, letterFor, parseLetter, semesterGpa, type CourseGradebook, type GradeRow } from '../../src/core/grades';
+import { categoryFor, courseGrade, needed, project, remainingByCategory, remainingRows, cumulativeGpa, letterFor, parseLetter, semesterGpa, type CourseGradebook, type GradeRow } from '../../src/core/grades';
+import type { Item } from '../../src/core/types';
 
 describe('letters and GPA', () => {
   it('letterFor uses the default cutoffs at their boundaries', () => {
@@ -128,5 +129,94 @@ describe('courseGrade', () => {
   it('no grades → none', () => {
     expect(courseGrade(book([row()]), undefined)).toEqual({ source: 'none', percent: null, letter: null, standing: null });
     expect(courseGrade(undefined, undefined)).toEqual({ source: 'none', percent: null, letter: null, standing: null });
+  });
+});
+
+const item = (id: string, title: string, p: Partial<Item> = {}): Item => ({
+  id, courseId: 'c', title, type: 'assignment', dueAt: null, url: '', sources: ['brightspace'], sourceKeys: [id], submitted: false, doneByUser: false, ...p,
+});
+
+describe('What-if', () => {
+  const hwBook = () => book([row({ name: 'Homework 1', earned: 9, possible: 10 }), row({ name: 'Homework 2', earned: 8, possible: 10 })]);
+  const hwItems = [item('h3', 'Homework 3'), item('h4', 'Homework 4'), item('e1', 'Exam 1'), item('e2', 'Exam 2')];
+  const weights = { weights: { homework: 20, exam: 80 } };
+
+  it('predictions equal to the current average leave the grade unchanged', () => {
+    const counts = remainingByCategory({ book: hwBook(), items: hwItems, override: weights });
+    expect(counts).toEqual({ homework: 2, exam: 2 });
+    const grade = courseGrade(hwBook(), weights, counts);
+    const rows = remainingRows({ book: hwBook(), items: hwItems, grade, override: weights });
+    expect(rows.map((r) => r.weight)).toEqual([5, 5, 40, 40]);
+    expect(project(grade.standing!, rows)).toBeCloseTo(85, 6);
+  });
+
+  it('one lower exam lowers the projection', () => {
+    expect(project({ percent: 90, done: 60 }, [{ id: 'x', name: 'Exam 2', category: 'exam', weight: 40, predicted: 70 }])).toBeCloseTo(82, 6);
+  });
+
+  it('a prediction the student typed replaces the prefilled current percent', () => {
+    const grade = courseGrade(hwBook(), weights, { homework: 2, exam: 2 });
+    const rows = remainingRows({ book: hwBook(), items: hwItems, grade, override: weights, predictions: { e1: 60 } });
+    expect(rows.find((r) => r.id === 'e1')!.predicted).toBe(60);
+    expect(rows.find((r) => r.id === 'e2')!.predicted).toBeCloseTo(85, 6);
+  });
+
+  it('unfinished DueBoard items become rows, minus ones already graded by title', () => {
+    const b = book([row({ name: 'Lab 3', earned: 9, possible: 10 })]);
+    const items = [item('a', 'Exam 2'), item('b', 'Lab 3'), item('c', 'Quiz 1', { submitted: true }), item('d', 'Quiz 2', { score: { text: '9/10', from: 'Gradescope' } })];
+    const rows = remainingRows({ book: b, items, grade: courseGrade(b, undefined) });
+    expect(rows.map((r) => [r.name, r.category])).toEqual([['Exam 2', 'exam']]);
+  });
+
+  it("the gradebook's own ungraded rows are used when it has them", () => {
+    const b = book([row({ name: 'Quiz 1', earned: 9, possible: 10, weightedEarned: 9, weightedPossible: 10 }), row({ id: 'g2', name: 'Final Exam', weight: 30 })]);
+    const rows = remainingRows({ book: b, items: [item('a', 'Homework 9')], grade: courseGrade(b, undefined) });
+    expect(rows).toEqual([{ id: 'g2', name: 'Final Exam', category: 'exam', weight: 30, predicted: 90 }]);
+  });
+
+  it('weighted with no per-item weights: the rest of the course is shared equally', () => {
+    const b = book([row({ name: 'Quiz 1', earned: 9, possible: 10, weightedEarned: 9, weightedPossible: 10 })]);
+    const rows = remainingRows({ book: b, items: [item('a', 'Exam 1'), item('b', 'Exam 2')], grade: courseGrade(b, undefined) });
+    expect(rows.map((r) => r.weight)).toEqual([45, 45]);
+  });
+
+  it('points: a remaining row weighs the average possible of graded rows', () => {
+    const b = book([row({ earned: 45, possible: 50 }), row({ earned: 15, possible: 20 })]);
+    const rows = remainingRows({ book: b, items: [item('a', 'Exam 1')], grade: courseGrade(b, undefined) });
+    expect(rows[0]!.weight).toBe(35);
+  });
+
+  it('final grade or manual-without-weights: no rows', () => {
+    const fin = book([], { percent: null, letter: 'A' });
+    expect(remainingRows({ book: fin, items: hwItems, grade: courseGrade(fin, undefined) })).toEqual([]);
+    const manual = { percent: 90 };
+    expect(remainingRows({ book: hwBook(), items: hwItems, grade: courseGrade(hwBook(), manual), override: manual })).toEqual([]);
+  });
+
+  it('an added row with its own weight counts', () => {
+    const b = book([row({ name: 'Quiz 1', earned: 9, possible: 10, weightedEarned: 9, weightedPossible: 10 })]);
+    const rows = remainingRows({ book: b, items: [], grade: courseGrade(b, undefined), extra: [{ id: 'x', name: 'Final exam', category: 'exam', weight: 25 }] });
+    expect(rows).toEqual([{ id: 'x', name: 'Final exam', category: 'exam', weight: 25, predicted: 90 }]);
+  });
+
+  it('needed: reachable', () => {
+    const r = needed({ percent: 88, done: 70 }, [{ id: 'x', name: 'Final', category: 'exam', weight: 30, predicted: 88 }], 90);
+    expect(r.kind).toBe('needs');
+    expect(r.kind === 'needs' && r.percent).toBeCloseTo(94.67, 2);
+  });
+
+  it('needed: above 100 is out of reach', () => {
+    expect(needed({ percent: 88, done: 70 }, [{ id: 'x', name: 'Final', category: 'exam', weight: 30, predicted: 88 }], 93)).toEqual({ kind: 'out_of_reach' });
+  });
+
+  it('needed: secured', () => {
+    // 95% done at 99% → 94.05 points banked; the last 5% can be zeroed and the course still ends at 94.05 ≥ 90.
+    expect(needed({ percent: 99, done: 95 }, [{ id: 'x', name: 'Final', category: 'exam', weight: 5, predicted: 99 }], 90)).toEqual({ kind: 'secured' });
+  });
+
+  it('Review Focus 4: needed with nothing remaining', () => {
+    expect(needed({ percent: 91, done: 100 }, [], 93)).toEqual({ kind: 'out_of_reach' });
+    expect(needed({ percent: 91, done: 100 }, [], 90)).toEqual({ kind: 'secured' });
+    expect(project({ percent: 91, done: 0 }, [])).toBe(91);
   });
 });

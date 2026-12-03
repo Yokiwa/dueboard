@@ -1,3 +1,6 @@
+import { normalizeTitle } from './courseCode';
+import type { Item } from './types';
+
 /**
  * Course grades, letters and GPA for the Grades tab. Pure functions on DueBoard's own types; every result is an
  * estimate, and missing inputs give null rather than a made-up number. See docs/superpowers/specs/2026-12-02-grades-gpa-design.md.
@@ -177,4 +180,109 @@ export function courseGrade(book: CourseGradebook | undefined, o: CourseOverride
     return graded(percent, 'points', { percent, done });
   }
   return NONE;
+}
+
+/** A piece of unfinished work in What-if: its share of the course (in the standing's units) and the predicted %. */
+export interface Remaining {
+  id: string;
+  name: string;
+  category: string;
+  weight: number;
+  predicted: number;
+}
+/** A row the student added (e.g. a final exam DueBoard does not know about); weight in percent of the course. */
+export interface ExtraRow {
+  id: string;
+  name: string;
+  category: string;
+  weight?: number;
+}
+interface RowsInput {
+  book: CourseGradebook | undefined;
+  items: Item[];
+  override?: CourseOverride;
+  extra?: ExtraRow[];
+}
+interface Candidate {
+  id: string;
+  name: string;
+  category: string;
+  own: number | null;
+}
+
+const hasGrade = (r: GradeRow) => r.earned !== null || r.weightedEarned !== null;
+
+/**
+ * Unfinished work: the gradebook's own ungraded rows when it has any; otherwise the course's unfinished DueBoard items
+ * that no graded row already covers (same title); plus rows the student added.
+ */
+function candidates({ book, items, override, extra = [] }: RowsInput): Candidate[] {
+  const rows = (book?.rows ?? []).filter((r) => !r.isCategory);
+  const open = rows.filter((r) => !hasGrade(r));
+  const cat = (name: string, id: string) => categoryFor(name, override?.categoryOf, id);
+  let out: Candidate[];
+  if (open.length > 0) {
+    out = open.map((r) => ({ id: r.id, name: r.name, category: cat(r.name, r.id), own: r.weight }));
+  } else {
+    const gradedTitles = new Set(rows.filter(hasGrade).map((r) => normalizeTitle(r.name)));
+    out = items
+      .filter((i) => !i.submitted && !i.doneByUser && !i.score && !gradedTitles.has(normalizeTitle(i.title)))
+      .map((i) => ({ id: i.id, name: i.title, category: cat(i.title, i.id), own: null }));
+  }
+  return [...out, ...extra.map((e) => ({ id: e.id, name: e.name, category: e.category, own: e.weight ?? null }))];
+}
+
+/** How many pieces of unfinished work each category has, for courseGrade's weights. */
+export function remainingByCategory(input: RowsInput): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const c of candidates(input)) counts[c.category] = (counts[c.category] ?? 0) + 1;
+  return counts;
+}
+
+/** What-if rows for a course; empty when its grade has no standing (final grade posted, or a typed % without weights). */
+export function remainingRows(input: RowsInput & { grade: CourseGrade; predictions?: Record<string, number> }): Remaining[] {
+  const { book, override, grade, predictions = {} } = input;
+  const standing = grade.standing;
+  if (!standing) return [];
+  const list = candidates(input);
+  const graded = (book?.rows ?? []).filter(isGraded);
+  let weightOf: (c: Candidate) => number;
+  if (grade.source === 'points') {
+    const avg = graded.reduce((a, r) => a + r.possible!, 0) / graded.length;
+    weightOf = () => avg;
+  } else if (override?.weights && (grade.source === 'weights' || grade.source === 'manual')) {
+    const w = override.weights;
+    const count = (c: string, rows: { category: string }[]) => rows.filter((r) => r.category === c).length;
+    const gradedCats = graded.map((r) => ({ category: categoryFor(r.name, override.categoryOf, r.id) }));
+    weightOf = (c) => {
+      if (c.own !== null) return c.own;
+      const n = count(c.category, gradedCats) + count(c.category, list);
+      return (w[c.category] ?? 0) / n;
+    };
+  } else {
+    const owned = list.reduce((a, c) => a + (c.own ?? 0), 0);
+    const rest = list.filter((c) => c.own === null).length;
+    const share = rest > 0 ? Math.max(0, 100 - standing.done - owned) / rest : 0;
+    weightOf = (c) => c.own ?? share;
+  }
+  return list.map((c) => ({ id: c.id, name: c.name, category: c.category, weight: weightOf(c), predicted: predictions[c.id] ?? standing.percent }));
+}
+
+/** The course percent if the remaining rows get their predicted scores. */
+export function project(standing: Standing, rows: Remaining[]): number {
+  const total = standing.done + rows.reduce((a, r) => a + r.weight, 0);
+  if (!(total > 0)) return standing.percent;
+  return (standing.percent * standing.done + rows.reduce((a, r) => a + r.predicted * r.weight, 0)) / total;
+}
+
+export type Needed = { kind: 'needs'; percent: number } | { kind: 'secured' } | { kind: 'out_of_reach' };
+
+/** The one average score on all remaining rows that reaches `targetPercent`. */
+export function needed(standing: Standing, rows: Remaining[], targetPercent: number): Needed {
+  const w = rows.reduce((a, r) => a + r.weight, 0);
+  if (!(w > 0)) return standing.percent >= targetPercent ? { kind: 'secured' } : { kind: 'out_of_reach' };
+  const x = (targetPercent * (standing.done + w) - standing.percent * standing.done) / w;
+  if (x > 100) return { kind: 'out_of_reach' };
+  if (x <= 0) return { kind: 'secured' };
+  return { kind: 'needs', percent: x };
 }
