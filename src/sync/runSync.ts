@@ -1,4 +1,4 @@
-import { ALL_SOURCES, SOURCES, type Connector, type ConnectorFailureReason, type ConnectorResult, type SourceId, type StoreShape } from '../core/types';
+import { ALL_SOURCES, SOURCES, type Connector, type ConnectorFailureReason, type ConnectorResult, type RawItem, type SourceId, type StoreShape } from '../core/types';
 import { loadStore, recordSyncError, recordSyncSuccess, saveSnapshot } from '../storage/store';
 
 export type SyncReport = Partial<Record<SourceId, 'ok' | ConnectorFailureReason>>;
@@ -29,12 +29,15 @@ export function runSync(connectors: Connector[], now: () => Date = () => new Dat
         // Courses that failed this time keep what the last good sync knew about them.
         const prev = previous[id];
         const keep = new Set(r.partial);
-        const items = [...r.items, ...(prev?.items ?? []).filter((i) => keep.has(i.sourceCourseId) && !r.items.some((n) => n.sourceItemId === i.sourceItemId))];
+        // A calendar that could not be read keeps its work from the last good sync, so it does not vanish until the next one.
+        const kept = (i: RawItem) => keep.has(i.sourceCourseId) || (r.calendarFailed === true && i.sourceItemId.startsWith('event:'));
+        const items = [...r.items, ...(prev?.items ?? []).filter((i) => kept(i) && !r.items.some((n) => n.sourceItemId === i.sourceItemId))];
+        const meetings = r.calendarFailed && prev?.meetings ? prev.meetings : r.meetings;
         const links = [...r.links, ...(prev?.links ?? []).filter((l) => keep.has(l.sourceCourseId) && !r.links.some((n) => n.url === l.url && n.sourceCourseId === l.sourceCourseId))];
         await saveSnapshot(id, {
           syncedAt: at, courses: r.courses, items, links, partial: r.partial,
           ...(r.syllabusSources ? { syllabusSources: r.syllabusSources } : {}),
-          ...(r.meetings ? { meetings: r.meetings } : {}),
+          ...(meetings ? { meetings } : {}),
           ...(r.gradebookFailures?.length ? { gradebookFailures: r.gradebookFailures } : {}),
         });
         await recordSyncSuccess(id, at);

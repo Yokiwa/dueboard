@@ -72,6 +72,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       const syllabusSources: SyllabusSource[] = [];
       const meetings: RawMeeting[] = [];
 
+      let calendarFailed = false;
       const calendar = (async () => {
         if (ous.length === 0) return;
         const start = new Date(t.getTime() - 7 * DAY).toISOString();
@@ -87,7 +88,9 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
             if (meeting) meetings.push(meeting);
           }
         } catch {
-          // Calendar is a bonus source; dropbox and quizzes already cover most deadlines.
+          // A failed calendar read does not fail the sync, but the work it lists (homework imported as calendar events)
+          // must not vanish until the next sync: the sync keeps the last good calendar instead.
+          calendarFailed = true;
         }
       })();
 
@@ -179,7 +182,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       await calendar;
       partial.sort();
       syllabusSources.sort((a, b) => a.ou.localeCompare(b.ou));
-      return { ok: true, courses, items, links, partial, syllabusSources, meetings, gradebookFailures };
+      return { ok: true, courses, items, links, partial, syllabusSources, meetings, gradebookFailures, ...(calendarFailed ? { calendarFailed } : {}) };
     } catch (e) {
       if (e instanceof AuthError) return { ok: false, reason: 'not_logged_in', detail: e.message };
       return { ok: false, reason: 'network', detail: String(e) };

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { runSync } from '../../src/sync/runSync';
 import { loadStore, saveSnapshot } from '../../src/storage/store';
-import type { Connector, RawItem } from '../../src/core/types';
+import type { Connector, ConnectorResult, RawItem, RawMeeting } from '../../src/core/types';
 
 const it0 = (id: string, course: string): RawItem => ({ source: 'brightspace', sourceItemId: id, sourceCourseId: course, title: id, type: 'assignment', dueAt: null, url: '', submitted: false });
 
@@ -24,5 +24,44 @@ describe('runSync carries partial courses forward (I1)', () => {
     expect(snap.items.map((i) => i.sourceItemId).sort()).toEqual(['new-a', 'old-b']);
     expect(snap.links.map((l) => l.title)).toEqual(['Ed']);
     expect(snap.partial).toEqual(['2']);
+  });
+});
+
+describe('runSync keeps the last good calendar when the calendar read fails', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  const ev = (id: string, course: string): RawItem => ({ ...it0(id, course), type: 'event', dueAt: '2026-11-05T04:59:00.000Z' });
+  const meeting: RawMeeting = { source: 'brightspace', sourceId: 'event:50', sourceCourseId: '1', title: 'Lecture', startAt: '2026-11-05T14:30:00.000Z', endAt: '2026-11-05T15:20:00.000Z', url: 'u' };
+  const seed = () => saveSnapshot('brightspace', {
+    syncedAt: 'old', courses: [], partial: [], links: [],
+    items: [it0('dropbox:1', '1'), ev('event:7', '1'), ev('event:8', '2')],
+    meetings: [meeting],
+  });
+  const result = (extra: Partial<Extract<ConnectorResult, { ok: true }>>): Connector => ({
+    id: 'brightspace',
+    fetchAll: async () => ({ ok: true, courses: [], items: [it0('dropbox:1', '1')], links: [], partial: [], meetings: [], ...extra }),
+  });
+
+  it('keeps calendar work and meetings from the last sync when this sync could not read the calendar', async () => {
+    await seed();
+    await runSync([result({ calendarFailed: true })], () => new Date('2026-11-04T17:00:00Z'));
+    const snap = (await loadStore()).snapshots.brightspace!;
+    expect(snap.items.map((i) => i.sourceItemId).sort()).toEqual(['dropbox:1', 'event:7', 'event:8']);
+    expect(snap.meetings).toEqual([meeting]);
+  });
+
+  it('does not keep a calendar entry twice when this sync still read it', async () => {
+    await seed();
+    await runSync([result({ calendarFailed: true, items: [it0('dropbox:1', '1'), ev('event:7', '1')] })], () => new Date('2026-11-04T17:00:00Z'));
+    const snap = (await loadStore()).snapshots.brightspace!;
+    expect(snap.items.map((i) => i.sourceItemId).sort()).toEqual(['dropbox:1', 'event:7', 'event:8']);
+  });
+
+  it('drops calendar entries that are gone when the calendar was read', async () => {
+    await seed();
+    await runSync([result({})], () => new Date('2026-11-04T17:00:00Z'));
+    const snap = (await loadStore()).snapshots.brightspace!;
+    expect(snap.items.map((i) => i.sourceItemId)).toEqual(['dropbox:1']);
+    expect(snap.meetings).toEqual([]);
   });
 });

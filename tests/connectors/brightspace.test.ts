@@ -261,6 +261,18 @@ describe('calendar errors', () => {
     const { result } = await run(routes({ [`${LE}/calendar/events/myEvents/`]: { status: 403, body: '' } }));
     expect(result.ok).toBe(true);
   });
+
+  it('a failed calendar read is reported, so the last good calendar work is kept', async () => {
+    const { result } = await run(routes({ [`${LE}/calendar/events/myEvents/`]: { status: 500, body: '' } }));
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.calendarFailed).toBe(true);
+  });
+
+  it('a calendar read that worked is not reported as failed', async () => {
+    const { result } = await run();
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.calendarFailed).toBeUndefined();
+  });
 });
 
 describe('calendar event links (Open → 500 bug)', () => {

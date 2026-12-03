@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head -->
+  <title>DueBoard · Every deadline from Brightspace, on one page</title>
+  <meta name="description" content="A free browser extension for Purdue students: every assignment and due date from Brightspace, Gradescope, Pearson and more, on one calm page.">
+</head>
+<body class="dueboard-themed site site-home">
+  <!-- @include theme-boot -->
+  <!-- @include header -->
+  <main id="content">
+
+    <section class="home-hero">
+      <div class="site-wrap home-hero-text">
+        <p class="site-eyebrow">For Purdue students on Brightspace</p>
+        <h1>Every deadline, one page.</h1>
+        <p class="site-lede">Brightspace, Gradescope, Pearson MyLab, WileyPLUS and the rest each keep their own list of due dates. DueBoard reads them for you and puts everything you owe on one page, with the next deadline on top.</p>
+        <div class="home-cta">
+          <a class="site-btn" href="https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji">Add to Chrome, it's free</a>
+          <a class="site-btn site-btn-secondary" href="#demo">Try the live demo</a>
+        </div>
+        <p class="home-meta">Version %DUEBOARD_VERSION% · Free · Open source · Chrome, Edge and Firefox · Currently for Purdue's Brightspace</p>
+      </div>
+      <div class="site-wrap home-hero-demo">
+        <div class="home-frame">
+          <div class="home-frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>Your dashboard, with sample courses</span></div>
+          <div data-demo="hero">
+            <img class="demo-fallback" src="./demo-fallback.png" width="1280" height="800" alt="The DueBoard dashboard: the next deadline with a live countdown, how many things are due this week, and course cards">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-section home-problem reveal" aria-labelledby="problem-heading">
+      <div class="site-wrap home-split">
+        <div>
+          <p class="site-eyebrow">The problem</p>
+          <h2 id="problem-heading">Five courses. Six platforms. Six lists of due dates.</h2>
+          <p class="site-lede">Brightspace shows some deadlines. The homework lives on Gradescope, MyLab or WileyPLUS, and the exam dates are in a syllabus PDF. Checking all of them takes a dozen clicks, and the one you skip is the one that's due tonight.</p>
+        </div>
+        <div class="home-scatter" aria-hidden="true">
+          <span style="--x: 4%; --y: 6%">Brightspace</span>
+          <span style="--x: 52%; --y: 0%">Gradescope</span>
+          <span style="--x: 22%; --y: 28%">Pearson MyLab</span>
+          <span style="--x: 64%; --y: 30%">WileyPLUS</span>
+          <span style="--x: 0%; --y: 52%">Syllabus PDF</span>
+          <span style="--x: 8%; --y: 78%">Achieve</span>
+          <div class="home-scatter-card">
+            <small>Next deadline</small>
+            <strong>MA 26100 · Homework 11</strong>
+            <em>Tonight, 11:59 PM</em>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-section home-how reveal" id="how" aria-labelledby="how-heading">
+      <div class="site-wrap">
+        <div class="site-section-head">
+          <p class="site-eyebrow">How it works</p>
+          <h2 id="how-heading">Set it up once. Then just look.</h2>
+        </div>
+        <ol class="home-steps">
+          <li class="site-card">
+            <span class="home-step-n">1</span>
+            <h3>Add DueBoard to your browser</h3>
+            <p>Free, for Chrome, Edge and Firefox. There is no account to create.</p>
+          </li>
+          <li class="site-card">
+            <span class="home-step-n">2</span>
+            <h3>Sign in to Brightspace, like always</h3>
+            <p>DueBoard uses the session already in your browser. It never sees your password.</p>
+          </li>
+          <li class="site-card">
+            <span class="home-step-n">3</span>
+            <h3>See everything you owe</h3>
+            <p>Your courses, the platforms they use and every due date, kept up to date every 30 minutes in the background.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="site-section home-demo" id="demo" aria-labelledby="demo-heading">
+      <div class="site-wrap">
+        <div class="site-section-head">
+          <p class="site-eyebrow">Live demo</p>
+          <h2 id="demo-heading">Try it right here.</h2>
+          <p class="site-lede">This is the real dashboard with four made-up courses. Switch to the calendar or the to-do list, tick something off, change the theme. Nothing is saved.</p>
+        </div>
+        <div data-demo="section">
+          <img class="demo-fallback" src="./demo-fallback.png" width="1280" height="800" loading="lazy" alt="The DueBoard dashboard with sample courses: course cards, each with what's due next">
+        </div>
+        <p class="home-demo-more"><a href="%ROOT%demo/">Open the full-screen demo →</a></p>
+      </div>
+    </section>
+
+    <section class="site-section home-features reveal" id="features" aria-labelledby="features-heading">
+      <div class="site-wrap">
+        <div class="site-section-head">
+          <p class="site-eyebrow">What it does</p>
+          <h2 id="features-heading">Built for the week you actually have.</h2>
+        </div>
+        <div class="home-feature-grid">
+          <article class="site-card">
+            <h3>The next deadline, always on top</h3>
+            <p>A live countdown to whatever is due next, with Open to go straight to it and Done to move on.</p>
+          </article>
+          <article class="site-card">
+            <h3>Handed-in work ticks itself off</h3>
+            <p>When Brightspace, Gradescope or MyLab shows that you submitted something, DueBoard ticks it off and shows the score.</p>
+          </article>
+          <article class="site-card">
+            <h3>Your week, with your classes</h3>
+            <p>The week view puts what's due each day on top and your lectures and recitations below, at their real times.</p>
+          </article>
+          <article class="site-card">
+            <h3>Nothing overdue slips by</h3>
+            <p>Every past-due item of the term stays listed. Anything DueBoard can't confirm goes under "Not sure" for you to check.</p>
+          </article>
+          <article class="site-card">
+            <h3>Dates from your syllabus</h3>
+            <p>Exams and due dates written in a syllabus show up as suggestions. Add the real ones with one click.</p>
+          </article>
+          <article class="site-card home-themes-card">
+            <h3>A theme for every hour</h3>
+            <p>Four study themes that follow the time of day. Pick one to try it on this page:</p>
+            <div class="home-theme-picks">
+              <button type="button" data-theme-pick="morning-dew" aria-pressed="false"><i style="--c: #9fd3c3"></i>Morning Dew</button>
+              <button type="button" data-theme-pick="noon-cafe" aria-pressed="false"><i style="--c: #e2b58e"></i>Noon Cafe</button>
+              <button type="button" data-theme-pick="dusk-lullaby" aria-pressed="false"><i style="--c: #d78a9b"></i>Dusk Lullaby</button>
+              <button type="button" data-theme-pick="nightowl" aria-pressed="false"><i style="--c: #8f87ff"></i>Nightowl</button>
+              <button type="button" data-theme-pick="automatic" aria-pressed="false"><i style="--c: conic-gradient(#9fd3c3, #e2b58e, #d78a9b, #8f87ff, #9fd3c3)"></i>Automatic</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-section home-platforms reveal" id="platforms" aria-labelledby="platforms-heading">
+      <div class="site-wrap">
+        <div class="site-section-head">
+          <p class="site-eyebrow">Platforms</p>
+          <h2 id="platforms-heading">Works with the platforms your courses use.</h2>
+          <p class="site-lede">Sign in to Brightspace and DueBoard finds the rest from your courses. Here is exactly how well each one is read today.</p>
+        </div>
+        <div class="home-tiers">
+          <div class="site-card">
+            <h3>Read directly</h3>
+            <p class="home-tier-note">Most reliable: due dates, whether you handed it in, and your score.</p>
+            <ul class="home-chips">
+              <li>Brightspace</li><li>Gradescope</li><li>Pearson MyLab &amp; Mastering</li>
+            </ul>
+          </div>
+          <div class="site-card">
+            <h3>Read through your Brightspace homework link</h3>
+            <p class="home-tier-note">Confirmed with real accounts:</p>
+            <ul class="home-chips">
+              <li>WileyPLUS</li><li>Macmillan Achieve</li>
+            </ul>
+            <p class="home-tier-note">Same reader, tested on sample pages only so far:</p>
+            <ul class="home-chips home-chips-quiet">
+              <li>ALEKS</li><li>Norton InQuizitive &amp; Smartwork</li><li>WebAssign</li><li>McGraw-Hill Connect</li><li>Cengage MindTap &amp; OWL</li><li>zyBooks</li><li>Top Hat</li><li>Perusall</li><li>Packback</li><li>and more</li>
+            </ul>
+          </div>
+          <div class="site-card">
+            <h3>Shortcuts on each course</h3>
+            <p class="home-tier-note">No due dates to read, one click away:</p>
+            <ul class="home-chips home-chips-quiet">
+              <li>Piazza</li><li>Ed</li><li>Campuswire</li><li>iClicker</li><li>Google Forms</li><li>Turnitin</li>
+            </ul>
+          </div>
+        </div>
+        <p class="home-platforms-foot">Anything DueBoard can't read, you can add by hand. It stays until you remove it.</p>
+      </div>
+    </section>
+
+    <section class="site-section home-trust reveal" id="trust" aria-labelledby="trust-heading">
+      <div class="site-wrap home-trust-inner">
+        <div>
+          <p class="site-eyebrow">Trust</p>
+          <h2 id="trust-heading">What DueBoard never does</h2>
+          <p class="site-lede">DueBoard is a planner. It helps you see your work; it never does any of it for you.</p>
+          <div class="home-cta">
+            <a class="site-btn site-btn-secondary" href="%ROOT%privacy.html">Read the privacy policy</a>
+            <a class="site-btn site-btn-secondary" href="https://github.com/Yokiwa/dueboard">See the code</a>
+          </div>
+        </div>
+        <ul class="home-never">
+          <li><strong>Never submits or changes your work.</strong> It only reads what you can already see when you're signed in.</li>
+          <li><strong>Never opens a quiz, an exam or a proctoring tool.</strong> It reads their dates, but skips ExamSoft, Respondus LockDown Browser, Honorlock, Examity and any link titled quiz, exam, midterm or test, so it can't start a timed attempt.</li>
+          <li><strong>Never sees your password.</strong> You sign in to Brightspace yourself; DueBoard uses that session.</li>
+          <li><strong>Never uploads or shares your data.</strong> There is no server and no analytics. Uninstall it and the data is gone.</li>
+          <li><strong>Never hides how it works.</strong> It's open source, so anyone can read every line.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="site-section home-faq reveal" id="faq" aria-labelledby="faq-heading">
+      <div class="site-wrap home-faq-inner">
+        <div class="site-section-head">
+          <p class="site-eyebrow">Questions</p>
+          <h2 id="faq-heading">Before you install</h2>
+        </div>
+        <div class="home-faq-list">
+          <details>
+            <summary>Is it allowed to use?</summary>
+            <p>DueBoard is a planner. It only reads what you can already see when you're signed in, the way you would by clicking through each course. It never submits work and never opens quizzes, exams or proctoring tools. When it reads a homework page through your Brightspace link, the platform (and your instructor, if the platform reports it) may see that as you opening the assignment; you can turn this off in Settings. DueBoard isn't made or endorsed by Purdue, so if a course has its own rules about browser extensions, those come first.</p>
+          </details>
+          <details>
+            <summary>Is my data safe?</summary>
+            <p>Everything stays in your browser. DueBoard has no server: nothing is uploaded, collected or analyzed, and it never sees your password. The <a href="%ROOT%privacy.html">privacy policy</a> has the details.</p>
+          </details>
+          <details>
+            <summary>Will it work for my courses?</summary>
+            <p>If your courses are on Purdue's Brightspace, yes. DueBoard reads every course and finds the platforms they link to. Other schools aren't supported yet.</p>
+          </details>
+          <details>
+            <summary>What if one of my platforms isn't read?</summary>
+            <p>For a site it doesn't know, DueBoard names it and asks for access, then tries to read the due date. Some pages can't be read without you signing in. Anything it can't read, you can add by hand.</p>
+          </details>
+          <details>
+            <summary>Can I trust the dates?</summary>
+            <p>DueBoard shows the dates the platforms show. When a date comes from a page or from a title, it says where it read it. For anything that matters, check the course itself, as you would with any planner.</p>
+          </details>
+          <details>
+            <summary>Does it work on Firefox, Edge or Safari?</summary>
+            <p>Chrome, Edge, Brave, Arc and Opera install it from the Chrome Web Store. Firefox is coming to Firefox Add-ons; testers can <a href="%ROOT%install.html">install it by hand</a> today. Safari isn't supported.</p>
+          </details>
+          <details>
+            <summary>Does it cost anything?</summary>
+            <p>No. DueBoard is free, has no ads, and is open source.</p>
+          </details>
+          <details>
+            <summary>What happens when I uninstall it?</summary>
+            <p>Its data is deleted with it. Nothing is left anywhere else, because nothing was ever sent anywhere.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-section home-final reveal" aria-labelledby="final-heading">
+      <div class="site-wrap">
+        <div class="home-final-card">
+          <h2 id="final-heading">See your whole week in one place.</h2>
+          <p class="site-lede">Install it in a minute. Your first sync starts as soon as you're signed in to Brightspace.</p>
+          <div class="home-cta">
+            <a class="site-btn" href="https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji">Add to Chrome, it's free</a>
+            <a class="site-btn site-btn-secondary" href="%ROOT%install.html">Other browsers</a>
+          </div>
+          <p class="home-other-school">Not at Purdue? <a href="https://github.com/Yokiwa/dueboard/issues">Open an issue</a> and tell us your school.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <!-- @include footer -->
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
