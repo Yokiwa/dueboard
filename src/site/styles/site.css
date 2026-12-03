@@ -14,6 +14,7 @@
  */
 body.site {
   --site-muted: color-mix(in srgb, var(--theme-muted) 72%, var(--theme-ink));
+  --site-accent-text: color-mix(in srgb, var(--theme-accent) 62%, var(--theme-ink));
   --site-radius: 22px;
   --site-max: 1180px;
   min-height: 100vh;
@@ -222,7 +223,7 @@ body.site {
 }
 .site-eyebrow {
   margin: 0 0 12px;
-  color: var(--theme-accent);
+  color: var(--site-accent-text);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
@@ -484,5 +485,14 @@ body.site {
   }
   .demo-bar-more {
     display: none;
+  }
+  .demo-root[data-variant='section'] .dashboard-tabs {
+    align-self: stretch;
+  }
+  .demo-root[data-variant='section'] .dashboard-tab {
+    flex: 1;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 13px;
   }
 }

@@ -245,3 +245,6 @@
 .doc li + li {
   margin-top: 6px;
 }
+.changelog-release {
+  overflow-wrap: anywhere;
+}

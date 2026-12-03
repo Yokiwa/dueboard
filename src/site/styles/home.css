@@ -97,7 +97,7 @@
   padding: 20px 22px;
 }
 .home-scatter-card small {
-  color: var(--theme-accent);
+  color: var(--site-accent-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -105,7 +105,7 @@
   font-size: 18px;
 }
 .home-scatter-card em {
-  color: var(--theme-countdown);
+  color: color-mix(in srgb, var(--theme-countdown) 75%, var(--theme-ink));
   font-family: var(--font-mono);
   font-style: normal;
   font-weight: 600;
