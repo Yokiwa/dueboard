@@ -20,8 +20,9 @@ export function termStart(course: { start?: string | null; end?: string | null }
 
 /** What a raw item from a source says, or null when it says nothing (a "submitted: false" that was never asked). */
 export function answerOf(raw: RawItem, source: string): CheckAnswer | null {
-  // Keep the latest homework score as evidence, including zero. Other item types retain their submission rules.
-  if (raw.score && (raw.type === 'assignment' || !isZero(raw.score))) return { state: 'done', by: 'score', source, score: raw.score };
+  // Calendar deadlines can also represent homework: retain its latest score, including zero.
+  // Other item types retain their submission rules.
+  if (raw.score && (raw.type === 'assignment' || raw.type === 'event' || !isZero(raw.score))) return { state: 'done', by: 'score', source, score: raw.score };
   if (!raw.submissionKnown) return null;
   if (raw.score && raw.submitted) return { state: 'done', by: 'score', source, score: raw.score };
   return raw.submitted ? { state: 'done', by: 'submitted', source } : { state: 'not_done', source };
@@ -66,15 +67,20 @@ export function itemState(
   user: Pick<UserState, 'done' | 'notDone'>,
   opts: { requireFullCredit?: boolean } = {},
 ): ItemCompletion {
-  if (keys.some((k) => user.notDone?.[k])) return { done: false, known: 'not_done' };
   const records = keys.map((k) => completion[k]).filter((r): r is CompletionRecord => r !== undefined);
   const reportedDone = records.filter((r) => r.state === 'done');
-  const done = opts.requireFullCredit ? reportedDone.filter((r) => r.score && hasFullCredit(r.score)) : reportedDone;
+  const done = opts.requireFullCredit ? reportedDone.filter((r) => {
+    if (!r.score) return false;
+    const credit = readCredit(r.score);
+    return credit !== null && credit.earned === credit.total;
+  }) : reportedDone;
   const scored = done.find((r) => r.score);
+  // A grade remains useful evidence even when it does not complete the work, or the student unticks it.
+  const score = scored?.score ?? reportedDone.find((r) => r.score)?.score;
+  if (keys.some((k) => user.notDone?.[k])) return { done: false, known: 'not_done', ...(score ? { score } : {}) };
   const incomplete = records.some((r) => r.state === 'not_done') || reportedDone.length > done.length;
   if (keys.some((k) => user.done[k])) {
     const out: ItemCompletion = { done: true, known: done.length ? 'done' : incomplete ? 'not_done' : 'unknown', doneBy: { by: 'user' } };
-    const score = scored?.score ?? reportedDone.find((r) => r.score)?.score;
     if (score) out.score = score;
     return out;
   }
@@ -84,19 +90,23 @@ export function itemState(
     if (scored) out.score = scored.score;
     return out;
   }
-  return { done: false, known: incomplete ? 'not_done' : 'unknown' };
+  return { done: false, known: incomplete ? 'not_done' : 'unknown', ...(score ? { score } : {}) };
 }
 
 /** Use the underlying values when available, since the displayed score can be rounded. */
-function hasFullCredit(score: Score): boolean {
+function readCredit(score: Score): { earned: number; total: number } | null {
+  let earned: number;
+  let total: number;
   if (typeof score.earned === 'number' && typeof score.possible === 'number') {
-    return Number.isFinite(score.earned) && Number.isFinite(score.possible) && score.possible > 0 && score.earned >= score.possible;
+    earned = score.earned;
+    total = score.possible;
+  } else {
+    const mark = /^(\d+(?:\.\d+)?)\s*(%|\/\s*(\d+(?:\.\d+)?))$/.exec(score.text.trim());
+    if (!mark) return null;
+    earned = Number(mark[1]);
+    total = mark[2] === '%' ? 100 : Number(mark[3]);
   }
-  const mark = /^(\d+(?:\.\d+)?)\s*(%|\/\s*(\d+(?:\.\d+)?))$/.exec(score.text.trim());
-  if (!mark) return false;
-  const earned = Number(mark[1]);
-  const total = mark[2] === '%' ? 100 : Number(mark[3]);
-  return Number.isFinite(earned) && Number.isFinite(total) && total > 0 && earned >= total;
+  return Number.isFinite(earned) && Number.isFinite(total) && earned >= 0 && total > 0 ? { earned, total } : null;
 }
 
 /** "0/25", "0%", "0": a score of zero. */
