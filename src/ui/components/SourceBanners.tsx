@@ -2,8 +2,20 @@ import type { SourceId, StoreShape } from '../../core/types';
 import { ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
 import { primaryBtn } from '../forms';
 import { useT } from '../i18n';
+import { relevantSources } from '../../core/platforms';
 
 export const BRIGHTSPACE_LOGIN_URL = 'https://purdue.brightspace.com/d2l/login';
+
+/** Relevant failures stay discoverable in the compact sync status, including stale publisher data. */
+export function connectionIssues(store: StoreShape) {
+  const names = { brightspace: 'Brightspace', gradescope: 'Gradescope', pearson: 'Pearson' };
+  return relevantSources(store).flatMap(src => {
+    const meta = store.syncMeta[src];
+    const err = meta?.lastError;
+    if (!err || meta.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) return [];
+    return [{ src, name: names[src], signedOut: err.reason === 'not_logged_in', err, lastSuccess: meta.lastSuccess }];
+  });
+}
 
 /**
  * Brightspace when its most recent sync attempt failed (an error newer than the last success). Only Brightspace: the
@@ -35,6 +47,8 @@ export function SourceBanners({
   onBrightspaceSignIn?: () => void;
 }) {
   const t = useT();
+  // After onboarding, the header owns connection status and the single user-invoked reconnect action.
+  if (store.snapshots.brightspace || store.syncMeta.brightspace?.lastSuccess) return null;
   const rows = failingSources(store).flatMap(({ src, name, signedOut, err }) => {
     if (signedOut) {
       return [

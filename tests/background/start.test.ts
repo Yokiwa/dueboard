@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { onBackgroundStart, type StartDeps } from '../../src/background/start';
+import { ensureSyncAlarm, onBackgroundStart, type StartDeps } from '../../src/background/start';
 
 const deps = (o: Partial<StartDeps> = {}): StartDeps & { calls: string[] } => {
   const calls: string[] = [];
@@ -14,6 +14,14 @@ const deps = (o: Partial<StartDeps> = {}): StartDeps & { calls: string[] } => {
 };
 
 describe('onBackgroundStart', () => {
+  it('recreates a missing sync alarm and leaves an existing schedule in place', async () => {
+    const create = vi.fn(async () => undefined);
+    await ensureSyncAlarm({ get: async () => undefined, create });
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mockClear();
+    await ensureSyncAlarm({ get: async () => ({ name: 'dueboard-sync' }), create });
+    expect(create).not.toHaveBeenCalled();
+  });
   it('clears the progress line and resets frames even when no visit window exists', async () => {
     const d = deps();
     await onBackgroundStart(d);

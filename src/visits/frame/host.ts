@@ -166,6 +166,11 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
         if (!v.frames.some((f) => f.url === m.frameUrl && f.top === m.top)) v.frames.push({ url: m.frameUrl, top: m.top });
         if (direct && SIGN_IN.test(m.frameUrl)) return v.finish('signed_out');
         const host = hostnameOf(m.frameUrl);
+        if (direct && v.req.mode === 'session' && v.req.platform === 'brightspace' && sessionDone('brightspace', m.frameUrl)) {
+          v.host = host;
+          v.landed = m.frameUrl;
+          return v.finish('landed');
+        }
         if (host === BRIGHTSPACE_HOST || SIGN_IN.test(m.frameUrl)) return;
         // Brightspace shows a platform inside its own launch page, so the platform page is often a nested frame. It counts
         // until the iframe itself shows a platform page; frames nested in that one (ads, widgets) never move the landing.
@@ -301,7 +306,7 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
       if (!v) return null;
       if (r.type === 'frameConfig') {
         // Sign-in visits may press one link too (Pearson's Assignments), which may open a new tab: it opens in the frame.
-        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || v.req.mode === 'session', titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
+        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || (v.req.mode === 'session' && v.req.platform !== 'brightspace'), titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
       }
       const binding = v.nonces.get(r.nonce)!;
       if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'frameLaunchLink' || r.type === 'framePearsonHomework') {

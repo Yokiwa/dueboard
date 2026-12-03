@@ -45,6 +45,31 @@ describe('dashboard App', () => {
     expect(screen.queryByText(/Pomodoro/i)).toBeNull();
   });
 
+  it('after the first login, keeps expired sessions in a compact header action without sign-in banners', async () => {
+    await seed();
+    const at = new Date().toISOString();
+    await patchStore({ syncMeta: {
+      brightspace: { lastSuccess: '2026-11-01T00:00:00Z', lastError: { at, reason: 'not_logged_in' } },
+      gradescope: { lastError: { at, reason: 'not_logged_in' } },
+      pearson: { lastError: { at, reason: 'not_logged_in' } },
+    } });
+    render(<App />);
+    await waitFor(() => screen.getByRole('heading', { level: 1 }));
+    expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reconnect Brightspace' })).toBeTruthy();
+    expect(screen.getByText('CS 18000 · Project 3')).toBeTruthy();
+  });
+
+  it('shows a relevant publisher failure in the compact status even while Brightspace is current', async () => {
+    await seed();
+    const at = new Date().toISOString();
+    await patchStore({ snapshots: { brightspace: { syncedAt: at, partial: [], courses: [{ source: 'brightspace', sourceCourseId: '1', name: 'Math', code: 'MA 26100', url: 'https://purdue.brightspace.com/d2l/home/1' }], items: [], links: [{ source: 'brightspace', sourceCourseId: '1', title: 'Access Pearson', url: '/d2l/common/dialogs/quickLink/quickLink.d2l?ou=1&type=lti&rcode=P' }] } }, syncMeta: { brightspace: { lastSuccess: at }, pearson: { lastError: { at, reason: 'not_logged_in' } } } });
+    render(<App />);
+    await waitFor(() => expect(screen.getByText(/Some data needs refreshing/).title).toContain('Pearson signed out'));
+    expect(screen.queryByRole('button', { name: 'Reconnect Brightspace' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('remembers the chosen view in localStorage', async () => {
     await seed();
     render(<App />);
@@ -146,7 +171,7 @@ describe('dashboard App: site access', () => {
     });
     await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } } });
     render(<App />);
-    await waitFor(() => expect(screen.getByText('Synced · just now · Brightspace signed out')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Saved data · just now · Sign-in needed').title).toContain('Brightspace signed out'));
   });
 
   describe('Brightspace signed out after another platform synced (onboarding no longer shows)', () => {

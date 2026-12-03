@@ -239,6 +239,15 @@ describe('frame host', () => {
     await expect(p).resolves.toMatchObject({ status: 'signed_out' });
   });
 
+  it('allows the hidden Brightspace recovery target to reach its home page', async () => {
+    const { host, child, hello, frame } = setup();
+    const p = host.visit(req({ mode: 'session', platform: 'brightspace', url: 'https://purdue.brightspace.com/d2l/home', helloMs: 5, readMs: 5 }));
+    hello(child(), n(1));
+    frame(n(1), 'https://purdue.brightspace.com/d2l/home');
+    await vi.advanceTimersByTimeAsync(11);
+    await expect(p).resolves.toMatchObject({ status: 'landed', host: 'purdue.brightspace.com' });
+  });
+
   it('ignores a sign-in page in a nested frame', async () => {
     const { host, child, hello, frame } = setup();
     const p = host.visit(req());

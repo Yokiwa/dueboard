@@ -52,6 +52,8 @@ export function runFinder(win: FinderWindow, send: (m: VisitMessage) => void, op
   // A session visit only needs to know the page loaded, unless the platform needs one more step to sign in (Pearson's
   // Assignments link): that link is pressed once, as soon as the page shows it.
   if (win.__dueboardMode === 'session') {
+    // Brightspace recovery only follows the browser's redirects; it never presses account or login controls.
+    if (win.__dueboardPlatform === 'brightspace') return;
     let lastPage = '';
     let pageSince = started;
     const step = () => {
