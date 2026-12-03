@@ -37,6 +37,32 @@ function deps(store: StoreShape, outcomes: VisitOutcome[] = [], over: Partial<Sy
 }
 
 describe('syncAndVisit', () => {
+  it('backs off an unverified Brightspace renewal without clearing cached work; Refresh can retry', async () => {
+    const store = withHomework({ syncMeta: { brightspace: { lastError: { at: now.toISOString(), reason: 'not_logged_in' } } } });
+    const cached = structuredClone(store.snapshots);
+    const visit = vi.fn(async (_targets: VisitTarget[]) => [{ key: 'brightspace:session', status: 'landed' as const, host: 'purdue.brightspace.com' }]);
+    const sync = vi.fn(async () => ({ brightspace: 'not_logged_in' as const }));
+    const { d } = deps(store, [], { sync, visit, save: async p => { Object.assign(store, p); } });
+    await expect(syncAndVisit(d, 'auto')).resolves.toEqual({ brightspace: 'not_logged_in' });
+    expect(store.visitState.sessions?.brightspace?.failures).toBe(1);
+    await syncAndVisit(d, 'auto');
+    expect(visit).toHaveBeenCalledTimes(1);
+    await syncAndVisit(d, 'manual');
+    expect(visit).toHaveBeenCalledTimes(2);
+    expect(store.snapshots).toEqual(cached);
+    expect(store.syncMeta.brightspace?.lastError?.reason).toBe('not_logged_in');
+  });
+  it('silently renews Brightspace, verifies by reading sources again, and continues the same sync', async () => {
+    const store = withHomework({ syncMeta: { brightspace: { lastError: { at: now.toISOString(), reason: 'not_logged_in' } } } });
+    const sync = vi.fn().mockResolvedValueOnce({ brightspace: 'not_logged_in' }).mockResolvedValueOnce({ brightspace: 'ok', gradescope: 'ok' });
+    const visit = vi.fn(async (_targets: VisitTarget[]) => [{ key: 'brightspace:session', status: 'landed' as const, host: 'purdue.brightspace.com', via: 'frame' as const }]);
+    const { d } = deps(store, [], { sync, visit, save: async p => { Object.assign(store, p); } });
+    const report = await syncAndVisit(d, 'auto');
+    expect(report.brightspace).toBe('ok');
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(visit.mock.calls[0]?.[0]).toEqual([expect.objectContaining({ key: 'brightspace:session', mode: 'session', launchUrl: `${B}/d2l/home` })]);
+    expect(store.visitState.sessions?.brightspace?.failures).toBe(0);
+  });
   it('syncs, then visits what the schedule picks, then saves the results', async () => {
     const out: VisitOutcome[] = [{ key: 'brightspace:topic:1', status: 'found', host: 'www.aleks.com', found: { title: 'Homework 1', dueAt: '2026-11-10T04:59:00.000Z', evidence: 'Due Nov 9' } }];
     const { d, saved } = deps(withHomework(), out);

@@ -31,7 +31,7 @@ export function applyOutcomes(
     const target = byKey.get(o.key);
     if (target?.mode === 'session') {
       // Landing is not yet success (re-reading the platform decides that); anything else is a failed attempt.
-      const src = target.platform as 'gradescope' | 'pearson';
+      const src = target.platform as 'brightspace' | 'gradescope' | 'pearson';
       sessions[src] = { ...sessions[src], at, failures: (sessions[src]?.failures ?? 0) + (o.status === 'landed' ? 0 : 1) };
       continue;
     }

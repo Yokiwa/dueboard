@@ -1,4 +1,6 @@
 import { BRIGHTSPACE_HOST, SIGN_IN } from '../visits/hosts';
+import { relevantSources } from '../core/platforms';
+import type { StoreShape } from '../core/types';
 
 const HOME = `https://${BRIGHTSPACE_HOST}/d2l/home`;
 
@@ -61,4 +63,39 @@ export async function beginLoginNewTab(deps: NewTabLoginDeps): Promise<{ signedI
   const tab = await deps.createTab(HOME);
   if (tab.id !== undefined) await deps.remember(tab.id);
   return { signedIn: false };
+}
+
+/** Reuse a real Brightspace visit to retry stale sources, without moving that tab or requiring a Refresh click. */
+export function createLoginObserver(deps: {
+  load(): Promise<StoreShape>;
+  signedIn(): Promise<boolean>;
+  sync(): Promise<unknown>;
+  now(): number;
+}) {
+  let checking = false;
+  let lastAttempt = -Infinity;
+  let queued: string | undefined;
+  const observe = async (url: string | undefined, complete: boolean): Promise<void> => {
+    if (!complete || !loginReturn(url) || deps.now() - lastAttempt < 60_000) return;
+    if (checking) { queued = url; return; }
+    checking = true;
+    try {
+      const store = await deps.load();
+      const stale = relevantSources(store).some(src => {
+        const meta = store.syncMeta[src];
+        return meta?.lastError && (!meta.lastSuccess || Date.parse(meta.lastError.at) > Date.parse(meta.lastSuccess));
+      });
+      if (!stale) return;
+      if (await deps.signedIn()) {
+        lastAttempt = deps.now();
+        await deps.sync();
+      }
+    } finally {
+      checking = false;
+      const next = queued;
+      queued = undefined;
+      if (next) await observe(next, true);
+    }
+  };
+  return observe;
 }

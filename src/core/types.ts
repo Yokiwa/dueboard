@@ -273,8 +273,7 @@ export interface VisitState {
   /** Permission asks the student postponed: platform id or host → ISO time until which not to ask. */
   snoozed: Record<string, string>;
   /**
-   * Per platform read in the background (Gradescope, Pearson): the last attempt to sign back in through a course's
-   * Brightspace entry, and how many attempts in a row did not help.
+   * Per source: the last hidden-frame session renewal, and how many consecutive attempts failed verification.
    */
   sessions?: Partial<Record<SourceId, { at: string; failures: number; /** The hidden frame signed in but the platform still read as signed out: go straight to the window. */ frame?: 'failed' }>>;
   /**

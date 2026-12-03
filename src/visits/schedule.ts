@@ -124,8 +124,8 @@ function checkTargets(dash: { items: Item[] }, raw: Map<string, RawItem>, store:
   return ranked.slice(0, MAX_CHECKS).map((r) => r.target);
 }
 
-const SESSION_SOURCES = ['gradescope', 'pearson'] as const;
-const LABEL: Record<(typeof SESSION_SOURCES)[number], string> = { gradescope: 'Gradescope', pearson: 'Pearson' };
+const SESSION_SOURCES = ['brightspace', 'gradescope', 'pearson'] as const;
+const LABEL: Record<(typeof SESSION_SOURCES)[number], string> = { brightspace: 'Brightspace', gradescope: 'Gradescope', pearson: 'Pearson' };
 
 /**
  * Platforms DueBoard reads in the background (Gradescope, Pearson) sign the student in through Brightspace. When one
@@ -144,7 +144,7 @@ function sessionTargets(store: StoreShape, now: Date, trigger: Trigger): VisitTa
     const err = meta?.lastError;
     if (err?.reason !== 'not_logged_in') continue;
     if (meta?.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) continue;
-    const url = links[src] ?? seenLaunch(store, src);
+    const url = src === 'brightspace' ? 'https://purdue.brightspace.com/d2l/home' : links[src] ?? seenLaunch(store, src);
     if (url) out.push({ key: `${src}:session`, title: LABEL[src], courseId: '', launchUrl: url, platform: src, mode: 'session' });
   }
   return out;

@@ -98,8 +98,29 @@ async function readAndVisit(
   status: (p: VisitProgress | null) => Promise<unknown>,
 ): Promise<SyncReport> {
   let report: SyncReport = {};
+  const visit = (ts: VisitTarget[]) => deps.visit(ts).catch((e: unknown) => {
+    console.warn('DueBoard: platform visits stopped early', e);
+    return [] as VisitOutcome[];
+  });
   try {
     report = await deps.sync();
+    if (report.brightspace === 'not_logged_in') {
+      const store = await deps.load();
+      const target = dueVisits(store, deps.now(), trigger, await deps.granted()).find(t => t.key === 'brightspace:session');
+      if (target) {
+        const at = deps.now().toISOString();
+        const failures = (store.visitState.sessions?.brightspace?.failures ?? 0) + 1;
+        // Reserve the attempt before opening its frame, so a restarted worker also respects the cooldown.
+        await deps.save({ visitState: { ...store.visitState, sessions: { ...store.visitState.sessions, brightspace: { at, failures } } } });
+        await status({ done: 0, total: 0, phase: 'session' });
+        await visit([target]);
+        // A landing is not proof of authentication. Only a new connector read can restore freshness.
+        const again = await deps.sync();
+        Object.assign(report, again);
+        const latest = await deps.load();
+        await deps.save({ visitState: { ...latest.visitState, sessions: { ...latest.visitState.sessions, brightspace: { at, failures: again.brightspace === 'ok' ? 0 : failures } } } });
+      }
+    }
   } finally {
     onReport(report);
   }
@@ -114,14 +135,10 @@ async function readAndVisit(
     }
   }
   const store = await deps.load();
-  const targets = dueVisits(store, deps.now(), trigger, await deps.granted());
+  const targets = dueVisits(store, deps.now(), trigger, await deps.granted()).filter(t => t.key !== 'brightspace:session');
   if (targets.length === 0) return report;
   const sessions = targets.filter((target) => target.mode === 'session');
   const homework = targets.filter((target) => target.mode !== 'session');
-  const visit = (ts: VisitTarget[]) => deps.visit(ts).catch((e: unknown) => {
-    console.warn('DueBoard: platform visits stopped early', e);
-    return [] as VisitOutcome[];
-  });
   // Restore source sessions before the longer homework scan so source assignments arrive in this sync.
   const outcomes = await visit(sessions.length ? sessions : targets);
   await reconcile(outcomes);

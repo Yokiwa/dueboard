@@ -50,7 +50,7 @@ function migrateVisitState(v: unknown): VisitState {
   if (typeof legacy.at === 'string' && typeof legacy.failures === 'number') sessions.pearson = { at: legacy.at, failures: legacy.failures };
   for (const [src, v] of Object.entries(obj(r.sessions))) {
     const o = obj(v);
-    if ((src === 'gradescope' || src === 'pearson') && typeof o.at === 'string' && typeof o.failures === 'number') sessions[src] = o.frame === 'failed' ? { at: o.at, failures: o.failures, frame: 'failed' } : { at: o.at, failures: o.failures };
+    if ((src === 'brightspace' || src === 'gradescope' || src === 'pearson') && typeof o.at === 'string' && typeof o.failures === 'number') sessions[src] = o.frame === 'failed' ? { at: o.at, failures: o.failures, frame: 'failed' } : { at: o.at, failures: o.failures };
   }
   if (Object.keys(sessions).length) out.sessions = sessions;
   return out;
@@ -259,7 +259,7 @@ export interface VisitProgress {
   done: number;
   total: number;
   /** Before the platform pages: reading Brightspace and the other sources, then syllabi (done and total are 0 then). */
-  phase?: 'sources' | 'syllabus';
+  phase?: 'sources' | 'syllabus' | 'session';
 }
 export async function setVisitProgress(p: VisitProgress | null): Promise<void> {
   await browser.storage.local.set({ visitProgress: p });

@@ -1,3 +1,5 @@
+import { IDENTITY_HOSTS } from '../../core/signIn';
+
 /** The session rule that lets platform pages load in the frame host's iframes. */
 export const FRAME_RULE_ID = 9001;
 
@@ -19,7 +21,7 @@ export async function enableFrameHeaders(): Promise<void> {
             { header: 'content-security-policy', operation: 'remove' },
           ],
         },
-        condition: { tabIds: [-1], resourceTypes: ['sub_frame'] },
+        condition: { tabIds: [-1], resourceTypes: ['sub_frame'], excludedRequestDomains: IDENTITY_HOSTS },
       },
     ],
   } as Parameters<typeof browser.declarativeNetRequest.updateSessionRules>[0]);

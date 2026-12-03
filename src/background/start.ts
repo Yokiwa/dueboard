@@ -22,3 +22,8 @@ export async function onBackgroundStart(deps: StartDeps): Promise<void> {
     quietly(() => deps.resetFrames()),
   ]);
 }
+
+/** Chrome may clear an alarm across restarts: verify it whenever the worker starts. */
+export async function ensureSyncAlarm(deps: { get(): Promise<unknown>; create(): Promise<void> }): Promise<void> {
+  if (!(await deps.get())) await deps.create();
+}

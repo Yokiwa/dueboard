@@ -1,11 +1,48 @@
 import { describe, it, expect, vi } from 'vitest';
-import { loginReturn, beginLogin, beginLoginNewTab, onTabUpdated } from '../../src/background/login';
+import { loginReturn, beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated } from '../../src/background/login';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { isOwnPageSender } from '../../src/visits/frame/probe';
-import { getLoginTab, setLoginTab } from '../../src/storage/store';
+import { getLoginTab, migrate, setLoginTab } from '../../src/storage/store';
 
 const HOME = 'https://purdue.brightspace.com/d2l/home';
 const DASH = 'chrome-extension://abc/dashboard.html?start=1';
+
+describe('observed Brightspace login', () => {
+  const store = () => migrate({ syncMeta: { brightspace: { lastError: { at: '2026-12-02T00:00:00Z', reason: 'not_logged_in' } } } });
+  it('automatically retries after a verified Brightspace visit, at most once per minute', async () => {
+    let now = 0;
+    const sync = vi.fn(async () => undefined);
+    const signedIn = vi.fn(async () => true);
+    const observe = createLoginObserver({ load: async () => store(), signedIn, sync, now: () => now });
+    await observe(HOME, true);
+    await observe(HOME, true);
+    expect(sync).toHaveBeenCalledTimes(1);
+    now = 60_001;
+    await observe(`${HOME}/123`, true);
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+  it('does not mistake an unverified page or an incomplete load for authentication', async () => {
+    const sync = vi.fn(async () => undefined);
+    const observe = createLoginObserver({ load: async () => store(), signedIn: async () => false, sync, now: () => 0 });
+    await observe(HOME, true);
+    await observe(HOME, false);
+    await observe('https://login.microsoftonline.com/', true);
+    expect(sync).not.toHaveBeenCalled();
+  });
+  it('does not lose the successful login event while an earlier probe is still finishing', async () => {
+    let finish!: (value: boolean) => void;
+    const signedIn = vi.fn<() => Promise<boolean>>().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce(true);
+    const sync = vi.fn(async () => undefined);
+    const observe = createLoginObserver({ load: async () => store(), signedIn, sync, now: () => 0 });
+    const first = observe(HOME, true);
+    await vi.waitFor(() => expect(signedIn).toHaveBeenCalledTimes(1));
+    await observe(HOME, true);
+    finish(false);
+    await first;
+    expect(signedIn).toHaveBeenCalledTimes(2);
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('loginReturn', () => {
   it('is true for Brightspace pages that are not sign-in pages', () => {
