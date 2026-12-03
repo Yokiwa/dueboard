@@ -84,7 +84,11 @@ export interface GradebookFailure {
   status: number | 'signed_out' | 'network' | 'not_json' | 'unexpected_shape';
 }
 export type ConnectorResult =
-  | { ok: true; courses: RawCourse[]; items: RawItem[]; links: RawLink[]; partial: string[] /* sourceCourseIds that failed */; syllabusSources?: SyllabusSource[]; meetings?: RawMeeting[]; gradebookFailures?: GradebookFailure[] }
+  | {
+      ok: true; courses: RawCourse[]; items: RawItem[]; links: RawLink[]; partial: string[] /* sourceCourseIds that failed */; syllabusSources?: SyllabusSource[]; meetings?: RawMeeting[]; gradebookFailures?: GradebookFailure[];
+      /** Brightspace only: the calendar could not be read this time, so its work ("event:" items) and meetings are kept from the last sync. */
+      calendarFailed?: boolean;
+    }
   | { ok: false; reason: ConnectorFailureReason; detail?: string };
 export interface Connector {
   id: SourceId;
