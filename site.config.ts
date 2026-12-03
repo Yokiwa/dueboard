@@ -1,0 +1,36 @@
+import { readdirSync, statSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { siteHtmlPlugin } from './src/site/build/html';
+
+/** The website (https://yokiwa.github.io/dueboard/), built from src/site. See docs/superpowers/specs/2026-12-03-website-relaunch-design.md. */
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const siteRoot = resolve(repoRoot, 'src/site');
+
+/** Every page: each .html under src/site except partials/ and public/. */
+function pages(dir: string, out: Record<string, string> = {}): Record<string, string> {
+  for (const name of readdirSync(dir)) {
+    const path = resolve(dir, name);
+    if (statSync(path).isDirectory()) {
+      if (name !== 'partials' && name !== 'public') pages(path, out);
+    } else if (name.endsWith('.html')) {
+      out[relative(siteRoot, path).replace(/\.html$/, '')] = path;
+    }
+  }
+  return out;
+}
+
+export default defineConfig({
+  root: siteRoot,
+  base: '/dueboard/',
+  publicDir: 'public',
+  plugins: [react(), tailwindcss(), siteHtmlPlugin({ repoRoot })],
+  build: {
+    outDir: resolve(repoRoot, '.output/site'),
+    emptyOutDir: true,
+    rollupOptions: { input: pages(siteRoot) },
+  },
+});
