@@ -15,7 +15,7 @@ export interface DueBadgeProps {
   dueAt: string | null;
   done: boolean;
   submitted?: boolean;
-  /** Shown after the label of done work ("Submitted · 18/25"). */
+  /** Shown beside the status, including pending work ("Overdue · 18/25"). */
   score?: Item['score'];
   /** Where done work was seen, for the hint. */
   doneBy?: Item['doneBy'];
@@ -35,7 +35,7 @@ export function DueBadge({ dueAt, done, submitted = false, score, doneBy, now, s
     const d = new Date(dueAt);
     [tone, label] = [urgency(d, now), showLate && d.getTime() <= now.getTime() ? relativeLate(d, now) : relativeDue(d, now)];
   }
-  const showScore = tone === 'done' && score;
+  const showScore = score;
   if (showScore) label = `${label} · ${score.text}`;
   const hint = showScore ? t('badge.scoreFrom', { from: score.from }) : tone === 'done' && doneBy?.source ? t('badge.submittedOn', { source: doneBy.source }) : undefined;
   return (

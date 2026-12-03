@@ -46,7 +46,7 @@ export interface RawItem {
   submitted: boolean;
   /** Absolute Brightspace launch URL (a content topic's Url), used to visit the platform. */
   launchUrl?: string;
-  /** The score of finished work, when the platform shows one. */
+  /** The latest score the platform shows; the work may still be in progress. */
   score?: Score;
   /** The source answered "submitted or not" for this item (`submitted` is then an answer, not a default). */
   submissionKnown?: boolean;

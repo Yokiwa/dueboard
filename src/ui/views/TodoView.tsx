@@ -69,8 +69,8 @@ function Row({ item, course, now }: { item: Item; course: Course | undefined; no
           {course?.code}
         </span>
       </div>
-      {/* Undated work sits under "No due date": no badge repeating it. */}
-      {(item.dueAt || done) && (
+      {/* Undated work only needs a badge when it has a grade or a completion state to show. */}
+      {(item.dueAt || done || item.score) && (
         <DueBadge dueAt={item.dueAt} done={item.doneByUser} submitted={item.submitted} score={item.score} doneBy={item.doneBy} now={now} showLate />
       )}
       {item.type === 'manual' && (

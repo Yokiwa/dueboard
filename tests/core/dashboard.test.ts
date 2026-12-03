@@ -994,3 +994,29 @@ it('reopens a cached partial WileyPLUS grade, and keeps it when manually complet
   expect(buildDashboard(input({ snapshots, completion, userState: { ...emptyUser(), done: { [key]: true } } }), now).items[0])
     .toMatchObject({ submitted: false, doneByUser: true, score });
 });
+
+it.each(['assignment', 'event'] as const)('keeps 19.4/50 Physics homework pending when Brightspace supplies it as %s', (type) => {
+  const key = `brightspace:${type === 'event' ? 'event' : 'topic'}:15`;
+  const score = { text: '19.4/50', earned: 19.4, possible: 50, from: 'WileyPLUS' };
+  const snapshots = { brightspace: snap([bsCourse('42', 'Physics', 'PHYS 17200')], [
+    item({ source: 'brightspace', sourceItemId: key.slice('brightspace:'.length), sourceCourseId: '42', title: 'PHYS 172H - HW15', type }),
+  ]) };
+  const completion = { [key]: { state: 'done' as const, by: 'score' as const, source: 'WileyPLUS', score, checkedAt: now.toISOString() } };
+  const dashboard = buildDashboard(input({ snapshots, completion }), now);
+  expect(dashboard.items[0]).toMatchObject({ submitted: false, doneByUser: false });
+  expect(dashboard.items[0]?.score).toEqual(score);
+  expect(dueCounts(dashboard.items, now).week).toBe(1);
+  expect(buildDashboard(input({ snapshots, completion, userState: { ...emptyUser(), done: { [key]: true } } }), now).items[0])
+    .toMatchObject({ submitted: false, doneByUser: true, score });
+});
+
+it('reopens calendar homework when its latest score falls from full credit to zero', () => {
+  const key = 'brightspace:event:15';
+  const score = { text: '0/50', earned: 0, possible: 50, from: 'WileyPLUS' };
+  const snapshots = { brightspace: snap([bsCourse('42', 'Physics', 'PHYS 17200')], [
+    item({ source: 'brightspace', sourceItemId: 'event:15', sourceCourseId: '42', title: 'PHYS 172H - HW15', type: 'event', score }),
+  ]) };
+  const completion = { [key]: { state: 'done' as const, by: 'score' as const, source: 'WileyPLUS', score: { ...score, text: '50/50', earned: 50 }, checkedAt: now.toISOString() } };
+  expect(buildDashboard(input({ snapshots, completion }), now).items[0])
+    .toMatchObject({ submitted: false, doneByUser: false });
+});
