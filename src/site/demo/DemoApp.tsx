@@ -48,7 +48,8 @@ function InstallBar() {
   return (
     <div className="demo-bar" role="note">
       <span>
-        <strong>Sample data</strong> · Install DueBoard to see your own courses
+        <strong>Sample data</strong>
+        <span className="demo-bar-more"> · Install DueBoard to see your own courses</span>
       </span>
       <a className="site-btn site-btn-small" href={STORE_URL}>
         Add to Chrome

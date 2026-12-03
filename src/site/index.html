@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- @include head -->
   <title>DueBoard</title>
+  <meta name="description" content="Every assignment and deadline from Brightspace, Gradescope, Pearson and more on one page.">
 </head>
-<body>
+<body class="dueboard-themed site">
+  <!-- @include theme-boot -->
   <!-- @include header -->
-  <main><h1>Every deadline, one page.</h1><p>Version %DUEBOARD_VERSION%</p></main>
+  <main id="content"><div class="site-wrap"><h1>Every deadline, one page.</h1><p>Version %DUEBOARD_VERSION%</p><div data-demo="hero"></div></div></main>
   <!-- @include footer -->
+  <script type="module" src="./main.ts"></script>
 </body>
 </html>

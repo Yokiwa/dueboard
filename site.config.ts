@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { siteHtmlPlugin } from './src/site/build/html';
+import { SITE_BASE, siteHtmlPlugin } from './src/site/build/html.ts';
 
 /** The website (https://yokiwa.github.io/dueboard/), built from src/site. See docs/superpowers/specs/2026-12-03-website-relaunch-design.md. */
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -25,7 +25,7 @@ function pages(dir: string, out: Record<string, string> = {}): Record<string, st
 
 export default defineConfig({
   root: siteRoot,
-  base: '/dueboard/',
+  base: SITE_BASE,
   publicDir: 'public',
   plugins: [react(), tailwindcss(), siteHtmlPlugin({ repoRoot })],
   resolve: {

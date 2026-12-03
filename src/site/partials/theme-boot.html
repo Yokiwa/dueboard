@@ -1,0 +1,12 @@
+<script>
+  // Before first paint: the saved theme (or the one for this hour), so the page never flashes the wrong colors.
+  (function () {
+    var choices = ['automatic', 'morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'];
+    var c = 'automatic';
+    try { var s = localStorage.getItem('dueboard-site-theme'); if (choices.indexOf(s) >= 0) c = s; } catch (e) {}
+    var h = new Date().getHours();
+    var auto = h >= 5 && h < 12 ? 'morning-dew' : h >= 12 && h < 18 ? 'noon-cafe' : h >= 18 && h < 23 ? 'dusk-lullaby' : 'nightowl';
+    document.body.setAttribute('data-theme', c === 'automatic' ? auto : c);
+    document.body.setAttribute('data-theme-mode', c);
+  })();
+</script>
