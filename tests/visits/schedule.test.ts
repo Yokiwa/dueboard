@@ -33,6 +33,17 @@ const cap = (n: number, p: Partial<CapturedDue>): Record<string, CapturedDue> =>
 const keys = (s: StoreShape, trigger: 'auto' | 'manual' = 'auto', granted: string[] = ['https://*/*']) => dueVisits(s, now, trigger, granted).map((t) => t.key);
 
 describe('dueVisits', () => {
+  it.each([
+    ['purdue', 'https://idp.purdue.edu/idp/shibboleth'],
+    ['pfw', 'https://casprod.pfw.edu/idp/shibboleth'],
+  ])('renews Brightspace through the %s entry the student selected instead of stopping at the campus chooser', (provider, entity) => {
+    const s = store([], {}, {
+      brightspaceSso: provider,
+      syncMeta: { brightspace: { lastError: { at: now.toISOString(), reason: 'not_logged_in' } } },
+    });
+    expect(dueVisits(s, now, 'manual', []).find(t => t.key === 'brightspace:session')?.launchUrl)
+      .toBe(`${B}/d2l/lp/auth/saml/initiate-login?entityId=${encodeURIComponent(entity)}`);
+  });
   it('a fresh install (default settings) reads an undated homework on the automatic trigger', () => {
     const s = store([topic(1)], {}, { settings: undefined });
     expect(s.settings).toEqual(DEFAULT_SETTINGS);

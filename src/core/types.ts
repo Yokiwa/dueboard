@@ -1,4 +1,5 @@
 import type { IcsEvent } from '../schedule/ics';
+import type { BrightspaceSsoProvider } from './brightspaceSso';
 
 export type SourceId = 'brightspace' | 'gradescope' | 'pearson';
 /** Always synced. */
@@ -309,6 +310,8 @@ export interface CapturedDue {
 
 export interface StoreShape {
   schemaVersion: 1;
+  /** Last public campus SSO entry selected by the student. A routing preference, never proof of authentication. */
+  brightspaceSso?: BrightspaceSsoProvider;
   snapshots: Partial<Record<SourceId, Snapshot>>;
   manualItems: ManualItem[];
   manualLinks: CourseLink[];

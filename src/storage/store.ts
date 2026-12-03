@@ -1,8 +1,9 @@
 import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
+import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState } from '../core/types';
 
-const KEYS = ['schemaVersion', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
+const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -96,6 +97,7 @@ export function migrate(raw: unknown): StoreShape {
   const classSchedule = migrateSchedule(r.classSchedule);
   return {
     schemaVersion: 1,
+    ...(isBrightspaceSsoProvider(r.brightspaceSso) && { brightspaceSso: r.brightspaceSso }),
     snapshots: obj(r.snapshots) as StoreShape['snapshots'],
     manualItems: arr(r.manualItems),
     manualLinks: arr(r.manualLinks),

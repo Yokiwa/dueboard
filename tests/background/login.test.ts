@@ -1,11 +1,34 @@
 import { describe, it, expect, vi } from 'vitest';
-import { loginReturn, beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated } from '../../src/background/login';
+import { loginReturn, beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../../src/background/login';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { isOwnPageSender } from '../../src/visits/frame/probe';
 import { getLoginTab, migrate, setLoginTab } from '../../src/storage/store';
 
 const HOME = 'https://purdue.brightspace.com/d2l/home';
 const DASH = 'chrome-extension://abc/dashboard.html?start=1';
+
+describe('remembered Brightspace campus entry', () => {
+  const sender = { url: 'https://purdue.brightspace.com/d2l/login?sessionExpired=1', origin: 'https://purdue.brightspace.com', frameId: 0, tab: { id: 7 } };
+  it('stores only the public provider choice without changing authentication or snapshots', async () => {
+    const save = vi.fn(async () => undefined);
+    await expect(rememberBrightspaceSso('purdue', sender, save)).resolves.toBe(true);
+    expect(save).toHaveBeenCalledExactlyOnceWith({ brightspaceSso: 'purdue' });
+  });
+  it.each([
+    undefined, { ...sender, frameId: 1 }, { ...sender, tab: undefined },
+    { ...sender, url: 'https://example.org/d2l/login' },
+    { ...sender, url: HOME }, { ...sender, origin: 'https://example.org' },
+  ])('rejects messages outside the top-level public login page', async from => {
+    const save = vi.fn(async () => undefined);
+    await expect(rememberBrightspaceSso('purdue', from, save)).resolves.toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+  it('rejects arbitrary provider data', async () => {
+    const save = vi.fn(async () => undefined);
+    await expect(rememberBrightspaceSso('https://example.org', sender, save)).resolves.toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
 
 describe('observed Brightspace login', () => {
   const store = () => migrate({ syncMeta: { brightspace: { lastError: { at: '2026-12-02T00:00:00Z', reason: 'not_logged_in' } } } });

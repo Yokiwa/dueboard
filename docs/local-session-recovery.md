@@ -1,10 +1,20 @@
 # Local silent-session recovery preview
 
-This experiment stays local for testing. It includes main `05f677c` and the previously tested homework fixes at `58f023b`. Automatic homework completion still requires exactly 100% or the student's manual choice.
+This experiment stays local for testing. This revision combines main `c53faf4` with the previous recovery preview `002c42e`. Automatic homework completion still requires exactly 100% or the student's manual choice.
+
+## Live-test finding and campus handoff
+
+The December 3 test recorded `brightspace:session` reaching `/d2l/login` and ending `signed_out`; the subsequent access check failed. The student then clicked the campus button and entered Brightspace without further verification. The first preview only followed automatic redirects, so it stopped before that necessary handoff. Its earlier browser fixture also skipped the campus chooser.
+
+Purdue's public login page publishes campus anchors inside `d2l-html-block` shadow content. This revision observes a trusted, top-level user click on one of the known public SAML entries during normal login. It remembers only a provider enum in local extension storage. West Lafayette/Indianapolis and Northwest share one entry; Fort Wayne uses another. It never reads form field values, stores SAML assertions, or assumes a campus. A missing choice still requires a normal sign-in.
+
+Future renewal visits the corresponding public entry directly in the existing hidden reader, then verifies access through a fresh source read. Purdue's identity-provider hosts are excluded from embedding-header changes. Protected identity pages and MFA are not bypassed.
+
+For a new live test, load this revision first and complete one normal sign-in with a campus click so the choice can be learned. Diagnostics now shows **Remembered Brightspace sign-in**. After that, close Brightspace tabs, remove only Brightspace site data, and click the dashboard's **Refresh**. Check actual access and the new session visit afterward. A successful mock test does not establish that Purdue will permit the same flow inside a real hidden frame.
 
 ## Behavior
 
-- When a source read identifies Brightspace as signed out, try its home page in the existing hidden-frame reader. Follow browser redirects without pressing login, account-selection, or MFA controls. The Brightspace frame has a 20-second loading/read budget.
+- When a source read identifies Brightspace as signed out, try the public campus entry the student selected, or its home page if none is known, in the existing hidden-frame reader. Follow browser redirects without pressing login, account-selection, or MFA controls. The Brightspace frame has a 20-second loading/read budget.
 - Read the connectors again after that attempt. A landing page alone never clears an error or creates a successful sync timestamp. If Brightspace recovers, continue the existing Gradescope/Pearson renewal and data reading in the same run.
 - Persist attempted renewal state before opening the frame. Failed automatic renewals use the existing six-hour cooldown and stop after three failures until a manual retry or verified sign-in. Honor the visits setting.
 - Observe completed Brightspace home-page loads in tabs the student is already using. A successful JSON identity check can trigger a sync without moving the tab or requiring Refresh. Failed probes are not treated as authentication.
@@ -15,11 +25,13 @@ Modern Microsoft/Purdue identity redirects and explicit sign-in forms are classi
 
 ## Validation
 
-Type checking and 1,268 tests pass. Isolated Chromium against local mock HTTPS platforms verifies:
+Type checking and 1,331 tests pass. Isolated Chromium against local mock HTTPS platforms verifies:
 
 1. Expired Brightspace, Gradescope and Pearson sessions recover through hidden frames; Pearson assignments arrive in the same sync.
 2. A sign-in that requires interaction retains snapshots and their last-success times, presents the compact reconnect action, and creates no visible tab/window or dashboard navigation.
 3. A verified login in an existing tab automatically retries sources without a Refresh click or taking over that tab.
 4. A server/network failure is reported as stale data without starting an authentication loop.
+
+The additional browser regression `tests/e2e/brightspaceSession.cjs` reproduces the real campus-chooser shape, including its open shadow root. It fails against `002c42e`, which never remembers the campus choice. The new build passes learning the public entry, hidden renewal with a fresh source read, protected identity/MFA handling with no credential-form submission, Fort Wayne routing, and rejection of unknown provider data. Both production and development builds were checked. Chromium's unrelated Google background POSTs are excluded from the credential-form assertion; the fixture's password/MFA form endpoints are explicitly monitored.
 
 The development UI and production build were checked. These simulations exercise real extension/frame/browser behavior, but do not establish Purdue's live SSO/cookie policies. If Purdue requires fresh authentication, MFA, account selection, or vendor account linking, user interaction can still be necessary. This preview does not bypass those requirements or promise permanent login.

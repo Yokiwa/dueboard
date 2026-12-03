@@ -19,7 +19,7 @@ describe('frame header rule', () => {
     expect(arg.addRules.length).toBe(1);
     const rule = arg.addRules[0]!;
     expect(rule.id).toBe(9001);
-    expect(rule.condition).toMatchObject({ tabIds: [-1], resourceTypes: ['sub_frame'], excludedRequestDomains: expect.arrayContaining(['login.microsoftonline.com', 'login.purdue.edu', 'duosecurity.com']) });
+    expect(rule.condition).toMatchObject({ tabIds: [-1], resourceTypes: ['sub_frame'], excludedRequestDomains: expect.arrayContaining(['login.microsoftonline.com', 'login.purdue.edu', 'idp.purdue.edu', 'sso.purdue.edu', 'casprod.pfw.edu', 'duosecurity.com']) });
     expect(rule.action.type).toBe('modifyHeaders');
     expect(rule.action.responseHeaders).toEqual([
       { header: 'x-frame-options', operation: 'remove' },

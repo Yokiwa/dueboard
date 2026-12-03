@@ -1,8 +1,18 @@
 import { BRIGHTSPACE_HOST, SIGN_IN } from '../visits/hosts';
 import { relevantSources } from '../core/platforms';
 import type { StoreShape } from '../core/types';
+import { brightspaceLoginPage, isBrightspaceSsoProvider } from '../core/brightspaceSso';
+import type { Sender } from './router';
 
 const HOME = `https://${BRIGHTSPACE_HOST}/d2l/home`;
+
+/** Remember only a top-level student's public campus choice; this never changes authentication status. */
+export async function rememberBrightspaceSso(provider: unknown, sender: Sender | undefined, save: (patch: Partial<StoreShape>) => Promise<void>): Promise<boolean> {
+  if (!isBrightspaceSsoProvider(provider) || !brightspaceLoginPage(sender?.url) || sender?.frameId !== 0 || !Number.isInteger(sender.tab?.id)) return false;
+  if (sender.origin && sender.origin !== `https://${BRIGHTSPACE_HOST}`) return false;
+  await save({ brightspaceSso: provider });
+  return true;
+}
 
 /** True for the Brightspace home page: the student is back from signing in (login steps like /d2l/lp/auth/... do not count). */
 export function loginReturn(url: string | undefined): boolean {

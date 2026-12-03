@@ -3,6 +3,7 @@ import { syllabusDue } from '../syllabus/sources';
 import { launchLinks } from '../core/platforms';
 import { platformByHost, platformById, platformByTitle } from '../core/platformRegistry';
 import { originAllowed } from '../core/permissions';
+import { brightspaceSsoLaunch } from '../core/brightspaceSso';
 
 export { originAllowed };
 import type { CapturedDue, CheckAnswer, CompletionRecord, Item, RawItem, StoreShape } from '../core/types';
@@ -144,7 +145,7 @@ function sessionTargets(store: StoreShape, now: Date, trigger: Trigger): VisitTa
     const err = meta?.lastError;
     if (err?.reason !== 'not_logged_in') continue;
     if (meta?.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) continue;
-    const url = src === 'brightspace' ? 'https://purdue.brightspace.com/d2l/home' : links[src] ?? seenLaunch(store, src);
+    const url = src === 'brightspace' ? brightspaceSsoLaunch(store.brightspaceSso) ?? 'https://purdue.brightspace.com/d2l/home' : links[src] ?? seenLaunch(store, src);
     if (url) out.push({ key: `${src}:session`, title: LABEL[src], courseId: '', launchUrl: url, platform: src, mode: 'session' });
   }
   return out;

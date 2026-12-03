@@ -28,7 +28,7 @@ import { withKeepAlive } from '../sync/keepAlive';
 import { IS_FIREFOX } from '../core/env';
 import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
 import { isOwnPageSender } from '../visits/frame/probe';
-import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated } from '../background/login';
+import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../background/login';
 import { confirmedBrightspaceSession } from '../connectors/brightspace/session';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
 import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
@@ -249,6 +249,7 @@ export default defineBackground({
       return refreshSchedule(scheduleDeps, 'now');
     },
     probe: () => probe(),
+    brightspaceSsoSelected: (msg, sender) => rememberBrightspaceSso(msg.provider, sender, patchStore),
     collectFixtures: () => collectFixtures(),
     gradesCheck: () => gradesCheck(),
     captureDue: async (msg, sender) => {
