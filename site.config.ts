@@ -28,6 +28,10 @@ export default defineConfig({
   base: '/dueboard/',
   publicDir: 'public',
   plugins: [react(), tailwindcss(), siteHtmlPlugin({ repoRoot })],
+  resolve: {
+    // The live demo runs the real dashboard and store on an in-memory browser: no extension, nothing saved.
+    alias: [{ find: /^wxt\/browser$/, replacement: resolve(siteRoot, 'demo/shims/browser.ts') }],
+  },
   build: {
     outDir: resolve(repoRoot, '.output/site'),
     emptyOutDir: true,
