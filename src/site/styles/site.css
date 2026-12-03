@@ -1,5 +1,6 @@
 @import '../../ui/tokens.css';
 @import '../../entrypoints/dashboard/dashboard.css';
+@import './home.css';
 
 /* Tailwind classes used by the dashboard components the demo renders. */
 @source '../../ui';
@@ -354,6 +355,23 @@ body.site {
   overflow: auto;
   overscroll-behavior: contain;
 }
+.demo-root[data-variant='section'] .dashboard-tabs {
+  flex: none;
+  flex-direction: row;
+  align-self: flex-start;
+  gap: 6px;
+  border: 1px solid var(--theme-line);
+  border-radius: 16px;
+  background: var(--theme-subtle);
+  padding: 5px;
+}
+.demo-root[data-variant='section'] .dashboard-tab {
+  min-height: 40px;
+  flex-direction: row;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 14px;
+}
 .demo-root[data-variant='full'] .dashboard-shell {
   min-height: 760px;
 }
@@ -371,8 +389,7 @@ body.site {
   font-weight: 600;
 }
 .demo-bar {
-  position: sticky;
-  bottom: 12px;
+  position: relative;
   z-index: 45;
   display: flex;
   flex-wrap: wrap;
@@ -386,6 +403,10 @@ body.site {
   backdrop-filter: blur(10px);
   padding: 10px 10px 10px 18px;
   font-size: 15px;
+}
+.demo-root[data-variant='full'] .demo-bar {
+  position: sticky;
+  bottom: 12px;
 }
 .demo-note {
   position: fixed;
