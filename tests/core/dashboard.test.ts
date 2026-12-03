@@ -1004,6 +1004,7 @@ it.each(['assignment', 'event'] as const)('keeps 19.4/50 Physics homework pendin
   const completion = { [key]: { state: 'done' as const, by: 'score' as const, source: 'WileyPLUS', score, checkedAt: now.toISOString() } };
   const dashboard = buildDashboard(input({ snapshots, completion }), now);
   expect(dashboard.items[0]).toMatchObject({ submitted: false, doneByUser: false });
+  expect(dashboard.items[0]?.score).toEqual(score);
   expect(dueCounts(dashboard.items, now).week).toBe(1);
   expect(buildDashboard(input({ snapshots, completion, userState: { ...emptyUser(), done: { [key]: true } } }), now).items[0])
     .toMatchObject({ submitted: false, doneByUser: true, score });

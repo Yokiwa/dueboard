@@ -70,7 +70,7 @@ describe('itemState', () => {
   });
   it('notDone outlasts later answers', () => {
     const s = itemState(['k'], { k: rec('done', { by: 'score', source: 'Gradescope', score }) }, user({ notDone: { k: true } }));
-    expect(s).toEqual({ done: false, known: 'not_done' });
+    expect(s).toEqual({ done: false, known: 'not_done', score });
   });
   it('nothing known is unknown', () => {
     expect(itemState(['k'], {}, user())).toEqual({ done: false, known: 'unknown' });
@@ -85,4 +85,15 @@ it.each([
   const key = 'homework';
   const completion = { [key]: { state: 'done' as const, score: { text, from: 'WileyPLUS' }, checkedAt: now.toISOString() } };
   expect(itemState([key], completion, user(), { requireFullCredit: true }).done).toBe(expected);
+});
+
+it.each([
+  ['Pearson', '92%', true], ['Pearson', '0%', false], ['Pearson', '0/25', false], ['Pearson', 'N/A', false],
+  ['WileyPLUS', '19.4/50', false], ['WileyPLUS', '50/50', true],
+])('recognizes %s grade %s without confusing a Physics attempt or missing grade with completion', (from, text, expected) => {
+  const score = { text, from };
+  const completion = { k: { state: 'done' as const, by: 'score' as const, source: from, score, checkedAt: now.toISOString() } };
+  const result = itemState(['k'], completion, user(), { requireFullCredit: true, gradedSources: ['Pearson'] });
+  expect(result.done).toBe(expected);
+  expect(result.score).toEqual(score);
 });

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parsePearson, parseScoreAnswer, PearsonParseError, PEARSON_ASSIGNMENTS_URL } from '../../src/connectors/pearson/parse';
 import { createPearsonConnector } from '../../src/connectors/pearson';
 import { fakeFetch } from '../helpers/fakeFetch';
+import { buildDashboard } from '../../src/core/dashboard';
 
 const page = readFileSync('tests/fixtures/pearson/assignments.html', 'utf8');
 const login = readFileSync('tests/fixtures/pearson/login.html', 'utf8');
@@ -154,6 +155,24 @@ describe('pearson scores', () => {
   }
   const postsOf = (s: { calls: { url: string; init?: RequestInit }[] }) => s.calls.filter((c) => c.init?.method === 'POST');
   const make = (impl: typeof fetch) => createPearsonConnector({ parse: async (h) => parsePearson(h), fetchImpl: impl, now: () => NOW });
+
+  it('keeps recorded MA 26100 grades completed through the connector and dashboard', async () => {
+    // The captured fixture omits hidden form fields; supply a synthetic callback token.
+    const list = page.replace('<form id="aspnetForm">', '<form id="aspnetForm"><input type="hidden" name="__VIEWSTATE" value="VS">');
+    const r = await make(spy((b) => `s${b.get('__CALLBACKPARAM')}_92%`, list).impl).fetchAll();
+    if (!r.ok) throw new Error('not ok');
+    const graded = r.items.filter(i => i.score?.text === '92%');
+    expect(graded.length).toBeGreaterThan(0);
+    const dashboard = buildDashboard({
+      snapshots: { pearson: { ...r, syncedAt: NOW.toISOString() } },
+      manualItems: [], manualLinks: [],
+      userState: { done: {}, notDone: {}, colors: {}, hidden: {}, shown: {}, merges: {}, syllabusHidden: {} },
+    }, NOW, { includeHidden: true });
+    for (const raw of graded) {
+      expect(dashboard.items.find(i => i.id === `pearson:${raw.sourceItemId}`))
+        .toMatchObject({ submitted: true, score: raw.score });
+    }
+  });
 
   it('asks the callback for a see-score cell', async () => {
     const s = spy((b) => `s${b.get('__CALLBACKPARAM')}_92%`);
