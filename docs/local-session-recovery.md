@@ -15,7 +15,7 @@ Modern Microsoft/Purdue identity redirects and explicit sign-in forms are classi
 
 ## Validation
 
-Type checking and 1,265 tests pass. Isolated Chromium against local mock HTTPS platforms verifies:
+Type checking and 1,268 tests pass. Isolated Chromium against local mock HTTPS platforms verifies:
 
 1. Expired Brightspace, Gradescope and Pearson sessions recover through hidden frames; Pearson assignments arrive in the same sync.
 2. A sign-in that requires interaction retains snapshots and their last-success times, presents the compact reconnect action, and creates no visible tab/window or dashboard navigation.

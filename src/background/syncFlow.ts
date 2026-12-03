@@ -121,6 +121,17 @@ async function readAndVisit(
         await deps.save({ visitState: { ...latest.visitState, sessions: { ...latest.visitState.sessions, brightspace: { at, failures: again.brightspace === 'ok' ? 0 : failures } } } });
       }
     }
+    // A real source read also clears old renewal failures after the student signed in elsewhere.
+    const store = await deps.load();
+    const sessions = { ...store.visitState.sessions };
+    let reset = false;
+    for (const src of ['brightspace', 'gradescope', 'pearson'] as const) {
+      const previous = sessions[src];
+      if (report[src] !== 'ok' || !previous || !(previous.failures > 0 || previous.frame)) continue;
+      sessions[src] = { at: previous.at, failures: 0 };
+      reset = true;
+    }
+    if (reset) await deps.save({ visitState: { ...store.visitState, sessions } });
   } finally {
     onReport(report);
   }

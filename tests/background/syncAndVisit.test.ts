@@ -37,6 +37,21 @@ function deps(store: StoreShape, outcomes: VisitOutcome[] = [], over: Partial<Sy
 }
 
 describe('syncAndVisit', () => {
+  it.each(['brightspace', 'gradescope', 'pearson'] as const)('rearms automatic renewal after a verified %s read, even after three failures', async (source) => {
+    const store = withHomework({ visitState: { sessions: { [source]: { at: now.toISOString(), failures: 3 } } } });
+    store.snapshots.brightspace!.links = ['Gradescope', 'Pearson MyLab'].map(title => ({ source: 'brightspace', sourceCourseId: '1', title, url: `${B}/d2l/common/dialogs/quickLink/quickLink.d2l?ou=1&type=lti&rcode=${title}` }));
+    let healthy = true;
+    const sync: SyncAndVisitDeps['sync'] = async () => {
+      store.syncMeta[source] = healthy ? { lastSuccess: now.toISOString() } : { lastError: { at: now.toISOString(), reason: 'not_logged_in' } };
+      return { brightspace: 'ok', [source]: healthy ? 'ok' : 'not_logged_in' };
+    };
+    const { d } = deps(store, [], { sync, save: async p => { Object.assign(store, p); } });
+    await syncAndVisit(d, 'auto');
+    expect(store.visitState.sessions?.[source]?.failures).toBe(0);
+    healthy = false;
+    await syncAndVisit(d, 'auto');
+    expect(d.visit).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ key: `${source}:session` })]));
+  });
   it('backs off an unverified Brightspace renewal without clearing cached work; Refresh can retry', async () => {
     const store = withHomework({ syncMeta: { brightspace: { lastError: { at: now.toISOString(), reason: 'not_logged_in' } } } });
     const cached = structuredClone(store.snapshots);
