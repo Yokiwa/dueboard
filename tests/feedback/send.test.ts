@@ -33,11 +33,17 @@ describe('sendFeedback', () => {
       new Promise((_r, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))) as unknown as typeof fetch;
     expect(await sendFeedback('u', payload, never, 10)).toEqual({ ok: false, error: 'timeout' });
   });
-  it('maps a network TypeError to offline', async () => {
+  it('maps a network TypeError to offline only when the browser is offline', async () => {
     const down = (async () => {
       throw new TypeError('Failed to fetch');
     }) as typeof fetch;
+    const online = vi.spyOn(navigator, 'onLine', 'get');
+    online.mockReturnValue(false);
     expect(await sendFeedback('u', payload, down)).toEqual({ ok: false, error: 'offline' });
+    // Online, the same TypeError is an unreachable or refusing server, not the student's connection.
+    online.mockReturnValue(true);
+    expect(await sendFeedback('u', payload, down)).toEqual({ ok: false, error: 'unavailable' });
+    online.mockRestore();
   });
 });
 

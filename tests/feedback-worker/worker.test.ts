@@ -146,4 +146,30 @@ describe('feedback worker', () => {
     expect(JSON.parse(text)).toEqual({ ok: false, error: 'unavailable' });
     expect(text).not.toContain('credentials');
   });
+
+  it('answers a refused origin with CORS, so the page shows "rejected" and not "offline"', async () => {
+    const res = await post(valid, 'chrome-extension://someoneelse');
+    expect(res.status).toBe(403);
+    expect(res.headers.get('access-control-allow-origin')).toBe('chrome-extension://someoneelse');
+    expect(await res.json()).toEqual({ ok: false, error: 'rejected' });
+  });
+
+  it('refuses a body over the limit even without a Content-Length', async () => {
+    const big = new TextEncoder().encode(JSON.stringify({ ...valid, message: 'x'.repeat(70 * 1024) }));
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (sent >= big.length) return c.close();
+        c.enqueue(big.slice(sent, sent + 4096));
+        sent += 4096;
+      },
+    });
+    const req = new Request('https://w.example/report', { method: 'POST', headers: { origin: CHROME, 'content-type': 'application/json' }, body: stream, duplex: 'half' } as RequestInit);
+    expect(req.headers.get('content-length')).toBeNull();
+    const res = await worker.fetch(req, env);
+    expect(res.status).toBe(413);
+    // It stops reading once over the limit.
+    expect(sent).toBeLessThan(big.length);
+    expect(github).not.toHaveBeenCalled();
+  });
 });

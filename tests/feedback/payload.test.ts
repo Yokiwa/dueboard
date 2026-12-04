@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasUnknownLti, MAX_BODY_BYTES, validatePayload } from '../../src/feedback/payload';
+import { hasUnknownTool, MAX_BODY_BYTES, validatePayload } from '../../src/feedback/payload';
 import type { ReadReport } from '../../src/feedback/report';
 
 const base = { category: 'missing', message: 'Sapling homework never shows up', from: 'dashboard', version: '1.7.0' };
@@ -52,10 +52,10 @@ describe('validatePayload', () => {
   });
 });
 
-describe('hasUnknownLti', () => {
-  it('is true only for an lti unknown tool', () => {
-    expect(hasUnknownLti(undefined)).toBe(false);
-    expect(hasUnknownLti(report([{ title: 'Site', kind: 'website', host: 'a.edu', count: 1 }]))).toBe(false);
-    expect(hasUnknownLti(report([{ title: 'Möbius', kind: 'lti', count: 1 }]))).toBe(true);
+describe('hasUnknownTool', () => {
+  it('is true for any unknown tool', () => {
+    expect(hasUnknownTool(undefined)).toBe(false);
+    expect(hasUnknownTool(report([{ title: 'Site', kind: 'website', host: 'a.edu', count: 1 }]))).toBe(true);
+    expect(hasUnknownTool(report([{ title: 'Möbius', kind: 'lti', count: 1 }]))).toBe(true);
   });
 });

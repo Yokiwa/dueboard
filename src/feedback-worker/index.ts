@@ -47,6 +47,34 @@ function json(status: number, body: unknown, origin: string | null): Response {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+/**
+ * The body as text, read until it passes `max` bytes (then null), so a body without a Content-Length can't make the
+ * Worker read megabytes before refusing it.
+ */
+async function readCapped(req: Request, max: number): Promise<string | null> {
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 /** One sender: an IPv4 address, or an IPv6 /64 (one home or phone gets a whole /64). */
 export function senderOf(ip: string): string {
   if (!ip.includes(':')) return ip;
@@ -87,7 +115,8 @@ async function withinLimits(kv: KV, ip: string, now: number, env: Env): Promise<
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const origin = allowedOrigin(req.headers.get('origin'), env);
-    if (!origin) return json(403, { ok: false, error: 'rejected' }, null);
+    // A refused origin can still read the refusal, so an extension with the wrong id says "rejected", not "offline".
+    if (!origin) return json(403, { ok: false, error: 'rejected' }, req.headers.get('origin'));
     try {
       const path = new URL(req.url).pathname;
 
@@ -107,8 +136,8 @@ export default {
 
       const declared = Number(req.headers.get('content-length') ?? '0');
       if (declared > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
-      const text = await req.text();
-      if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
+      const text = await readCapped(req, MAX_BODY_BYTES);
+      if (text === null) return json(413, { ok: false, error: 'rejected' }, origin);
       let raw: unknown;
       try {
         raw = JSON.parse(text);

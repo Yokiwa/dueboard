@@ -25,8 +25,9 @@ describe('issueFor', () => {
     expect(issueFor({ ...base, message: '' }).title).toBe('[missing] (no message)');
   });
 
-  it('labels unknown-platform only for unknown LTI tools', () => {
-    expect(issueFor({ ...base, report: report({ courses: [course([{ title: 'Site', kind: 'website', host: 'a.edu', count: 1 }])] }) }).labels).not.toContain('unknown-platform');
+  it('labels unknown-platform for any unknown tool, LTI or website', () => {
+    expect(issueFor({ ...base, report: report({ courses: [course([{ title: 'Site', kind: 'website', host: 'a.edu', count: 1 }])] }) }).labels).toContain('unknown-platform');
+    expect(issueFor({ ...base, report: report({ courses: [course([])] }) }).labels).not.toContain('unknown-platform');
     expect(issueFor({ ...base, report: report({ courses: [course([{ title: 'Möbius', kind: 'lti', count: 2 }])] }) }).labels).toEqual(['missing', 'v1.7.0', 'unknown-platform']);
   });
 
@@ -37,7 +38,7 @@ describe('issueFor', () => {
 
   it('body has the message, email, the unknown tools table and the collapsed report', () => {
     const { body } = issueFor({ ...base, email: 'a@b.co', report: report({ courses: [course([{ title: 'Möbius | Math', kind: 'lti', count: 2 }])] }) });
-    expect(body).toContain('> Möbius homework\n> never shows up');
+    expect(body).toContain('```text\nMöbius homework\nnever shows up');
     expect(body).toContain('a@b.co');
     expect(body).toContain('1.7.0 · Chrome 142 · macOS · from popup');
     expect(body).toContain('| MA 16100 | Möbius \\| Math | lti |  | 2 |');
@@ -58,5 +59,23 @@ describe('issueFor', () => {
     const items = Array.from({ length: 600 }, (_, i) => ({ course: 'CHM 11510', title: `Problem set ${i} `.padEnd(60, 'x'), type: 'assignment', dueAt: null, sources: ['brightspace'] }));
     const { body } = issueFor({ ...base, message: 'm'.repeat(5000), report: report({ items }) });
     expect(body.length).toBeLessThanOrEqual(GITHUB_BODY_MAX);
+  });
+
+  it('keeps the student\'s text inert: no mentions, HTML or links in the message, email or tool table', () => {
+    const p: FeedbackPayload = {
+      ...base,
+      message: 'Hi @octocat <img src=x onerror=alert(1)> [click](https://evil.example) <!-- hidden',
+      email: 'me@example.com',
+      report: report({ courses: [course([{ title: '@team <b>Lab</b> `x`', kind: 'lti', count: 1 }])] }),
+    };
+    const { body } = issueFor(p);
+    const lines = body.split('\n');
+    const fence = lines.findIndex((l) => /^`{3,}text$/.test(l));
+    expect(fence).toBeGreaterThanOrEqual(0);
+    expect(lines[fence + 1]).toBe(p.message);
+    expect(lines[fence + 2]).toBe(lines[fence]!.replace('text', ''));
+    expect(body).toContain('**Reply to:** `me@example.com`');
+    expect(body).toContain('&#64;team &lt;b&gt;Lab&lt;/b&gt; \\`x\\`');
+    expect(body.replace(/^`{3,}text\n[^\n]*\n`{3,}$/m, '').replace(/`me@example\.com`/, '')).not.toMatch(/@octocat|<img|<!--|\]\(https/);
   });
 });

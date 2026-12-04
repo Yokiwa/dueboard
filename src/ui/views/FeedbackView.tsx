@@ -37,7 +37,7 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
   /** null while it is being made; 'failed' when the background couldn't make it (feedback is then sent without it). */
   const [report, setReport] = useState<ReadReport | null | 'failed'>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | 'failed'>(false);
   const [restored, setRestored] = useState(false);
   const version = browser.runtime.getManifest().version;
 
@@ -108,9 +108,15 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
     } else setStatus({ kind: 'failed', error: r.error });
   };
   const copy = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+      setCopied(true);
+    } catch {
+      // The browser can refuse clipboard access; the preview above still holds the same text.
+      setCopied('failed');
+    }
   };
+  const back = from === 'settings' ? { url: '/options.html' as const, label: t('feedback.backSettings') } : { url: '/dashboard.html' as const, label: t('feedback.back') };
 
   return (
     <div className="min-h-screen bg-db-bg px-4 py-10">
@@ -122,9 +128,9 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
               <span className="hero-text">{t('feedback.title')}</span>
             </h1>
           </div>
-          <a href={browser.runtime.getURL('/dashboard.html')} className={secondaryBtn}>
+          <a href={browser.runtime.getURL(back.url)} className={secondaryBtn}>
             <ArrowLeft aria-hidden="true" size={16} weight="bold" />
-            {t('feedback.back')}
+            {back.label}
           </a>
         </div>
 
@@ -200,7 +206,8 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
                     <Copy aria-hidden="true" size={16} weight="bold" />
                     {t('feedback.copy')}
                   </button>
-                  {copied && <span className={hint}>{t('feedback.copied')}</span>}
+                  {copied === true && <span className={hint}>{t('feedback.copied')}</span>}
+                  {copied === 'failed' && <span className="body-6 text-db-urgent-fg">{t('feedback.copyFailed')}</span>}
                 </div>
               </div>
             )}

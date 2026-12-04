@@ -268,6 +268,7 @@ const messages = {
   'feedback.sentEmail': (v: Vars) => `We’ll write to you at ${v.email}.`,
   'feedback.copy': 'Copy report',
   'feedback.copied': 'Copied. You can paste it into an email.',
+  'feedback.copyFailed': 'Couldn’t copy. Open “See everything that will be sent” above and copy the text from there.',
   'feedback.error.offline': 'You seem to be offline. Try again when you’re connected. Your text is saved.',
   'feedback.error.timeout': 'Sending took too long. Try again in a moment. Your text is saved.',
   'feedback.error.rate_limited': 'Too many reports from this network. Try again later. Your text is saved.',
@@ -275,6 +276,7 @@ const messages = {
   'feedback.error.consent': 'Firefox didn’t allow sending this report. Click Send again and choose Allow. Your text is saved.',
   'feedback.error.unavailable': 'Feedback isn’t reachable right now. Try again later. Your text is saved.',
   'feedback.back': 'Back to dashboard',
+  'feedback.backSettings': 'Back to settings',
 } satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof messages;
