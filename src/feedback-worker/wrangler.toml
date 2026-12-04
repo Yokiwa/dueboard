@@ -1,0 +1,17 @@
+# DueBoard feedback Worker. Deploy from the repository root:
+#   npx wrangler deploy --config src/feedback-worker/wrangler.toml
+name = "dueboard-feedback"
+main = "index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+GITHUB_REPO = "Yokiwa/dueboard-feedback"
+# Chrome Web Store id, plus the unpacked development id when testing; comma-separated.
+ALLOWED_EXTENSION_IDS = ""
+
+# Per-address counters (5 reports per 10 minutes, 20 per day). Create once with
+#   npx wrangler kv namespace create RATE --config src/feedback-worker/wrangler.toml
+# and paste the id it prints.
+[[kv_namespaces]]
+binding = "RATE"
+id = ""

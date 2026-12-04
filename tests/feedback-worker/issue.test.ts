@@ -1,0 +1,57 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { issueFor, GITHUB_BODY_MAX } from '../../src/feedback-worker/issue';
+import type { FeedbackPayload } from '../../src/feedback/payload';
+import type { ReadReport } from '../../src/feedback/report';
+
+const report = (p: Partial<ReadReport> = {}): ReadReport => ({
+  about: { version: '1.7.0', browser: 'Chrome 142', os: 'macOS', timeZone: 'UTC', utcOffsetMinutes: 0, madeAt: '2026-12-04T00:00:00Z', classSchedule: true },
+  sources: {},
+  pendingAccess: [],
+  courses: [],
+  visits: [],
+  ...p,
+});
+const course = (unknownTools: ReadReport['courses'][number]['unknownTools']) => ({
+  code: 'MA 16100', partial: false, counts: { items: 0, dated: 0, undated: 0, notSure: 0, done: 0 }, platforms: [], unknownTools,
+});
+const base: FeedbackPayload = { category: 'missing', message: 'Möbius homework\nnever shows up in DueBoard, for the whole term, in MA 16100 and others', from: 'popup', version: '1.7.0' };
+
+describe('issueFor', () => {
+  it('title is category plus 70 characters on one line', () => {
+    const { title } = issueFor(base);
+    expect(title).toBe(`[missing] ${'Möbius homework never shows up in DueBoard, for the whole term, in MA 16100 and others'.slice(0, 70)}`);
+    expect(title).not.toContain('\n');
+    expect(issueFor({ ...base, message: '' }).title).toBe('[missing] (no message)');
+  });
+
+  it('labels unknown-platform only for unknown LTI tools', () => {
+    expect(issueFor({ ...base, report: report({ courses: [course([{ title: 'Site', kind: 'website', host: 'a.edu', count: 1 }])] }) }).labels).not.toContain('unknown-platform');
+    expect(issueFor({ ...base, report: report({ courses: [course([{ title: 'Möbius', kind: 'lti', count: 2 }])] }) }).labels).toEqual(['missing', 'v1.7.0', 'unknown-platform']);
+  });
+
+  it('labels has-assignment-list when items are attached', () => {
+    expect(issueFor({ ...base, report: report({ items: [] }) }).labels).toContain('has-assignment-list');
+    expect(issueFor(base).labels).toEqual(['missing', 'v1.7.0']);
+  });
+
+  it('body has the message, email, the unknown tools table and the collapsed report', () => {
+    const { body } = issueFor({ ...base, email: 'a@b.co', report: report({ courses: [course([{ title: 'Möbius | Math', kind: 'lti', count: 2 }])] }) });
+    expect(body).toContain('> Möbius homework\n> never shows up');
+    expect(body).toContain('a@b.co');
+    expect(body).toContain('1.7.0 · Chrome 142 · macOS · from popup');
+    expect(body).toContain('| MA 16100 | Möbius \\| Math | lti |  | 2 |');
+    expect(body).toMatch(/<details><summary>Read report<\/summary>\n\n```json\n\{/);
+  });
+
+  it('a report with backticks cannot break out of its code block', () => {
+    const { body } = issueFor({ ...base, report: report({ courses: [course([{ title: 'x ``` y', kind: 'lti', count: 1 }])] }) });
+    expect(body).toMatch(/````json\n/);
+  });
+
+  it("keeps the issue body under GitHub's limit", () => {
+    const items = Array.from({ length: 600 }, (_, i) => ({ course: 'CHM 11510', title: `Problem set ${i} `.padEnd(60, 'x'), type: 'assignment', dueAt: null, sources: ['brightspace'] }));
+    const { body } = issueFor({ ...base, message: 'm'.repeat(5000), report: report({ items }) });
+    expect(body.length).toBeLessThanOrEqual(GITHUB_BODY_MAX);
+  });
+});
