@@ -198,4 +198,13 @@ describe('reportFromDashboard', () => {
     expect(r.truncated).toBeUndefined();
     expect(r.visits).toHaveLength(1);
   });
+
+  it('sends a course code, never a full course name standing in for one', () => {
+    const gs = course('gs:1', 'Intro Programming LE1 Prof Smith', { name: 'Intro Programming LE1 Prof Smith', sources: { gradescope: '1' } });
+    const coded = course('gs:2', 'MA 16100', { name: 'MA 16100 Spring', sources: { gradescope: '2' } });
+    const pearson = course('pe:1', 'Pearson MyLab', { name: 'Chem 115 Smith MWF', sources: { pearson: '1' } });
+    const r = reportFromDashboard(dash({ courses: [gs, coded, pearson], items: [] }), migrate({}), [], ctx, opts);
+    expect(r.courses.map((x) => x.code)).toEqual(['Gradescope course 1', 'MA 16100', 'Pearson MyLab']);
+    expect(JSON.stringify(r)).not.toContain('Smith');
+  });
 });

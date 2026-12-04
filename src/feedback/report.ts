@@ -1,4 +1,5 @@
 import { buildDashboard, type Dashboard } from '../core/dashboard';
+import { extractCourseCode } from '../core/courseCode';
 import { BS_BASE } from '../core/links';
 import { platformOfLink } from '../core/platforms';
 import { platformByHost } from '../core/platformRegistry';
@@ -212,7 +213,18 @@ export function reportFromDashboard(d: Dashboard, store: StoreShape, visitLog: S
   const allLinks = bs?.links ?? [];
   const recent = visitLog.slice(-MAX_VISITS);
   const courses = d.courses.filter((c) => c.isCourse);
-  const codeOf = new Map(courses.map((c) => [c.id, c.code]));
+  // A course without a code shows its full name as its code (a Gradescope title can name the instructor or section):
+  // the report calls it "Gradescope course 1" instead.
+  const unnamed = new Map<string, number>();
+  const codeOf = new Map(
+    courses.map((c) => {
+      if (c.code !== c.name || extractCourseCode(c.name) !== null) return [c.id, c.code];
+      const src = Object.keys(c.sources)[0] ?? 'other';
+      const n = (unnamed.get(src) ?? 0) + 1;
+      unnamed.set(src, n);
+      return [c.id, `${src.charAt(0).toUpperCase()}${src.slice(1)} course ${n}`];
+    }),
+  );
 
   const courseReports: CourseReport[] = courses.map((c) => {
     const ou = c.sources.brightspace;
@@ -220,7 +232,7 @@ export function reportFromDashboard(d: Dashboard, store: StoreShape, visitLog: S
     const items = d.items.filter((i) => i.courseId === c.id);
     const failure = ou ? bs?.gradebookFailures?.find((g) => g.courseId === ou) : undefined;
     return {
-      code: c.code,
+      code: codeOf.get(c.id)!,
       partial: c.partial,
       ...(failure && { gradebookFailure: failure.status }),
       counts: {

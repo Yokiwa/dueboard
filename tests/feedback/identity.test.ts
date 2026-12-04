@@ -22,6 +22,22 @@ describe('studentSecrets', () => {
     expect(await studentSecrets(impl)).toEqual([]);
   });
 
+  it('bounds the whole lookup by one deadline, not one per request', async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const { impl } = fakeFetch({
+      [`${BS}/d2l/api/versions/`]: versions,
+      [`${BS}/d2l/api/lp/1.46/users/whoami`]: { body: { FirstName: 'Jane' } },
+    });
+    const spy = ((url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return impl(url, init);
+    }) as typeof fetch;
+    await studentSecrets(spy);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]).toBeDefined();
+    expect(signals[1]).toBe(signals[0]);
+  });
+
   it('returns an empty list on a network error', async () => {
     const impl = (async () => {
       throw new TypeError('Failed to fetch');

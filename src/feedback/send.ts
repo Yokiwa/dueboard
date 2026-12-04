@@ -26,7 +26,8 @@ export async function sendFeedback(
     return body?.ok === true && typeof body.id === 'number' ? { ok: true, id: body.id } : { ok: false, error: 'unavailable' };
   } catch (e) {
     if (ctrl.signal.aborted) return { ok: false, error: 'timeout' };
-    return { ok: false, error: e instanceof TypeError ? 'offline' : 'unavailable' };
+    // A TypeError is any failed request (no network, DNS, a refused or unreachable server); only the browser knows which.
+    return { ok: false, error: e instanceof TypeError && navigator.onLine === false ? 'offline' : 'unavailable' };
   } finally {
     clearTimeout(timer);
   }

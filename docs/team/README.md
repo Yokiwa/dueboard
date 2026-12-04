@@ -15,10 +15,12 @@ dueboard/
 │   │   ├── views/           ← screens: course cards, calendar, to-do…
 │   │   ├── hooks/           ← React hooks (logic; ask before changing)
 │   │   └── i18n.tsx         ← every piece of text shown in the interface
-│   ├── entrypoints/         ← page entry points: dashboard, popup (toolbar), options (settings)
+│   ├── entrypoints/         ← page entry points: dashboard, popup (toolbar), options (settings), feedback
 │   ├── core/                ← core logic: time, due dates, merge rules
 │   ├── connectors/          ← code that reads Brightspace / Gradescope / Pearson
 │   ├── background/ sync/ syllabus/ capture/ storage/ diagnostics/   ← background sync and more
+│   ├── feedback/            ← the feedback form's read report, payload and sending
+│   ├── feedback-worker/     ← Cloudflare Worker that files feedback as private GitHub issues (deployed separately, not in the extension)
 │   └── assets/              ← icons
 ├── tests/                   ← automated tests, same layout as src/ (add tests when you change src/)
 ├── design/                  ← mockups and UI drafts not yet in the code (not built)

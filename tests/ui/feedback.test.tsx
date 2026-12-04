@@ -168,4 +168,25 @@ describe('FeedbackView', () => {
     fireEvent.change(message(), { target: { value: 'It broke' } });
     await waitFor(() => expect(sendBtn().disabled).toBe(false));
   });
+
+  it('goes back to Settings when opened from Settings, and to the dashboard otherwise', () => {
+    const { unmount } = render(<FeedbackView from="settings" endpoint="https://w.example/report" send={send} />);
+    expect(screen.getByRole('link', { name: 'Back to settings' }).getAttribute('href')).toMatch(/\/options\.html$/);
+    expect(screen.queryByRole('link', { name: 'Back to dashboard' })).toBeNull();
+    unmount();
+    view();
+    expect(screen.getByRole('link', { name: 'Back to dashboard' }).getAttribute('href')).toMatch(/\/dashboard\.html$/);
+  });
+
+  it('says so when the report could not be copied', async () => {
+    send.mockResolvedValue({ ok: false, error: 'unavailable' });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => Promise.reject(new DOMException('denied', 'NotAllowedError'))) }, configurable: true });
+    view();
+    fireEvent.change(message(), { target: { value: 'It broke' } });
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+    fireEvent.click(sendBtn());
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy report' }));
+    expect(await screen.findByText(/couldn’t copy/i)).toBeTruthy();
+    expect(screen.queryByText(/Copied\./)).toBeNull();
+  });
 });

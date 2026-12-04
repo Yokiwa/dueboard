@@ -1,10 +1,19 @@
-import { hasUnknownLti, type FeedbackPayload } from '../feedback/payload';
+import { hasUnknownTool, type FeedbackPayload } from '../feedback/payload';
 
 /** GitHub refuses an issue body longer than this. */
 export const GITHUB_BODY_MAX = 65_536;
 const TITLE_CHARS = 70;
 
-const cell = (s: string | number | undefined) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+/** Table cell text that renders as plain text: no HTML, mentions, code spans or column breaks. */
+const cell = (s: string | number | undefined) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/@/g, '&#64;')
+    .replace(/[|`\\]/g, (c) => `\\${c}`)
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** A fenced block whose fence is longer than any run of backticks inside it, so the text can't close it early. */
 function fenced(lang: string, text: string): string {
@@ -20,9 +29,10 @@ export function issueFor(p: FeedbackPayload): { title: string; body: string; lab
 
   const about = p.report?.about;
   const head = [
-    p.message.trim() ? p.message.trim().split('\n').map((l) => `> ${l}`).join('\n') : '_No message._',
+    // In a code block, the student's text can't mention anyone, embed HTML or links, or hide the rest of the issue.
+    p.message.trim() ? fenced('text', p.message.trim()) : '_No message._',
     '',
-    p.email ? `**Reply to:** ${p.email}` : '_No email given._',
+    p.email ? `**Reply to:** \`${p.email.replace(/`/g, '')}\`` : '_No email given._',
     '',
     [p.version, about?.browser, about?.os, `from ${p.from}`].filter(Boolean).join(' · '),
   ];
@@ -43,7 +53,7 @@ export function issueFor(p: FeedbackPayload): { title: string; body: string; lab
   }
 
   const labels: string[] = [p.category, `v${p.version}`];
-  if (hasUnknownLti(p.report)) labels.push('unknown-platform');
+  if (hasUnknownTool(p.report)) labels.push('unknown-platform');
   if (p.report?.items) labels.push('has-assignment-list');
   return { title, body: body.slice(0, GITHUB_BODY_MAX), labels };
 }

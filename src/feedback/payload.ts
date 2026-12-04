@@ -59,7 +59,7 @@ export function validatePayload(raw: unknown): { ok: true; payload: FeedbackPayl
   return { ok: true, payload: raw as FeedbackPayload };
 }
 
-/** The report names a Brightspace tool DueBoard doesn't know (the issue gets the `unknown-platform` label). */
-export function hasUnknownLti(report: ReadReport | undefined): boolean {
-  return Boolean(report?.courses.some((c) => c.unknownTools.some((t) => t.kind === 'lti')));
+/** The report names a tool or site DueBoard doesn't know (the issue gets the `unknown-platform` label). */
+export function hasUnknownTool(report: ReadReport | undefined): boolean {
+  return Boolean(report?.courses.some((c) => c.unknownTools.length > 0));
 }
