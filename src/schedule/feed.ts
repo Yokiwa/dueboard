@@ -15,6 +15,10 @@ export const SCHEDULING_ASSISTANT_URL = `https://${TIMETABLE_HOST}/Timetabling/s
 export const REFRESH_MS = 24 * 3600_000;
 /** After a failed read, wait this long before trying again. */
 const RETRY_MS = 6 * 3600_000;
+/** Signed out of Timetabling: the background sign-in is tried again this often (the Purdue sign-in may work again). */
+const SIGNED_OUT_RETRY_MS = 30 * 60_000;
+/** Right after a Brightspace sign-in or Refresh, a signed-out schedule is tried again unless it was tried this recently. */
+const SIGN_IN_RETRY_MS = 2 * 60_000;
 /** While the student is on a Timetabling page (so signed in): read again if the last read is older than this. */
 export const ON_VISIT_MS = 3600_000;
 /** …or if the last read failed, at most this often. */
@@ -72,15 +76,21 @@ export function scheduleRange(s: ClassSchedule): { from: string; to: string } | 
 }
 
 /**
- * Whether the schedule should be read now. Background ('auto'): daily, or 6 hours after a failure. While the student
- * is on a Timetabling page ('visit'): if the last read is an hour old, or failed (they are signed in now).
+ * Whether the schedule should be read now. Background ('auto'): daily; after a failure, 6 hours later, or 30 minutes
+ * when signed out. While the student is on a Timetabling page ('visit'): if the last read is an hour old, or failed
+ * (they are signed in now). Right after a Brightspace sign-in or Refresh ('signin'): as 'auto', but a signed-out
+ * schedule is tried again at once, since the Purdue sign-in it needs was just used.
  */
-export function refreshDue(s: ClassSchedule | undefined, now: Date, when: 'auto' | 'visit' = 'auto'): boolean {
+export function refreshDue(s: ClassSchedule | undefined, now: Date, when: 'auto' | 'visit' | 'signin' = 'auto'): boolean {
   if (!s) return true;
   const t = now.getTime();
   const read = s.readAt ? Date.parse(s.readAt) : -Infinity;
   const failed = s.error ? Date.parse(s.error.at) : -Infinity;
-  if (failed > read) return t - failed >= (when === 'visit' ? ON_VISIT_RETRY_MS : RETRY_MS);
+  if (failed > read) {
+    const signedOut = s.error!.reason === 'signed_out';
+    const wait = when === 'visit' ? ON_VISIT_RETRY_MS : !signedOut ? RETRY_MS : when === 'signin' ? SIGN_IN_RETRY_MS : SIGNED_OUT_RETRY_MS;
+    return t - failed >= wait;
+  }
   return t - read >= (when === 'visit' ? ON_VISIT_MS : REFRESH_MS);
 }
 
@@ -106,7 +116,7 @@ const activeReads = new WeakMap<ScheduleDeps, Promise<RefreshResult>>();
  * Reads the schedule when it is due ('auto' and 'visit', see refreshDue; 'now': the student asked in Settings).
  * A failed read keeps the classes already there and records why.
  */
-export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'now' = 'auto'): Promise<RefreshResult> {
+export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'signin' | 'now' = 'auto'): Promise<RefreshResult> {
   const store = await deps.load();
   if (!store.settings.schedule) return { skipped: true };
   if (when !== 'now' && !refreshDue(store.classSchedule, deps.now(), when)) return { skipped: true };
@@ -121,7 +131,7 @@ export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit'
   }
 }
 
-async function readAndSaveSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'now'): Promise<RefreshResult> {
+async function readAndSaveSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'signin' | 'now'): Promise<RefreshResult> {
   let r: ReadResult = (await deps.allowed()) ? await readFeed(SCHEDULE_URL, deps.fetch) : { ok: false, error: 'no_access' };
   // The Timetabling session ends long before the Purdue sign-in does. On a Timetabling page the student is signed in
   // already, so only background and Update reads sign in again; a landing proves nothing, only a new read does.
@@ -139,6 +149,9 @@ async function readAndSaveSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 
     return { ok: true, count: scheduleCount(schedule) };
   }
   const prev = latest.classSchedule ?? { url: SCHEDULE_URL, events: [], readAt: '' };
-  await deps.save({ classSchedule: { ...prev, error: { at, reason: r.error } } });
+  // The same failure since the last good read keeps its start, so Settings can tell a short gap from a lasting one.
+  const ongoing = prev.error && prev.error.reason === r.error && (!prev.readAt || Date.parse(prev.error.at) > Date.parse(prev.readAt));
+  const since = ongoing ? (prev.error!.since ?? prev.error!.at) : at;
+  await deps.save({ classSchedule: { ...prev, error: { at, reason: r.error, since } } });
   return r;
 }

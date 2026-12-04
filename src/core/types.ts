@@ -135,7 +135,8 @@ export interface ClassSchedule {
   /** Last successful read; '' before the first one. */
   readAt: string;
   /** The last read failed (the events are from readAt). */
-  error?: { at: string; reason: ScheduleError };
+  /** The last failed read. `since`: the first failure of the current run of failures (Settings waits before asking). */
+  error?: { at: string; reason: ScheduleError; since?: string };
 }
 
 /** A class meeting as the calendar shows it. */

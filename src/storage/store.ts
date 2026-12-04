@@ -86,7 +86,10 @@ function migrateSchedule(v: unknown): ClassSchedule | undefined {
   if (typeof r.url !== 'string' || typeof r.readAt !== 'string' || !Array.isArray(r.events)) return undefined;
   const out: ClassSchedule = { url: r.url, readAt: r.readAt, events: r.events as ClassSchedule['events'] };
   const e = obj(r.error);
-  if (typeof e.at === 'string' && typeof e.reason === 'string') out.error = { at: e.at, reason: e.reason as NonNullable<ClassSchedule['error']>['reason'] };
+  if (typeof e.at === 'string' && typeof e.reason === 'string') {
+    out.error = { at: e.at, reason: e.reason as NonNullable<ClassSchedule['error']>['reason'] };
+    if (typeof e.since === 'string') out.error.since = e.since;
+  }
   return out;
 }
 

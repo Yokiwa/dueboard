@@ -8,9 +8,12 @@ import { useT } from '../i18n';
 import { sendToBackground } from '../messaging';
 import { SCHEDULE_ERROR, termRange } from '../scheduleText';
 
+/** Signed out of MyPurdue this long, the background sign-in isn't working on its own: offer the Scheduling Assistant. */
+const SIGN_IN_HELP_MS = 48 * 3600_000;
+
 /**
  * Settings: the class schedule DueBoard reads from MyPurdue in the background (on by default). Shows what was read,
- * why the last read failed, and the one thing to do when MyPurdue needs a sign-in.
+ * why the last read failed, and, only when signing back in on its own hasn't worked for 2 days, the one thing to do.
  */
 export function ClassScheduleSettings({ store, className }: { store: StoreShape; className: string }) {
   const t = useT();
@@ -21,6 +24,9 @@ export function ClassScheduleSettings({ store, className }: { store: StoreShape;
   const read = Boolean(schedule?.readAt);
   const failed = schedule?.error && (!read || Date.parse(schedule.error.at) > Date.parse(schedule.readAt)) ? schedule.error : undefined;
   const ago = (iso: string) => t('ago', { now: new Date(), iso });
+  const signedOut = failed?.reason === 'signed_out';
+  const needsHelp = signedOut && Date.now() - Date.parse(failed!.since ?? failed!.at) >= SIGN_IN_HELP_MS;
+  const failText = failed && t(needsHelp ? 'schedule.error.signed_out_long' : SCHEDULE_ERROR[failed.reason]);
 
   async function update() {
     setBusy(true);
@@ -55,12 +61,14 @@ export function ClassScheduleSettings({ store, className }: { store: StoreShape;
                   ? scheduleCount(schedule) > 0
                     ? t('schedule.status', { n: scheduleCount(schedule), range: termRange(range?.from, range?.to), ago: ago(schedule.readAt) })
                     : t('schedule.none', { ago: ago(schedule.readAt) })
-                  : t(SCHEDULE_ERROR[failed!.reason])}
+                  : failText}
             </span>
-            {read && failed && <span className="caption-3 text-db-urgent-fg">{t('schedule.stale', { reason: t(SCHEDULE_ERROR[failed.reason]) })}</span>}
+            {read && failed && (signedOut && !needsHelp
+              ? <span className="caption-3 text-db-muted">{failText}</span>
+              : <span className="caption-3 text-db-urgent-fg">{t('schedule.stale', { reason: failText! })}</span>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            {failed?.reason === 'signed_out' && (
+            {needsHelp && (
               <button type="button" className={secondaryBtn} onClick={() => void browser.tabs.create({ url: SCHEDULING_ASSISTANT_URL })}>
                 {t('schedule.signIn')}
               </button>
