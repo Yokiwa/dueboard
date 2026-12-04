@@ -264,7 +264,7 @@ const brief = (r) => JSON.stringify({ status: r?.status, host: r?.host, landed: 
       await page.getByRole('button', { name: /Add assignment/ }).waitFor();
       check((await page.getByText('Lec21').count()) === 0, 'Lec21 is not in To-do');
       await page.getByRole('tab', { name: 'Calendar' }).click();
-      const lecChip = page.locator('a[data-kind="meeting"]').filter({ hasText: 'Lec21' });
+      const lecChip = page.locator('[data-kind="meeting"]').filter({ hasText: 'Lec21' });
       await lecChip.first().waitFor({ timeout: 10000 });
       check((await lecChip.count()) === 1 && /9:30–10:20 AM/.test((await lecChip.textContent()) ?? ''), `Lec21 is in the calendar's week view (${await lecChip.textContent()})`);
       mocks.state.meetings = false;
