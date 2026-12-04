@@ -15,5 +15,6 @@ const DEDICATED: Record<string, (doc: Document, now: Date) => FoundDue | null> =
 /** The platform's dedicated finder when there is one, then the universal finder. */
 export function findDue(doc: Document, now: Date, platformId?: string): FoundDue | null {
   const dedicated = platformId ? DEDICATED[platformId] : undefined;
-  return dedicated?.(doc, now) ?? findDueUniversal(doc, now);
+  // The fallback must see the same full Wiley fields; a short fragment could hide a conflicting deadline.
+  return dedicated?.(doc, now) ?? findDueUniversal(doc, now, platformId === 'wileyplus' ? { maxLength: Infinity, oneRowOnly: true } : undefined);
 }

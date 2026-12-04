@@ -707,6 +707,39 @@ describe('dates read on platform visits', () => {
     expect(d.items.find((x) => x.sourceKeys.includes('brightspace:topic:1'))!.dueAt).toBe('2026-11-10T04:59:00.000Z');
   });
 
+  it.each([
+    ['older page capture', 'wileyplus', '2026-11-06T12:00:00Z'],
+    ['different platform', 'aleks', '2026-11-07T12:00:00Z'],
+  ])('does not recover an empty visit from an %s', (_case, platform, checkedAt) => {
+    const i = twoCourses();
+    i.snapshots.brightspace!.items = i.snapshots.brightspace!.items.filter(r => r.sourceItemId === 'topic:1');
+    i.captured = {
+      'brightspace:topic:1': { itemKey: 'brightspace:topic:1', title: 'HW 1', dueAt: null, platform: 'wileyplus', via: 'visit', checkedAt: '2026-11-07T00:00:00Z' },
+      'title:hw1': { title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', platform, via: 'opened', checkedAt },
+    };
+    expect(buildDashboard(i, now).items[0]!.dueAt).toBeNull();
+  });
+
+  it('keeps a valid keyed deadline when a different page date was opened later', () => {
+    const i = twoCourses();
+    i.snapshots.brightspace!.items = i.snapshots.brightspace!.items.filter(r => r.sourceItemId === 'topic:1');
+    i.captured = {
+      'brightspace:topic:1': { itemKey: 'brightspace:topic:1', title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', platform: 'wileyplus', via: 'visit', checkedAt: '2026-11-07T00:00:00Z' },
+      'title:hw1': { title: 'HW 1', dueAt: '2026-11-12T04:59:00.000Z', platform: 'wileyplus', via: 'opened', checkedAt: now.toISOString() },
+    };
+    expect(buildDashboard(i, now).items[0]!.dueAt).toBe('2026-11-10T04:59:00.000Z');
+  });
+
+  it('counts hidden courses when deciding whether a page title can repair an empty visit', () => {
+    const i = twoCourses();
+    i.userState.hidden['brightspace:2'] = true;
+    i.captured = {
+      'brightspace:topic:1': { itemKey: 'brightspace:topic:1', title: 'HW 1', dueAt: null, platform: 'wileyplus', via: 'visit', checkedAt: '2026-11-07T00:00:00Z' },
+      'title:hw1': { title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', platform: 'wileyplus', via: 'opened', checkedAt: now.toISOString() },
+    };
+    expect(buildDashboard(i, now).items.find(x => x.sourceKeys.includes('brightspace:topic:1'))!.dueAt).toBeNull();
+  });
+
   it('names an unknown platform by its host', () => {
     const i = twoCourses();
     i.captured = { 'brightspace:topic:1': { itemKey: 'brightspace:topic:1', title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', platform: 'learn.example.com', via: 'visit', evidence: 'Due Nov 9', checkedAt: 'x' } };

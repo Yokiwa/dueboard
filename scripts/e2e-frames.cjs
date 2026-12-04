@@ -116,11 +116,12 @@ const brief = (r) => JSON.stringify({ status: r?.status, host: r?.host, landed: 
         if ((await local('syncMeta')).syncMeta?.brightspace?.lastError) break; // the install-time sync has ended
         await page.waitForTimeout(500);
       }
+      await settle(progressNull, 'the initial signed-out sync and its hidden recovery to finish');
       mocks.state.signedOut = false;
       mocks.state.pearson = true;
       mocks.state.pearsonWorkerExpired = true;
       mocks.state.mylabSignedIn = false;
-      await page.reload();
+      // Keep the existing onboarding page: reloading would start syncIfStale and race the button this case tests.
       await watchCreated();
       const framedBefore = mocks.state.hits.framed;
       await page.getByRole('button', { name: 'Log in to Brightspace' }).click();

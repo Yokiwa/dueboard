@@ -1,5 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { parseDueText, extractWileyDue, watchForWileyDue } from '../../src/capture/wiley';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { buildDashboard } from '../../src/core/dashboard';
+import { loadStore, patchStore, saveCaptured } from '../../src/storage/store';
+import { readFileSync } from 'node:fs';
+
+// Visible text transcribed from the reported HW15 overview; not a captured vendor DOM.
+const hw15Overview = readFileSync('tests/fixtures/wiley/hw15-overview.html', 'utf8');
 
 describe('parseDueText', () => {
   const now = new Date('2026-11-07T12:00:00-05:00');
@@ -32,6 +39,21 @@ describe('extractWileyDue', () => {
   it('null until both are on the page', () => {
     document.body.innerHTML = '<main><h1>PHYS 172H - HW11 - FA26</h1></main>';
     expect(extractWileyDue(document, now)).toBeNull();
+  });
+  it('reads the reported HW15 Sunday deadline without treating late penalties as dates', () => {
+    document.body.innerHTML = hw15Overview;
+    expect(extractWileyDue(document, new Date('2026-12-04T15:10:00-05:00'))).toEqual({
+      title: 'PHYS 172H - FA26 - HW15', dueAt: '2026-12-07T04:59:00.000Z',
+    });
+  });
+  it('reads the split HW15 due field even when its container also holds both late penalties', () => {
+    document.body.innerHTML = hw15Overview.replace(
+      '<span>Due Sunday, Dec 6 at 11:59 PM (EST)</span>',
+      '<div>Due</div><div>Sunday, Dec 6</div><div>at 11:59 PM (EST)</div>',
+    );
+    expect(extractWileyDue(document, new Date('2026-12-04T15:10:00-05:00'))).toEqual({
+      title: 'PHYS 172H - FA26 - HW15', dueAt: '2026-12-07T04:59:00.000Z',
+    });
   });
 });
 
@@ -78,5 +100,35 @@ describe('acceptCapture ignores the visit window', () => {
     const ok = { type: 'captureDue', platform: 'wiley', title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z' };
     expect(acceptCapture(ok, 'https://education.wiley.com/x', now, { fromVisit: true })).toBeNull();
     expect(acceptCapture(ok, 'https://education.wiley.com/x', now, { fromVisit: false })).not.toBeNull();
+  });
+});
+
+describe('WileyPLUS HW15: recovering a date after an earlier empty platform read', () => {
+  beforeEach(() => fakeBrowser.reset());
+  it('shows the deadline read from the opened assignment even when its keyed visit found no date', async () => {
+    const now = new Date('2026-12-04T15:10:00-05:00');
+    const title = 'PHYS 172H - FA26 - HW15';
+    const key = 'brightspace:topic:15';
+    await patchStore({
+      snapshots: { brightspace: {
+        syncedAt: now.toISOString(), partial: [], links: [],
+        courses: [{ source: 'brightspace', sourceCourseId: '172', code: 'PHYS 17200', name: 'Physics', url: 'https://purdue.brightspace.com/d2l/home/172' }],
+        items: [{ source: 'brightspace', sourceCourseId: '172', sourceItemId: 'topic:15', title, type: 'assignment', dueAt: null,
+          submitted: false, url: 'https://purdue.brightspace.com/d2l/le/content/172/viewContent/15/View',
+          launchUrl: 'https://purdue.brightspace.com/d2l/common/dialogs/quickLink/quickLink.d2l?ou=172&type=lti&rcode=HW15' }],
+      } },
+      captured: { [key]: { itemKey: key, title, dueAt: null, platform: 'wileyplus', via: 'visit', misses: 3, checkedAt: '2026-12-01T20:10:00.000Z' } },
+    });
+    document.body.innerHTML = hw15Overview;
+    const found = extractWileyDue(document, now)!;
+    expect(found).not.toBeNull();
+    const capture = acceptCapture({ type: 'captureDue', platform: 'wiley', ...found }, 'https://education.wiley.com/was/ui/v2/assessment-player/index.html', now)!;
+    expect(capture).not.toBeNull();
+    await saveCaptured([capture]);
+    const saved = await loadStore();
+    expect(Object.values(saved.captured).some(c => c.via === 'opened' && c.dueAt === '2026-12-07T04:59:00.000Z')).toBe(true);
+    const hw15 = buildDashboard(saved, now).items.find(item => item.sourceKeys.includes(key));
+    expect(hw15?.dueAt).toBe('2026-12-07T04:59:00.000Z');
+    expect(hw15?.submitted).toBe(false);
   });
 });
