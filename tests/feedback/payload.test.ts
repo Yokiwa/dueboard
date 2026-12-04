@@ -38,6 +38,15 @@ describe('validatePayload', () => {
     const big = report([{ title: 'x'.repeat(MAX_BODY_BYTES), kind: 'lti', count: 1 }]);
     expect(validatePayload({ ...base, report: big })).toEqual({ ok: false, error: 'size' });
   });
+  it('rejects a report without courses or with malformed tools', () => {
+    expect(validatePayload({ ...base, report: { error: 'x' } })).toEqual({ ok: false, error: 'report' });
+    expect(validatePayload({ ...base, report: [] })).toEqual({ ok: false, error: 'report' });
+    const bad = report([{ title: 'T', kind: 'x | y' as 'lti', count: 1 }]);
+    expect(validatePayload({ ...base, report: bad })).toEqual({ ok: false, error: 'report' });
+    const noCount = report([{ title: 'T', kind: 'lti' } as never]);
+    expect(validatePayload({ ...base, report: noCount })).toEqual({ ok: false, error: 'report' });
+    expect(validatePayload({ ...base, report: report([{ title: 'T', kind: 'lti', count: 1 }]) }).ok).toBe(true);
+  });
   it('rejects a non-object', () => {
     expect(validatePayload('hi')).toEqual({ ok: false, error: 'category' });
   });

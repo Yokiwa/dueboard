@@ -21,7 +21,23 @@ export interface FeedbackPayload {
   version: string;
   report?: ReadReport;
 }
-export type PayloadError = 'category' | 'message' | 'email' | 'from' | 'version' | 'size';
+export type PayloadError = 'category' | 'message' | 'email' | 'from' | 'version' | 'report' | 'size';
+
+const isObj = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** The parts of a read report that the issue is built from have the expected shape. */
+export function isReportShape(v: unknown): v is ReadReport {
+  if (!isObj(v) || !Array.isArray(v.courses) || !Array.isArray(v.visits) || (v.items !== undefined && !Array.isArray(v.items))) return false;
+  return v.courses.every(
+    (c) =>
+      isObj(c) &&
+      typeof c.code === 'string' &&
+      Array.isArray(c.unknownTools) &&
+      c.unknownTools.every(
+        (t) => isObj(t) && typeof t.title === 'string' && (t.kind === 'lti' || t.kind === 'website') && typeof t.count === 'number' && (t.host === undefined || typeof t.host === 'string'),
+      ),
+  );
+}
 
 /** A problem report needs a message or the read report; an idea needs words. */
 export function canSend(category: Category, message: string, hasReport: boolean): boolean {
@@ -33,11 +49,12 @@ export function canSend(category: Category, message: string, hasReport: boolean)
 export function validatePayload(raw: unknown): { ok: true; payload: FeedbackPayload } | { ok: false; error: PayloadError } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   if (!CATEGORIES.includes(r.category as Category)) return { ok: false, error: 'category' };
-  const hasReport = r.report !== undefined && r.report !== null && typeof r.report === 'object';
+  const hasReport = isObj(r.report);
   if (typeof r.message !== 'string' || !canSend(r.category as Category, r.message, hasReport)) return { ok: false, error: 'message' };
   if (r.email !== undefined && (typeof r.email !== 'string' || r.email.length > 254 || !EMAIL.test(r.email))) return { ok: false, error: 'email' };
   if (!FROMS.includes(r.from as From)) return { ok: false, error: 'from' };
   if (typeof r.version !== 'string' || !/^\d+(\.\d+){0,3}$/.test(r.version)) return { ok: false, error: 'version' };
+  if (r.report !== undefined && !isReportShape(r.report)) return { ok: false, error: 'report' };
   if (new TextEncoder().encode(JSON.stringify(raw)).length > MAX_BODY_BYTES) return { ok: false, error: 'size' };
   return { ok: true, payload: raw as FeedbackPayload };
 }

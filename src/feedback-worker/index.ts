@@ -60,58 +60,63 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const origin = allowedOrigin(req.headers.get('origin'), env);
     if (!origin) return json(403, { ok: false, error: 'rejected' }, null);
-    const path = new URL(req.url).pathname;
-
-    if (req.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'access-control-allow-origin': origin,
-          'access-control-allow-methods': 'POST',
-          'access-control-allow-headers': 'content-type',
-          'access-control-max-age': '86400',
-          vary: 'Origin',
-        },
-      });
-    }
-    if (req.method !== 'POST' || path !== '/report') return json(404, { ok: false, error: 'rejected' }, origin);
-
-    const declared = Number(req.headers.get('content-length') ?? '0');
-    if (declared > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
-    const text = await req.text();
-    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
-    let raw: unknown;
     try {
-      raw = JSON.parse(text);
-    } catch {
-      return json(400, { ok: false, error: 'rejected' }, origin);
-    }
-    const v = validatePayload(raw);
-    if (!v.ok) return json(400, { ok: false, error: 'rejected' }, origin);
+      const path = new URL(req.url).pathname;
 
-    if (env.RATE && !(await withinLimits(env.RATE, req.headers.get('cf-connecting-ip') ?? 'unknown', Date.now()))) {
-      return json(429, { ok: false, error: 'rate_limited' }, origin);
-    }
+      if (req.method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            'access-control-allow-origin': origin,
+            'access-control-allow-methods': 'POST',
+            'access-control-allow-headers': 'content-type',
+            'access-control-max-age': '86400',
+            vary: 'Origin',
+          },
+        });
+      }
+      if (req.method !== 'POST' || path !== '/report') return json(404, { ok: false, error: 'rejected' }, origin);
 
-    const issue = issueFor(v.payload);
-    try {
-      const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${env.GITHUB_TOKEN}`,
-          accept: 'application/vnd.github+json',
-          'user-agent': 'dueboard-feedback',
-          'x-github-api-version': '2022-11-28',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(issue),
-      });
-      if (res.status !== 201) return json(502, { ok: false, error: 'unavailable' }, origin);
-      const created = (await res.json()) as { number?: unknown };
-      if (typeof created.number !== 'number') return json(502, { ok: false, error: 'unavailable' }, origin);
-      return json(200, { ok: true, id: created.number }, origin);
+      const declared = Number(req.headers.get('content-length') ?? '0');
+      if (declared > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
+      const text = await req.text();
+      if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json(413, { ok: false, error: 'rejected' }, origin);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return json(400, { ok: false, error: 'rejected' }, origin);
+      }
+      const v = validatePayload(raw);
+      if (!v.ok) return json(400, { ok: false, error: 'rejected' }, origin);
+
+      if (env.RATE && !(await withinLimits(env.RATE, req.headers.get('cf-connecting-ip') ?? 'unknown', Date.now()))) {
+        return json(429, { ok: false, error: 'rate_limited' }, origin);
+      }
+
+      const issue = issueFor(v.payload);
+      try {
+        const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${env.GITHUB_TOKEN}`,
+            accept: 'application/vnd.github+json',
+            'user-agent': 'dueboard-feedback',
+            'x-github-api-version': '2022-11-28',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(issue),
+        });
+        if (res.status !== 201) return json(502, { ok: false, error: 'unavailable' }, origin);
+        const created = (await res.json()) as { number?: unknown };
+        if (typeof created.number !== 'number') return json(502, { ok: false, error: 'unavailable' }, origin);
+        return json(200, { ok: true, id: created.number }, origin);
+      } catch {
+        return json(502, { ok: false, error: 'unavailable' }, origin);
+      }
     } catch {
-      return json(502, { ok: false, error: 'unavailable' }, origin);
+      // Every answer carries CORS headers, so the page can tell the student what happened.
+      return json(500, { ok: false, error: 'unavailable' }, origin);
     }
   },
 };

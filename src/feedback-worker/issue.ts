@@ -30,7 +30,7 @@ export function issueFor(p: FeedbackPayload): { title: string; body: string; lab
   const tools = (p.report?.courses ?? []).flatMap((c) => c.unknownTools.map((t) => ({ course: c.code, ...t })));
   if (tools.length > 0) {
     head.push('', '### Unknown tools', '', '| Course | Title | Kind | Host | Links |', '|---|---|---|---|---|');
-    for (const t of tools) head.push(`| ${cell(t.course)} | ${cell(t.title)} | ${t.kind} | ${cell(t.host)} | ${t.count} |`);
+    for (const t of tools) head.push(`| ${cell(t.course)} | ${cell(t.title)} | ${cell(t.kind)} | ${cell(t.host)} | ${cell(t.count)} |`);
   }
   const top = head.join('\n');
 

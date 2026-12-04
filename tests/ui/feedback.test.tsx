@@ -145,4 +145,27 @@ describe('FeedbackView', () => {
     expect(await screen.findByText(/Firefox didn’t allow sending/)).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
+
+  it('sends without the report when it could not be made', async () => {
+    vi.mocked(sendToBackground).mockImplementation(async () => ({ error: 'Error: boom' }));
+    send.mockResolvedValue({ ok: true, id: 3 });
+    view();
+    expect(await screen.findByText(/couldn’t make the read report/)).toBeTruthy();
+    fireEvent.change(message(), { target: { value: 'It broke' } });
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+    fireEvent.click(sendBtn());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![1].report).toBeUndefined();
+    expect(JSON.stringify(send.mock.calls[0]![1])).not.toContain('boom');
+  });
+
+  it('does not hang when the background does not answer', async () => {
+    vi.mocked(sendToBackground).mockImplementation(async () => {
+      throw new Error('Could not establish connection');
+    });
+    view();
+    expect(await screen.findByText(/couldn’t make the read report/)).toBeTruthy();
+    fireEvent.change(message(), { target: { value: 'It broke' } });
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+  });
 });

@@ -44,6 +44,11 @@ describe('issueFor', () => {
     expect(body).toMatch(/<details><summary>Read report<\/summary>\n\n```json\n\{/);
   });
 
+  it('escapes every table cell', () => {
+    const { body } = issueFor({ ...base, report: report({ courses: [course([{ title: 'T', kind: 'x | y\n# H' as 'lti', count: 1 }])] }) });
+    expect(body).toContain('| MA 16100 | T | x \\| y # H |  | 1 |');
+  });
+
   it('a report with backticks cannot break out of its code block', () => {
     const { body } = issueFor({ ...base, report: report({ courses: [course([{ title: 'x ``` y', kind: 'lti', count: 1 }])] }) });
     expect(body).toMatch(/````json\n/);

@@ -61,6 +61,22 @@ describe('feedback worker', () => {
     expect(await res.json()).toEqual({ ok: false, error: 'rejected' });
   });
 
+  it('rejects a malformed report with 400, with CORS headers', async () => {
+    const res = await post({ ...valid, report: { error: 'Error: boom' } });
+    expect(res.status).toBe(400);
+    expect(res.headers.get('access-control-allow-origin')).toBe(CHROME);
+    expect(github).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 with CORS headers when something unexpected fails', async () => {
+    const body = new ReadableStream({ start: (c) => c.error(new Error('stream broke')) });
+    const req = new Request('https://w.example/report', { method: 'POST', headers: { origin: CHROME }, body, duplex: 'half' } as RequestInit);
+    const res = await worker.fetch(req, env);
+    expect(res.status).toBe(500);
+    expect(res.headers.get('access-control-allow-origin')).toBe(CHROME);
+    expect(await res.json()).toEqual({ ok: false, error: 'unavailable' });
+  });
+
   it('rejects a body over 64 KB with 413', async () => {
     expect((await post({ ...valid, message: 'x'.repeat(70_000) })).status).toBe(413);
   });

@@ -260,6 +260,7 @@ const messages = {
   'feedback.hintData': 'Ticking “Also attach my assignment list” and leaving an email helps us fix this.',
   'feedback.preview': 'See everything that will be sent',
   'feedback.loadingReport': 'Making the read report…',
+  'feedback.reportFailed': 'DueBoard couldn’t make the read report this time. You can still send your message without it.',
   'feedback.onlyOnSend': 'Nothing is sent until you click Send.',
   'feedback.send': 'Send',
   'feedback.sending': 'Sending…',

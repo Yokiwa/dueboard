@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Copy, PaperPlaneTilt } from '@phosphor-icons/react';
-import { CATEGORIES, EMAIL, MAX_MESSAGE, canSend, type Category, type FeedbackPayload, type From } from '../../feedback/payload';
+import { CATEGORIES, EMAIL, MAX_MESSAGE, canSend, isReportShape, type Category, type FeedbackPayload, type From } from '../../feedback/payload';
 import type { ReadReport } from '../../feedback/report';
 import { dataCategories, requestDataConsent } from '../../feedback/consent';
 import { clearDraft, loadDraft, saveDraft, sendFeedback, type SendError } from '../../feedback/send';
@@ -34,7 +34,8 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
   const [email, setEmail] = useState('');
   const [attachReport, setAttachReport] = useState(true);
   const [includeItems, setIncludeItems] = useState(false);
-  const [report, setReport] = useState<ReadReport | null>(null);
+  /** null while it is being made; 'failed' when the background couldn't make it (feedback is then sent without it). */
+  const [report, setReport] = useState<ReadReport | null | 'failed'>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [copied, setCopied] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -59,9 +60,14 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
     if (!attachReport) return;
     const n = ++asked.current;
     setReport(null);
-    void sendToBackground<ReadReport>({ type: 'feedbackReport', includeItems }).then((r) => {
-      if (n === asked.current) setReport(r ?? null);
-    });
+    sendToBackground<unknown>({ type: 'feedbackReport', includeItems }).then(
+      (r) => {
+        if (n === asked.current) setReport(isReportShape(r) ? r : 'failed');
+      },
+      () => {
+        if (n === asked.current) setReport('failed');
+      },
+    );
   }, [attachReport, includeItems]);
 
   useEffect(() => {
@@ -79,12 +85,12 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
       ...(emailTrim && { email: emailTrim }),
       from,
       version,
-      ...(attachReport && report && { report }),
+      ...(attachReport && report && report !== 'failed' && { report }),
     }),
     [category, message, emailTrim, from, version, attachReport, report],
   );
-  const waitingForReport = attachReport && !report;
-  const ready = !waitingForReport && !emailBad && canSend(category, message, attachReport) && status.kind !== 'sending';
+  const waitingForReport = attachReport && report === null;
+  const ready = !waitingForReport && !emailBad && canSend(category, message, Boolean(payload.report)) && status.kind !== 'sending';
 
   const submit = async () => {
     if (!ready) return;
@@ -174,6 +180,7 @@ export function FeedbackView({ from, endpoint, send = sendFeedback, requestConse
                 <input type="checkbox" checked={attachReport && includeItems} disabled={!attachReport} onChange={(e) => setIncludeItems(e.target.checked)} />
                 <span>{t('feedback.includeItems')}</span>
               </label>
+              {attachReport && report === 'failed' && <p className="m-0 body-6 text-db-urgent-fg">{t('feedback.reportFailed')}</p>}
               {DATA_CATEGORIES.includes(category) && <p className={hint}>{t('feedback.hintData')}</p>}
             </div>
 
