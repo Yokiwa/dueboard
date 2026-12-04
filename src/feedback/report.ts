@@ -3,8 +3,8 @@ import { BS_BASE } from '../core/links';
 import { platformOfLink } from '../core/platforms';
 import { platformByHost } from '../core/platformRegistry';
 import { ALL_SOURCES, type Item, type RawLink, type StoreShape } from '../core/types';
-import { scrubJson } from '../diagnostics/scrub';
 import type { StoredVisitLogEntry } from '../storage/store';
+import { stripUrl } from '../visits/messages';
 
 /**
  * The read report attached to feedback: what DueBoard read, what it could not, and which tools in the student's courses
@@ -43,7 +43,6 @@ export interface ReportItem {
   dueAt: string | null;
   dueFrom?: string;
   duePlatform?: string;
-  dueEvidence?: string;
   sources: string[];
   doneBy?: string;
   fullScore?: boolean;
@@ -63,7 +62,11 @@ export interface ReportOptions {
   secrets: string[];
 }
 
-export const REPORT_MAX_CHARS = 50_000;
+/**
+ * UTF-8 bytes. With the 5,000-character message (up to 15,000 bytes) and the envelope, a payload stays under the
+ * Worker's 64 KiB limit.
+ */
+export const REPORT_MAX_BYTES = 45_000;
 const MAX_VISITS = 30;
 const MAX_UNKNOWN_PER_COURSE = 20;
 const BS_HOST = new URL(BS_BASE).hostname;
@@ -111,23 +114,55 @@ function unknownTools(links: RawLink[]): UnknownTool[] {
   return [...out.values()].slice(0, MAX_UNKNOWN_PER_COURSE);
 }
 
+/** A launch address as the visit log records it (`opened` is the launch URL without query or fragment). */
+const launchKey = (url: string): string => {
+  try {
+    return stripUrl(new URL(url, BS_BASE).href);
+  } catch {
+    return '';
+  }
+};
+
+/** Known platforms among a course's links, with the visits made through those links. */
 function platformsOf(links: RawLink[], visits: StoredVisitLogEntry[]): CourseReport['platforms'] {
   const byLabel = new Map<string, { label: string; links: number; visited: number; lastResult?: string }>();
+  const labelOfLaunch = new Map<string, string>();
   for (const l of links) {
     const def = platformOfLink(l.title, l.url);
     if (!def) continue;
     const p = byLabel.get(def.label) ?? { label: def.label, links: 0, visited: 0 };
     p.links++;
     byLabel.set(def.label, p);
+    labelOfLaunch.set(launchKey(l.url), def.label);
   }
   for (const v of visits) {
-    const label = v.site ? platformByHost(v.site)?.label : undefined;
+    const label = labelOfLaunch.get(launchKey(v.opened));
     const p = label ? byLabel.get(label) : undefined;
     if (!p) continue;
     p.visited++;
     p.lastResult = v.result; // the log is oldest first
   }
   return [...byLabel.values()];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+/**
+ * Removes the student's identity from every string: a string naming them (any case, as a whole word, so "Al" doesn't hit
+ * "Algebra") becomes [REDACTED], and email addresses become user@example.com. A number equal to their id is redacted too.
+ */
+function redact<T>(value: T, secrets: string[]): T {
+  const live = secrets.map((s) => s.trim()).filter((s) => s.length > 0);
+  const words = live.map((s) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(s)}(?=$|[^\\p{L}\\p{N}])`, 'iu'));
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'string') return words.some((re) => re.test(v)) ? '[REDACTED]' : v.replace(EMAIL, 'user@example.com');
+    if (typeof v === 'number') return live.includes(String(v)) ? '[REDACTED]' : v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, child]) => [k, walk(child)]));
+    return v;
+  };
+  return walk(value) as T;
 }
 
 const isDone = (i: Item) => i.submitted || i.doneByUser;
@@ -140,32 +175,33 @@ function reportItem(i: Item, code: string): ReportItem {
     dueAt: i.dueAt,
     ...(i.dueFrom && { dueFrom: i.dueFrom }),
     ...(i.duePlatform && { duePlatform: i.duePlatform }),
-    ...(i.dueEvidence && { dueEvidence: i.dueEvidence }),
     sources: [...i.sources],
     ...(i.doneBy && { doneBy: i.doneBy.by }),
     ...(i.score && { fullScore: i.score.possible !== undefined && i.score.earned !== undefined ? i.score.earned >= i.score.possible : /^100(\.0+)?%$/.test(i.score.text.trim()) }),
   };
 }
 
-/** Cuts visits (oldest first), then items (last first), until the report fits REPORT_MAX_CHARS. */
+const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/** Cuts visits (oldest first), then items (last first), until the report fits REPORT_MAX_BYTES. */
 function fit(r: ReadReport): ReadReport {
-  const size = () => JSON.stringify(r).length;
-  let over = size() - REPORT_MAX_CHARS;
+  const size = () => bytes(r);
+  let over = size() - REPORT_MAX_BYTES;
   if (over <= 0) return r;
   const cut = new Set<'visits' | 'items'>();
   while (over > 0 && r.visits.length > 0) {
     r.visits.shift();
     cut.add('visits');
     r.truncated = [...cut];
-    over = size() - REPORT_MAX_CHARS;
+    over = size() - REPORT_MAX_BYTES;
   }
   while (over > 0 && r.items && r.items.length > 0) {
     // Drop by measured size so a long list doesn't cost one stringify per item.
     let freed = 0;
-    while (freed < over && r.items.length > 0) freed += JSON.stringify(r.items.pop()).length + 1;
+    while (freed < over && r.items.length > 0) freed += bytes(r.items.pop()) + 1;
     cut.add('items');
     r.truncated = [...cut];
-    over = size() - REPORT_MAX_CHARS;
+    over = size() - REPORT_MAX_BYTES;
   }
   return r;
 }
@@ -227,7 +263,7 @@ export function reportFromDashboard(d: Dashboard, store: StoreShape, visitLog: S
     visits: recent.map((v) => ({ at: v.at, site: v.site ?? hostOf(v.landed ?? v.opened), ...(v.mode && { mode: v.mode }), result: v.result })),
     ...(opts.includeItems && { items: d.items.filter((i) => codeOf.has(i.courseId)).map((i) => reportItem(i, codeOf.get(i.courseId)!)) }),
   };
-  return fit(scrubJson(report, opts.secrets) as ReadReport);
+  return fit(redact(report, opts.secrets));
 }
 
 /** The read report for the student's current data. */

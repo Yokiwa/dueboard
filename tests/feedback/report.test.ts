@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReadReport, reportFromDashboard, REPORT_MAX_CHARS, type ReportContext } from '../../src/feedback/report';
+import { buildReadReport, reportFromDashboard, REPORT_MAX_BYTES, type ReportContext } from '../../src/feedback/report';
 import { migrate, type StoredVisitLogEntry } from '../../src/storage/store';
 import type { RawLink, StoreShape } from '../../src/core/types';
 import { course, dash, item, NOW } from '../ui/fixtures';
@@ -105,7 +105,43 @@ describe('buildReadReport', () => {
     const r = buildReadReport(storeWith([lnk('100', 'Jane Doe – notes tool', `${BS}/d2l/le/lti/9/launch`)]), [], ctx, { includeItems: false, secrets: ['Jane', 'Doe'] });
     expect(r.courses[0]!.unknownTools[0]!.title).toBe('[REDACTED]');
   });
+  it('redacts the name in any case and on word boundaries only', () => {
+    const r = buildReadReport(
+      storeWith([
+        lnk('100', 'DOE JANE – Lab 3 tool', `${BS}/d2l/le/lti/10/launch`),
+        lnk('100', 'jane_doe project', `${BS}/d2l/le/lti/11/launch`),
+        lnk('100', 'Algebra Lab', `${BS}/d2l/le/lti/12/launch`),
+      ]),
+      [],
+      ctx,
+      { includeItems: false, secrets: ['Jane', 'Doe', 'Al'] },
+    );
+    expect(r.courses[0]!.unknownTools.map((t) => t.title)).toEqual(['[REDACTED]', '[REDACTED]', 'Algebra Lab']);
+  });
+
+  it('counts visits for a course only from that course\'s links', () => {
+    const s = migrate({
+      snapshots: {
+        brightspace: {
+          syncedAt: NOW.toISOString(),
+          courses: [
+            { source: 'brightspace', sourceCourseId: '100', name: 'CHM 11510', code: 'CHM 11510', url: `${BS}/d2l/home/100` },
+            { source: 'brightspace', sourceCourseId: '200', name: 'PHYS 17200', code: 'PHYS 17200', url: `${BS}/d2l/home/200` },
+          ],
+          items: [],
+          links: [lnk('100', 'WebAssign', `${BS}/d2l/le/lti/1/launch`), lnk('200', 'WebAssign', `${BS}/d2l/le/lti/2/launch`)],
+          partial: [],
+        },
+      },
+    });
+    const log = [visit(1, { opened: `${BS}/d2l/le/lti/1/launch`, result: 'found' }), visit(2, { opened: `${BS}/d2l/le/lti/1/launch`, result: 'none' })];
+    const r = buildReadReport(s, log, ctx, opts);
+    const by = Object.fromEntries(r.courses.map((c) => [c.code, c.platforms[0]]));
+    expect(by['CHM 11510']).toEqual({ label: 'WebAssign', links: 1, visited: 2, lastResult: 'none' });
+    expect(by['PHYS 17200']).toEqual({ label: 'WebAssign', links: 1, visited: 0 });
+  });
 });
+
 
 describe('reportFromDashboard', () => {
   const c = course('bs:100', 'CHM 11510', { sources: { brightspace: '100' } });
@@ -134,11 +170,25 @@ describe('reportFromDashboard', () => {
     expect(text).not.toContain('"earned"');
   });
 
+  it('never sends the quoted page text behind a date', () => {
+    const quoted = item('q', c.id, 'HW 9', past, { dueFrom: 'platform', duePlatform: 'ALEKS', dueEvidence: "Read from ALEKS: 'HW 9 Due 11/01 Score 8/10'" });
+    const r = reportFromDashboard(dash({ courses: [c], items: [quoted] }), migrate({}), [], ctx, { includeItems: true, secrets: [] });
+    expect(r.items![0]).toMatchObject({ dueFrom: 'platform', duePlatform: 'ALEKS' });
+    expect(JSON.stringify(r)).not.toContain('Score 8/10');
+  });
+
+  it('measures the size limit in UTF-8 bytes', () => {
+    const many = Array.from({ length: 1500 }, (_, i) => item(`u${i}`, c.id, `Problem set ${i} – “chapter” `.padEnd(60, '–'), past));
+    const r = reportFromDashboard(dash({ courses: [c], items: many }), migrate({}), [], ctx, { includeItems: true, secrets: [] });
+    expect(new TextEncoder().encode(JSON.stringify(r)).length).toBeLessThanOrEqual(REPORT_MAX_BYTES);
+    expect(r.truncated).toEqual(['items']);
+  });
+
   it('stays under the size limit by cutting visits, then items', () => {
     const many = Array.from({ length: 2000 }, (_, i) => item(`i${i}`, c.id, `Problem set ${i} `.padEnd(80, 'x'), past));
     const big = dash({ courses: [c], items: many });
     const r = reportFromDashboard(big, migrate({}), Array.from({ length: 30 }, (_, i) => visit(i)), ctx, { includeItems: true, secrets: [] });
-    expect(JSON.stringify(r).length).toBeLessThanOrEqual(REPORT_MAX_CHARS);
+    expect(new TextEncoder().encode(JSON.stringify(r)).length).toBeLessThanOrEqual(REPORT_MAX_BYTES);
     expect(r.visits).toEqual([]);
     expect(r.truncated).toEqual(['visits', 'items']);
   });

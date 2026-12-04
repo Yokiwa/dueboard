@@ -140,7 +140,7 @@ It is tested against stored fixtures. Contents:
 - **Recent visits:** the last 30 visit-log entries, reduced to time, platform or host, mode and result. No page text,
   clicked labels, evidence or URL paths.
 - **Assignment list** (only when ticked): per item, course code, title, type, due date, where the date came from
-  (`dueFrom`, `duePlatform`, and the short `dueEvidence`), sources, and how it counts as done (`doneBy`), plus
+  (`dueFrom` and `duePlatform`; the quoted page text behind a date, `dueEvidence`, is never sent), sources, and how it counts as done (`doneBy`), plus
   `fullScore: true/false` when a score was read. No score numbers.
 
 Every string goes through the existing scrubbers (`src/diagnostics/scrub.ts`): email addresses are removed, and any
@@ -149,7 +149,7 @@ these. While building the report, the background asks Brightspace's `users/whoam
 `src/diagnostics/probe.ts` already does, and uses them only as the scrub list. If that fails (signed out), the report is
 built without it. Every string in the report is a title or label, not page text. URLs keep only origin and path, with ids in
 the path kept (they identify courses and topics, not students) and query strings dropped. If the whole report would
-exceed 50,000 characters, recent visits are cut first, then the assignment list (with a note saying so).
+exceed 45,000 bytes of UTF-8, recent visits are cut first, then the assignment list (with a note saying so).
 
 ## Sending
 
