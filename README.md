@@ -18,6 +18,8 @@
 - **A new dashboard.** The next deadline is a large tile with its countdown as the biggest text on the page, next to *due in 48 h* and *due this week* tiles (click one to see the homework behind the number) and a *Next 7 days* strip. Course cards are tiles in each course's color.
 - **Your real class schedule.** DueBoard reads your own lecture, recitation and lab times, rooms and instructors from MyPurdue and shows them in the calendar's week view, even for courses that post nothing in Brightspace. It is read again every day, so next term's classes appear once you are registered.
 - **Only Brightspace asks you to sign in.** Gradescope, Pearson and the other homework sites are read through Brightspace; when the Brightspace session ends there is one *Reconnect Brightspace* button.
+- **One course's work at a time in the week view** (1.7.2). What's due shows as small colored dots above your classes; click a course, or one of its classes, to open just that course's work.
+- **Tick work off from the toolbar popup** (1.7.2), with Undo.
 - **Send feedback** from the dashboard, the popup or Settings, optionally with a read report you can check before it is sent.
 - **Syncs when Chrome opens** if the last sync is more than 30 minutes old, and tries again shortly when a site could not be reached.
 - **New site access:** `timetable.mypurdue.purdue.edu` (your class schedule). Chrome asks you to approve it when DueBoard updates.
@@ -33,7 +35,7 @@ At Purdue every course lives in Brightspace, but homework is spread across Grade
 - **One sign-in.** Start with Brightspace; it is the only site DueBoard ever asks you to sign in to. DueBoard reads your courses and discovers their platforms, and reaches Gradescope, Pearson and the others through your Brightspace links. Automatic sync never navigates the dashboard or creates a tab or window. Vendor-required authentication or consent can still need your interaction.
 - **Course cards.** Upcoming work per course with countdowns, plus one-click shortcuts to each course's platforms.
 - **Next deadline.** The nearest deadline is the largest tile at the top, with a live countdown, an *Open* button and a *Done* button. Beside it, *due in 48 h* and *due this week* open the list behind each number, and *Next 7 days* shows how the week fills up.
-- **Calendar and to-do views.** Animated switching between course cards, week and month calendars, and a to-do list you can tick off, grouped into Overdue, Today, This week and Later with a count on each group. The week view lists what's due each day on top and your class meetings below in a time grid; classes appear only there, never among your work.
+- **Calendar and to-do views.** Animated switching between course cards, week and month calendars, and a to-do list you can tick off, grouped into Overdue, Today, This week and Later with a count on each group. The week view lists what's due each day on top and your class meetings below in a time grid; classes appear only there, never among your work. In a week with classes, the work is folded into colored dots, and clicking a course (or one of its classes) opens just that course's work.
 - **Your class schedule from MyPurdue.** Lecture, recitation and lab times, rooms and instructors, read from your own MyPurdue schedule once a day, so a new term's classes appear as soon as you are registered. It can be turned off in Settings.
 - **Finished work ticks itself off, with its score.** Brightspace (your submission or gradebook grade), Gradescope, Pearson MyLab and other homework pages say whether you handed the work in and what you scored. Homework is ticked off for you only at 100% (or full points); any other score stays visible on the item, and you tick it yourself. Untick something DueBoard ticked and it stays unticked.
 - **Overdue for the whole term.** Every past-due assignment, quiz and homework since the course started, not only last week's. Work no source has said anything about moves into a collapsed **Not sure if handed in** section of the to-do list until one does, or until you tick it.
@@ -43,7 +45,7 @@ At Purdue every course lives in Brightspace, but homework is spread across Grade
 - **Dates in titles.** A homework titled "HW11_due_Nov 11" gets that date.
 - **Syllabus suggestions.** Dated work found in your syllabus (Simple Syllabus, or a PDF in Content), to add with one click.
 - **Automatic sync** every 30 minutes and when Chrome opens, using the sessions already in your browser.
-- **Toolbar popup.** The next deadline with its countdown and the next five items, one click from the toolbar.
+- **Toolbar popup.** The next deadline with its countdown and the next five items, each with a checkbox to mark it done.
 - **Send feedback.** A feedback button in the dashboard, the popup and Settings opens a short form; you see everything in the report before it is sent.
 - **Chrome, Edge and Firefox** (and other Chromium browsers such as Brave, Arc and Opera).
 
