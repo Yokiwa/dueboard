@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.0 — 2026-12
+
+Includes everything from 1.6.2.
+
+- **New dashboard** (#82): a bento grid. The next deadline is a large tile with the countdown as the biggest text on the page, beside "due in 48 h" and "due this week" tiles and a "Next 7 days" strip. Course cards are tiles in the course's color, and busier courses get a taller tile. The dark theme was re-tuned
+- **"Due in 48 h" and "due this week" open a list** (#95): click either tile to see the homework behind the number, grouped by day, with a switch between the next 48 hours and the next 7 days
+- **Your class schedule from MyPurdue in the calendar** (#57, #64, #65, #77): DueBoard reads your own lecture, recitation and lab times, rooms and instructors from MyPurdue in the background and shows them in the week view, even for courses that post nothing in the Brightspace calendar. It keeps the last good schedule if a refresh is cut off, and Settings offers to sign in to MyPurdue when needed. It can be turned off in Settings
+- **Sync when Chrome opens** (#94): if the last sync is more than 30 minutes old, DueBoard syncs right away. A sync that could not reach a site (say, before Wi-Fi is back after the laptop wakes) is tried again after 1, 5 and 15 minutes
+- **Only Brightspace asks you to sign in** (#45, #52, #93): DueBoard reads every homework platform through Brightspace, so the dashboard no longer tells you about Gradescope or Pearson sessions. Brightspace signs back in silently when your school sign-in can still be reused; otherwise there is one "Reconnect Brightspace" button. The header's sync time is when Brightspace last synced
+- **Homework is ticked off only at 100%** (#80, #84): work is checked automatically only when its score is exactly 100% (or full points), on every platform. Any other score stays visible on the item, and you tick it yourself. Quizzes and exams work as before
+- **More reliable homework reading**: Pearson and WileyPLUS homework opens directly (#48, #50, #72); all your MyLab scores are read in one Refresh (#81); a threshold, progress bar or late penalty is no longer read as a score (#63); hidden page sections are ignored (#67); deadlines with a time zone are read correctly and are not confused with availability dates (#66)
+- **Gradescope**: one course that refuses you (a closed or dropped course) no longer signs out all of Gradescope (#54, #75), and Gradescope signs back in through a homework link when there is no Gradescope link in Brightspace (#53)
+- **Calendar fixes**: all-day Brightspace events land on their day instead of under "No due date" (#51); a calendar entry like "HW 14 due Sat" merges with the HW14 assignment instead of showing twice (#46); homework from the calendar stays on the dashboard when a calendar read fails (#92); recitation meetings and announcements no longer show up as homework (#73)
+- Settings → Diagnostics shows Brightspace gradebook read failures (#56)
+- **New site access**: `timetable.mypurdue.purdue.edu`, to read your class schedule. Chrome asks you to approve it when DueBoard updates
+
 ## 1.6.2 — 2026-11
 
 Includes everything from 1.6.1 (it was never published on the stores).
