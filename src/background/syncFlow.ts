@@ -30,6 +30,11 @@ export interface SyncAndVisitDeps {
   save: (patch: Partial<StoreShape>) => Promise<void>;
   /** Reads syllabus files and checks course navigation bars; returns what changed. */
   syllabus?: (store: StoreShape) => Promise<Pick<StoreShape, 'syllabus' | 'syllabusNav'>>;
+  /**
+   * Reads the class schedule when it is due. It may sign in to MyPurdue in the hidden reader, which takes up to a minute,
+   * so it runs after the report, beside syllabi and visits; the run waits for it before it ends.
+   */
+  schedule?: (trigger: Trigger) => Promise<unknown>;
   /** Reads one background source again (after its sign-in was restored through Brightspace). */
   resync: (source: 'gradescope' | 'pearson', sessionHtml?: string) => Promise<SyncReport>;
   now: () => Date;
@@ -136,25 +141,36 @@ async function readAndVisit(
     onReport(report);
   }
   if (report.brightspace === 'not_logged_in') return report;
-  if (deps.syllabus) {
-    await status({ done: 0, total: 0, phase: 'syllabus' });
-    const before = await deps.load();
-    const patch = await deps.syllabus(before);
-    if (Object.keys(patch.syllabus).length || Object.keys(patch.syllabusNav).length) {
-      const latest = await deps.load();
-      await deps.save({ syllabus: { ...latest.syllabus, ...patch.syllabus }, syllabusNav: { ...latest.syllabusNav, ...patch.syllabusNav } });
-    }
+  const schedule = report.brightspace === 'ok' && deps.schedule
+    ? deps.schedule(trigger).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e))
+    : undefined;
+  try {
+    return await afterReport();
+  } finally {
+    await schedule;
   }
-  const store = await deps.load();
-  const targets = dueVisits(store, deps.now(), trigger, await deps.granted()).filter(t => t.key !== 'brightspace:session');
-  if (targets.length === 0) return report;
-  const sessions = targets.filter((target) => target.mode === 'session');
-  const homework = targets.filter((target) => target.mode !== 'session');
-  // Restore source sessions before the longer homework scan so source assignments arrive in this sync.
-  const outcomes = await visit(sessions.length ? sessions : targets);
-  await reconcile(outcomes);
-  if (sessions.length && homework.length) await reconcile(await visit(homework));
-  return report;
+
+  async function afterReport(): Promise<SyncReport> {
+    if (deps.syllabus) {
+      await status({ done: 0, total: 0, phase: 'syllabus' });
+      const before = await deps.load();
+      const patch = await deps.syllabus(before);
+      if (Object.keys(patch.syllabus).length || Object.keys(patch.syllabusNav).length) {
+        const latest = await deps.load();
+        await deps.save({ syllabus: { ...latest.syllabus, ...patch.syllabus }, syllabusNav: { ...latest.syllabusNav, ...patch.syllabusNav } });
+      }
+    }
+    const store = await deps.load();
+    const targets = dueVisits(store, deps.now(), trigger, await deps.granted()).filter(t => t.key !== 'brightspace:session');
+    if (targets.length === 0) return report;
+    const sessions = targets.filter((target) => target.mode === 'session');
+    const homework = targets.filter((target) => target.mode !== 'session');
+    // Restore source sessions before the longer homework scan so source assignments arrive in this sync.
+    const outcomes = await visit(sessions.length ? sessions : targets);
+    await reconcile(outcomes);
+    if (sessions.length && homework.length) await reconcile(await visit(homework));
+    return report;
+  }
 
   async function reconcile(outcomes: VisitOutcome[]): Promise<void> {
     for (const src of ['gradescope', 'pearson'] as const) {

@@ -115,6 +115,14 @@ export function hostPermissions(): string[] {
   return [...manifestOrigins(), TIMETABLE_ORIGIN];
 }
 
+/**
+ * Where the hidden reader runs: every platform site, and Timetabling, so the MyPurdue sign-in visit can say where it
+ * went and what the page showed. Build-time safe.
+ */
+export function frameReaderOrigins(): string[] {
+  return hostPermissions();
+}
+
 /** Brightspace, then every site of a platform DueBoard reads (also where its page scripts run). Build-time safe. */
 export function manifestOrigins(): string[] {
   const origins = new Set(PLATFORMS.filter((x) => x.reader !== 'none').flatMap(originPatterns));

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { syncAndVisit, type SyncAndVisitDeps } from '../../src/background/syncFlow';
+import { startSync, syncAndVisit, type SyncAndVisitDeps } from '../../src/background/syncFlow';
 import { migrate } from '../../src/storage/store';
 import type { StoreShape } from '../../src/core/types';
 import type { VisitOutcome, VisitTarget } from '../../src/visits/schedule';
@@ -195,6 +195,39 @@ describe('startSync', () => {
     await auto.done;
     await new Promise((r) => setTimeout(r, 20));
     expect(d.sync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('syncAndVisit: class schedule', () => {
+  it('reads the schedule after the report, beside the visits, and the run waits for it', async () => {
+    const order: string[] = [];
+    let finishSchedule!: () => void;
+    const schedule = vi.fn((_t: string) => {
+      order.push('schedule start');
+      return new Promise<void>((r) => (finishSchedule = () => { order.push('schedule end'); r(); }));
+    });
+    const visit = vi.fn(async () => { order.push('visits'); return [] as VisitOutcome[]; });
+    const { d } = deps(withHomework(), [], { schedule, visit });
+    const run = startSync(d, 'manual');
+    await run.report;
+    order.push('report');
+    let done = false;
+    void run.done.then(() => (done = true));
+    await vi.waitFor(() => expect(order).toContain('visits'));
+    expect(schedule).toHaveBeenCalledWith('manual');
+    expect(done).toBe(false);
+    finishSchedule();
+    await run.done;
+    expect(order.indexOf('report')).toBeLessThan(order.indexOf('schedule end'));
+  });
+
+  it('not while Brightspace is signed out, and a failing schedule read does not break the run', async () => {
+    const schedule = vi.fn(async () => undefined);
+    const out = deps(withHomework(), [], { schedule, sync: vi.fn(async () => ({ brightspace: 'not_logged_in' as const })) });
+    await syncAndVisit(out.d, 'auto');
+    expect(schedule).not.toHaveBeenCalled();
+    const broken = deps(withHomework(), [], { schedule: vi.fn(async () => Promise.reject(new Error('offscreen gone'))) });
+    await expect(syncAndVisit(broken.d, 'auto')).resolves.toEqual({ brightspace: 'ok', gradescope: 'ok' });
   });
 });
 

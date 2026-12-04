@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLATFORMS, hostMatches, hostPermissions, manifestOrigins, originPatterns, platformByHost, platformById, platformByTitle } from '../../src/core/platformRegistry';
+import { PLATFORMS, frameReaderOrigins, hostMatches, hostPermissions, manifestOrigins, originPatterns, platformByHost, platformById, platformByTitle } from '../../src/core/platformRegistry';
 
 describe('platform registry', () => {
   it('finds platforms by host', () => {
@@ -84,6 +84,13 @@ describe('platform registry', () => {
     }
     expect(new Set(o).size).toBe(o.length);
     expect(o.slice(1)).toEqual([...o.slice(1)].sort());
+  });
+});
+
+describe('frameReaderOrigins', () => {
+  it('the hidden reader also runs on Timetabling, so the MyPurdue sign-in visit can report where it went', () => {
+    expect(frameReaderOrigins()).toEqual(hostPermissions());
+    expect(frameReaderOrigins()).toContain('https://timetable.mypurdue.purdue.edu/*');
   });
 });
 

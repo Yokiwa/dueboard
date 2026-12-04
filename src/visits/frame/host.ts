@@ -157,7 +157,8 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
     // Progress may extend a multi-stage launcher, but never indefinitely.
     const cap = v.req.mode === 'launch' ? 45_000 : v.req.mode === 'session' ? 80_000 : 120_000;
     at = Math.min(at, v.startedAt + cap);
-    v.timer = setTimeout(() => v.finish(status), Math.max(0, at - timers.now()));
+    // A MyPurdue sign-in visit has no page that proves it worked: reaching Timetabling and staying is all it can do.
+    v.timer = setTimeout(() => v.finish(v.req.platform === 'mypurdue' && v.landed ? 'landed' : status), Math.max(0, at - timers.now()));
   };
 
   const handle = (v: Visit, direct: boolean, m: Inner) => {
@@ -306,7 +307,7 @@ export function createFrameHost(doc: Document, timers: { now(): number } = { now
       if (!v) return null;
       if (r.type === 'frameConfig') {
         // Sign-in visits may press one link too (Pearson's Assignments), which may open a new tab: it opens in the frame.
-        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || (v.req.mode === 'session' && v.req.platform !== 'brightspace'), titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
+        return { mode: v.req.mode, platform: v.req.platform, allowOpen: v.req.mode === 'due' || v.req.mode === 'check' || (v.req.mode === 'session' && v.req.platform !== 'brightspace' && v.req.platform !== 'mypurdue'), titles: v.req.titles ?? [], ...(v.req.launch && { launch: v.req.launch }) };
       }
       const binding = v.nonces.get(r.nonce)!;
       if (r.type === 'frameLaunchStep' || r.type === 'frameLaunchReady' || r.type === 'frameLaunchLink' || r.type === 'framePearsonHomework') {
