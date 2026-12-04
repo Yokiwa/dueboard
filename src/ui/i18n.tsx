@@ -242,6 +242,7 @@ const messages = {
   'schedule.error.signed_out': 'MyPurdue needs you to sign in. Open the Scheduling Assistant once and DueBoard will read your schedule.',
   'schedule.error.not_calendar': "MyPurdue didn't return your schedule. DueBoard will try again later.",
   'feedback.title': 'Send feedback',
+  'feedback.open': 'Send feedback',
   'feedback.intro': 'Tell us what went wrong or what you would like. Nothing is sent until you click Send.',
   'feedback.category': 'What happened?',
   'feedback.category.missing': 'Homework is missing',

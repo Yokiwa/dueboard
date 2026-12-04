@@ -6,7 +6,8 @@ import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { useDashboard } from '../../ui/hooks/useDashboard';
 import { useNow } from '../../ui/hooks/useNow';
 import { useT } from '../../ui/i18n';
-import { ArrowRight, Gear } from '@phosphor-icons/react';
+import { ArrowRight, ChatCircleText, Gear } from '@phosphor-icons/react';
+import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { iconBtn, primaryBtn } from '../../ui/forms';
 import { BrandMark } from '../../ui/components/BrandMark';
 import type { Dashboard } from '../../core/dashboard';
@@ -29,9 +30,16 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
           <BrandMark className="size-5" />
           DueBoard
         </span>
-        <button type="button" onClick={() => void browser.runtime.openOptionsPage()} aria-label={t('settings')} title={t('settings')} className={iconBtn}>
-          <Gear aria-hidden="true" size={18} />
-        </button>
+        <span className="flex items-center gap-2">
+          {FEEDBACK_ENDPOINT && (
+            <button type="button" onClick={() => void browser.tabs.create({ url: feedbackPageUrl('popup') })} aria-label={t('feedback.open')} title={t('feedback.open')} className={iconBtn}>
+              <ChatCircleText aria-hidden="true" size={18} />
+            </button>
+          )}
+          <button type="button" onClick={() => void browser.runtime.openOptionsPage()} aria-label={t('settings')} title={t('settings')} className={iconBtn}>
+            <Gear aria-hidden="true" size={18} />
+          </button>
+        </span>
       </div>
       {progress && <p className="m-0 caption-2 text-db-muted">{t('sync.visiting', { done: progress.done, total: progress.total })}</p>}
       <NextDueBanner item={next} course={dashboard.courses.find((c) => c.id === next?.courseId)} now={now} />
