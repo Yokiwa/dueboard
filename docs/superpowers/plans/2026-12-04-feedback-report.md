@@ -62,7 +62,6 @@
   }
   export const REPORT_MAX_CHARS = 50_000;
   export function buildReadReport(store: StoreShape, visitLog: StoredVisitLogEntry[], ctx: ReportContext, opts: { includeItems: boolean; secrets: string[] }): ReadReport
-  export function hasUnknownLti(report: ReadReport): boolean
   ```
 
 Decisions the tests pin:
@@ -77,7 +76,7 @@ Decisions the tests pin:
 - [ ] **Step 1: Write the failing tests** in `tests/feedback/report.test.ts`, with a small store built in the test (reuse helpers from `tests/ui/fixtures.ts` where they fit):
   - `empty store gives zero courses and no items` → `courses` is `[]`, `visits` is `[]`, `items` is `undefined`.
   - `counts items per course by code` → for a course with 3 items (2 dated, 1 undated, 1 notSure, 1 done): `counts` equals `{ items: 3, dated: 2, undated: 1, notSure: 1, done: 1 }`, and `code` is `'CHM 11510'`.
-  - `lists an unknown LTI launch by title` → a link titled `'Möbius Assignments'` with URL `/d2l/le/lti/123/launch` produces `{ title: 'Möbius Assignments', kind: 'lti', count: 1 }`, and `hasUnknownLti(report)` is `true`.
+  - `lists an unknown LTI launch by title` → a link titled `'Möbius Assignments'` with URL `/d2l/le/lti/123/launch` produces `{ title: 'Möbius Assignments', kind: 'lti', count: 1 }`.
   - `does not list a known platform or a content topic` → a `'WebAssign'` LTI launch and a `viewContent/5/View` topic produce no unknown tools. The WebAssign link counts under `platforms` with label `'WebAssign'`.
   - `groups unknown websites by host and skips common hosts` → two links to `mobius.example.edu` give one entry with `count: 2`. A `youtube.com` link and a `www.purdue.edu` link give none.
   - `keeps only time, site, mode and result of visits, the last 30` → 40 entries in, 30 out, and no key other than `at|site|mode|result`.
@@ -88,7 +87,7 @@ Decisions the tests pin:
 - [ ] **Step 2: Run the tests and check they fail**
   Run: `npx vitest run tests/feedback/report.test.ts`. Expected: FAIL, module `src/feedback/report.ts` not found.
 
-- [ ] **Step 3: Implement `buildReadReport` and `hasUnknownLti` in `src/feedback/report.ts`** per the decisions above. Use `extractCourseCode` only through `buildDashboard`'s `Course.code`.
+- [ ] **Step 3: Implement `buildReadReport` in `src/feedback/report.ts`** per the decisions above. Use `extractCourseCode` only through `buildDashboard`'s `Course.code`.
 
 - [ ] **Step 4: Run the tests and check they pass**
   Run: `npx vitest run tests/feedback/report.test.ts`. Expected: PASS.
@@ -137,7 +136,7 @@ Decisions the tests pin:
 
 **Interfaces:**
 - Consumes: `ReadReport` (Task 1).
-- Produces (`payload.ts` is imported by the Worker too, so it imports nothing from `wxt` or the browser):
+- Produces (`payload.ts` is imported by the Worker too, so it imports nothing from `wxt` or the browser, and only `import type` from `report.ts`):
   ```ts
   export const CATEGORIES = ['missing', 'wrong-date', 'wrong-done', 'broken', 'idea'] as const;
   export type Category = (typeof CATEGORIES)[number];
@@ -148,6 +147,7 @@ Decisions the tests pin:
   export type PayloadError = 'category' | 'message' | 'email' | 'from' | 'version' | 'size';
   export function validatePayload(raw: unknown): { ok: true; payload: FeedbackPayload } | { ok: false; error: PayloadError }
   export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  export function hasUnknownLti(report: ReadReport | undefined): boolean // any course has an unknown tool of kind 'lti'
   ```
   ```ts
   // send.ts
@@ -167,6 +167,7 @@ Decisions the tests pin:
   - `rejects an empty or too long message` → `''` and `'x'.repeat(5001)` give error `'message'`.
   - `rejects a malformed email and accepts none` → `'nope'` gives error `'email'`; a missing email is ok.
   - `rejects a body over 64 KB` → a report padded past `MAX_BODY_BYTES` gives error `'size'`.
+  - `hasUnknownLti is true only for an lti unknown tool` → a website-only report gives `false`, and one `lti` tool gives `true`.
 
   `send.test.ts`:
   - `returns the issue id on success` → mocked 200 `{ ok: true, id: 42 }` gives `{ ok: true, id: 42 }`, and the request is `POST`, `content-type: application/json`.
@@ -263,7 +264,7 @@ Each entry point opens `feedbackPageUrl(from)` with `browser.tabs.create({ url }
 - Test: `tests/feedback-worker/worker.test.ts`, `tests/feedback-worker/issue.test.ts`
 
 **Interfaces:**
-- Consumes: `validatePayload`, `FeedbackPayload`, `CATEGORIES` (`src/feedback/payload.ts`), `hasUnknownLti` (`src/feedback/report.ts`; it must stay free of browser imports, so check that `report.ts` imports nothing from `wxt`).
+- Consumes: `validatePayload`, `FeedbackPayload`, `CATEGORIES` (`src/feedback/payload.ts`), `hasUnknownLti` (all from `src/feedback/payload.ts`, which has no runtime imports from the extension).
 - Produces:
   ```ts
   export interface Env { GITHUB_TOKEN: string; GITHUB_REPO: string /* "Yokiwa/dueboard-feedback" */; ALLOWED_EXTENSION_IDS: string /* comma-separated Chrome ids */; RATE_10M?: RateLimit; RATE_DAY?: RateLimit }
