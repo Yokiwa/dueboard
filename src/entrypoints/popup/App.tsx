@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { browser } from 'wxt/browser';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
 import { ItemRow } from '../../ui/components/ItemRow';
-import { DoneToastProvider } from '../../ui/components/DoneToast';
+import { DoneToastProvider, useMarkDone } from '../../ui/components/DoneToast';
 import { useDashboard } from '../../ui/hooks/useDashboard';
 import { useNow } from '../../ui/hooks/useNow';
 import { useT } from '../../ui/i18n';
@@ -22,6 +22,7 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
   const t = useT();
   const next = dashboard.nextDue;
   const progress = useVisitProgress();
+  const markDone = useMarkDone();
   const upcoming = dashboard.items.filter((i) => !i.doneByUser && !i.submitted && i.dueAt && i.id !== next?.id && Date.parse(i.dueAt) > now.getTime()).slice(0, LIMIT);
   return (
     <div className="popup-shell flex w-[380px] flex-col gap-4 bg-db-bg p-4">
@@ -46,8 +47,17 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
       {upcoming.length > 0 ? (
         <ul className="m-0 list-none rounded-2xl border border-db-border bg-db-surface px-4 py-1 shadow-sm">
           {upcoming.map((i) => (
-            <li key={i.id} data-testid="popup-item" className="border-t border-db-border-soft py-3 first:border-t-0">
-              <ItemRow item={i} now={now} />
+            <li key={i.id} data-testid="popup-item" className="flex items-center gap-3 border-t border-db-border-soft py-3 first:border-t-0">
+              <input
+                type="checkbox"
+                aria-label={t('done.mark', { title: i.title })}
+                checked={false}
+                onChange={() => void markDone(i)}
+                className="size-4 shrink-0 cursor-pointer"
+              />
+              <div className="min-w-0 grow">
+                <ItemRow item={i} now={now} />
+              </div>
             </li>
           ))}
         </ul>
