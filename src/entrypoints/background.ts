@@ -14,6 +14,7 @@ import { parsers } from '../sync/parsers';
 import { refreshSyllabi } from '../syllabus/refresh';
 import { createPearsonConnector } from '../connectors/pearson';
 import { ensureSyncAlarm, onBackgroundStart } from '../background/start';
+import { retryAttempt, scheduleRetry, syncOnStartup } from '../background/autoSync';
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
@@ -150,9 +151,27 @@ export default defineBackground({
       openDashboard: () => browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') }),
     });
   });
-  browser.runtime.onStartup.addListener(() => void ensureAlarm());
+  // An automatic sync that could not reach a site (e.g. just after waking, before Wi-Fi is back) is retried soon.
+  const autoSync = (attempt = 0) =>
+    syncNow('auto')
+      .then((report) =>
+        scheduleRetry(report, attempt, {
+          names: async () => (await browser.alarms.getAll()).map((a) => a.name),
+          clear: (name) => browser.alarms.clear(name),
+          create: (name, delayInMinutes) => browser.alarms.create(name, { delayInMinutes }),
+        }),
+      )
+      .catch(() => undefined);
+  // The browser was closed: sync at once if the regular schedule missed a run.
+  browser.runtime.onStartup.addListener(() => {
+    void ensureAlarm().catch(() => undefined);
+    void syncOnStartup({ load: loadStore, sync: () => autoSync(), now: () => new Date() }).catch(() => undefined);
+  });
+  // A laptop that slept fires the missed regular alarm once when it wakes.
   browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === ALARM) void syncNow('auto');
+    if (alarm.name === ALARM) void autoSync();
+    const retry = retryAttempt(alarm.name);
+    if (retry !== null) void autoSync(retry);
   });
 
   const loginDeps = {
