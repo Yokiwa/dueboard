@@ -13,15 +13,18 @@ by a salted hash of the sender's address.
 4. Create the counters: `npx wrangler kv namespace create RATE --config src/feedback-worker/wrangler.toml`, then put the
    printed id in `wrangler.toml`.
 5. Put the Chrome Web Store extension id in `ALLOWED_EXTENSION_IDS` in `wrangler.toml`.
-6. Store the token: `npx wrangler secret put GITHUB_TOKEN --config src/feedback-worker/wrangler.toml`.
+6. Store the token: `npx wrangler secret put GITHUB_TOKEN --config src/feedback-worker/wrangler.toml`, and a random salt
+   for hashing addresses: `npx wrangler secret put RATE_SALT --config src/feedback-worker/wrangler.toml`.
 7. Deploy: `npx wrangler deploy --config src/feedback-worker/wrangler.toml`. Copy the URL it prints, add `/report`, and
    put it in `FEEDBACK_ENDPOINT` in `src/ui/config.ts`.
 
 ## Limits
 
 - Body at most 64 KB; invalid reports get 400, larger ones 413.
-- 5 reports per 10 minutes and 20 per day from one address (429). Counters live in Workers KV, which is eventually
-  consistent, so a burst can slip a little past the limit.
+- 10 reports per 10 minutes and 50 per day from one sender (an IPv4 address, or an IPv6 /64), and 300 per day from
+  everyone together (`DAILY_CAP` var to change it); over a limit the answer is 429. Counters live in Workers KV, which is
+  eventually consistent, so a burst can slip a little past a limit. If KV fails or runs out of its free daily writes
+  (1,000, i.e. about 330 reports), reports are let through rather than lost.
 - Only `chrome-extension://<allowed id>` and `moz-extension://…` origins (403 otherwise). An Origin header can be
   forged, so this stops casual misuse only.
 - Any GitHub error becomes 502 `unavailable`; nothing from GitHub is passed back.

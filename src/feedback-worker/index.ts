@@ -18,14 +18,21 @@ export interface Env {
   GITHUB_REPO: string;
   /** Chrome extension ids allowed to post, comma-separated. Firefox ids differ per install, so any moz-extension is allowed. */
   ALLOWED_EXTENSION_IDS: string;
-  /** Per-address counters. Without it there is no rate limit (local testing only). */
+  /** Per-address and daily counters. Without it there is no rate limit (local testing only). */
   RATE?: KV;
+  /** Secret salt for hashing addresses (a Worker secret); a fixed default otherwise. */
+  RATE_SALT?: string;
+  /** Reports per UTC day from everyone together; default 300. */
+  DAILY_CAP?: string;
 }
 
+// Per sender. Generous, since a campus network can put many students behind one address.
 const LIMITS = [
-  { name: '10m', windowMs: 10 * 60_000, max: 5 },
-  { name: 'day', windowMs: 86_400_000, max: 20 },
+  { name: '10m', windowMs: 10 * 60_000, max: 10 },
+  { name: 'day', windowMs: 86_400_000, max: 50 },
 ];
+const DAY_MS = 86_400_000;
+const DEFAULT_DAILY_CAP = 300;
 
 function allowedOrigin(origin: string | null, env: Env): string | null {
   if (!origin) return null;
@@ -40,20 +47,41 @@ function json(status: number, body: unknown, origin: string | null): Response {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-/** The address as a salted hash, so the counters never hold an IP address. */
-async function addressKey(ip: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`dueboard-feedback:${ip}`));
+/** One sender: an IPv4 address, or an IPv6 /64 (one home or phone gets a whole /64). */
+export function senderOf(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail = ''] = ip.toLowerCase().split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const groups = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
+/** The sender as a salted hash, so the counters never hold an address. */
+async function senderKey(ip: string, salt: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${senderOf(ip)}`));
   return [...new Uint8Array(digest).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Counts this report against each window; false when one is already full. */
-async function withinLimits(kv: KV, ip: string, now: number): Promise<boolean> {
-  const who = await addressKey(ip);
-  const keys = LIMITS.map((l) => ({ ...l, key: `rate:${l.name}:${who}:${Math.floor(now / l.windowMs)}` }));
-  const counts = await Promise.all(keys.map(async (k) => Number((await kv.get(k.key)) ?? '0')));
-  if (keys.some((k, i) => counts[i]! >= k.max)) return false;
-  await Promise.all(keys.map((k, i) => kv.put(k.key, String(counts[i]! + 1), { expirationTtl: Math.max(60, Math.ceil(k.windowMs / 1000)) })));
-  return true;
+/**
+ * Counts this report against the sender's windows and the daily cap; false when one is full. If the counters can't be
+ * read or written (KV down or out of quota), reports are let through: losing a student's report is worse than a burst.
+ */
+async function withinLimits(kv: KV, ip: string, now: number, env: Env): Promise<boolean> {
+  try {
+    const who = await senderKey(ip, env.RATE_SALT || 'dueboard-feedback');
+    const cap = Number(env.DAILY_CAP) > 0 ? Number(env.DAILY_CAP) : DEFAULT_DAILY_CAP;
+    const keys = [
+      ...LIMITS.map((l) => ({ max: l.max, ttlMs: l.windowMs, key: `rate:${l.name}:${who}:${Math.floor(now / l.windowMs)}` })),
+      { max: cap, ttlMs: DAY_MS, key: `rate:all:${Math.floor(now / DAY_MS)}` },
+    ];
+    const counts = await Promise.all(keys.map(async (k) => Number((await kv.get(k.key)) ?? '0')));
+    if (keys.some((k, i) => counts[i]! >= k.max)) return false;
+    await Promise.all(keys.map((k, i) => kv.put(k.key, String(counts[i]! + 1), { expirationTtl: Math.max(60, Math.ceil(k.ttlMs / 1000)) })));
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 export default {
@@ -90,7 +118,7 @@ export default {
       const v = validatePayload(raw);
       if (!v.ok) return json(400, { ok: false, error: 'rejected' }, origin);
 
-      if (env.RATE && !(await withinLimits(env.RATE, req.headers.get('cf-connecting-ip') ?? 'unknown', Date.now()))) {
+      if (env.RATE && !(await withinLimits(env.RATE, req.headers.get('cf-connecting-ip') ?? 'unknown', Date.now(), env))) {
         return json(429, { ok: false, error: 'rate_limited' }, origin);
       }
 

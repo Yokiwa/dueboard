@@ -81,12 +81,39 @@ describe('feedback worker', () => {
     expect((await post({ ...valid, message: 'x'.repeat(70_000) })).status).toBe(413);
   });
 
-  it('returns 429 after 5 reports in 10 minutes from one address', async () => {
-    for (let i = 0; i < 5; i++) expect((await post(valid)).status).toBe(200);
+  it('returns 429 after 10 reports in 10 minutes from one address', async () => {
+    for (let i = 0; i < 10; i++) expect((await post(valid)).status).toBe(200);
     const res = await post(valid);
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ ok: false, error: 'rate_limited' });
     expect((await post(valid, CHROME, '198.51.100.1')).status).toBe(200);
+  });
+
+  it('treats addresses in one IPv6 /64 as one sender', async () => {
+    for (let i = 1; i <= 10; i++) expect((await post(valid, CHROME, `2001:db8:1:2::${i.toString(16)}`)).status).toBe(200);
+    expect((await post(valid, CHROME, '2001:0db8:0001:0002:ffff:1:2:3')).status).toBe(429);
+    expect((await post(valid, CHROME, '2001:db8:1:3::1')).status).toBe(200);
+  });
+
+  it('stops at the daily cap for everyone', async () => {
+    env.DAILY_CAP = '3';
+    for (let i = 1; i <= 3; i++) expect((await post(valid, CHROME, `198.51.100.${i}`)).status).toBe(200);
+    expect((await post(valid, CHROME, '198.51.100.99')).status).toBe(429);
+  });
+
+  it('keeps accepting reports when the counters fail', async () => {
+    env.RATE = { get: async () => { throw new Error('KV down'); }, put: async () => { throw new Error('KV limit'); } };
+    expect((await post(valid)).status).toBe(200);
+  });
+
+  it('keys counters with the salt secret', async () => {
+    await post(valid);
+    const plain = [...(env.RATE as ReturnType<typeof memoryKv>).data.keys()].find((k) => k.startsWith('rate:10m:'));
+    env = { ...env, RATE: memoryKv(), RATE_SALT: 'pepper' };
+    await post(valid);
+    const salted = [...(env.RATE as ReturnType<typeof memoryKv>).data.keys()].find((k) => k.startsWith('rate:10m:'));
+    expect(salted).toBeDefined();
+    expect(salted).not.toBe(plain);
   });
 
   it('does not store the address itself', async () => {

@@ -169,8 +169,8 @@ A Cloudflare Worker in TypeScript, using only standard `Request`/`Response`/`fet
   unpacked dev id (configured, optional) and `moz-extension://*` (Firefox ids differ per install). Any other origin gets
   403. This only stops casual abuse, since anyone can forge an Origin header.
 - **Limits:** body at most 64 KB; `category` from the fixed list; `message` at most 5,000 characters; email, if
-  present, must look like an email. Per-IP rate limit of about 5 reports per 10 minutes and 20 per day, using
-  Cloudflare's rate-limiting binding (builder confirms it is available on the free plan; if not, a KV counter).
+  present, must look like an email. Rate limit (as built): 10 reports per 10 minutes and 50 per day per sender (IPv4 address or IPv6 /64), 300 per day
+  in all, in Workers KV counters keyed by a salted hash (the rate-limiting binding only allows 10 s or 60 s windows).
 - **Issue:** `POST /repos/{owner}/dueboard-feedback/issues` with a fine-grained token (Issues: read and write on that
   repo only), stored as a Worker secret.
   - Title: `[<category>] <first 70 characters of the message>`.
