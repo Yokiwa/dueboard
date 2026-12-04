@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.2 — 2026-12
+
+- **One course's work at a time in the week view** (#104): in a week with classes, the Due row above the class grid starts folded, with one small dot per item in its course's color. A bar above the grid lists the week's courses with how much is still to do; click a course there, or any of its classes in the grid, to open just that course's work. Its classes are outlined, the others fade, and "Open MA 26100" (for example) goes to its Brightspace page. Click the course again to close it. Weeks without classes and the month view are unchanged
+- **Mark work done from the toolbar popup** (#105): each item in the popup's list has a checkbox, with the usual Undo
+- **The popup says what a sync is doing** (#106): while Brightspace is read it says "Fetching your courses and assignments from Brightspace…" instead of "Reading 0 of 0 platform pages…"
+- README and website updated for 1.7 (#107)
+- No new permissions
+
 ## 1.7.1 — 2026-12
 
 - **Your MyPurdue class schedule keeps syncing** (#101): the Timetabling session ends long before your Purdue sign-in does, and DueBoard then said "Couldn't reach MyPurdue" and stopped reading the schedule. Now it signs you back in to Timetabling in the background, the same way it does for Brightspace, and reads the schedule again. If Purdue needs you to sign in yourself, Settings says so and offers "Open Scheduling Assistant". The privacy policy now describes the class schedule read
