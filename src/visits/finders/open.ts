@@ -62,8 +62,23 @@ export function openButton(doc: Document): OpenButton | null {
  */
 const SESSION_STEPS: Partial<Record<string, RegExp>> = { pearson: /^assignments\b(?!\s+\w)|^assignments\b[\s,(–-]+opens? in/i };
 
+/**
+ * Timetabling's own "Log In". Signed out, its Scheduling Assistant only shows this and waits; it never starts the Purdue
+ * sign-in by itself. The page draws it as plain text with a click handler, so any element whose whole text is exactly
+ * "Log In" counts, the innermost one (its click reaches the handler on any ancestor).
+ */
+function timetableLogIn(doc: Document): OpenButton | null {
+  const matches = Array.from(doc.body?.querySelectorAll('*') ?? []).filter(
+    (el) => !hidden(el) && /^log ?in$/i.test((el.textContent ?? '').replace(/\s+/g, ' ').trim()),
+  );
+  const inner = matches.find((el) => !matches.some((other) => other !== el && el.contains(other)));
+  return inner ? pressable(inner, 'Log In') : null;
+}
+
 /** On a sign-in visit's page (not on the session host itself): the link to press, if the page shows it. */
 export function sessionStep(doc: Document, platform: string | undefined, pageHost: string, pagePath = ''): OpenButton | null {
+  // MyPurdue: only Timetabling's Log In, only on Timetabling (never on a Purdue sign-in page).
+  if (platform === 'mypurdue') return pageHost === 'timetable.mypurdue.purdue.edu' ? timetableLogIn(doc) : null;
   // Pearson's LTI gateway can wait for this button before the course dashboard exists.
   // Do not apply the generic homework Open matcher to sign-in pages.
   const gateway = platform === 'pearson' && pageHost === 'socket.pearsoned.com' && pagePath === '/uiservice/opener';
