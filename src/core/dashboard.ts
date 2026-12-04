@@ -385,7 +385,6 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   return { courses, items, links, nextDue, meetings: mergeMeetings(meetings, scheduleMeetings(input.classSchedule, [...all.values()])) };
 }
 
-/** Pending (not done, not submitted) items due in the next 48 hours / next 7 days. Overdue items are not counted. */
 /**
  * Unfinished work due on each of the next 7 days (today first, local midnights), for the week strip on the dashboard.
  * Today counts only what is still ahead; overdue, done, submitted and undated work is left out.
@@ -407,15 +406,29 @@ export function weekLoad(items: Item[], now: Date): { date: Date; count: number 
   return days;
 }
 
+/** The two windows the dashboard counts: the next 48 hours and the next 7 days. */
+export type DueRange = 'within48' | 'week';
+const RANGE_MS: Record<DueRange, number> = { within48: 48 * 3600_000, week: 7 * 86400_000 };
+
+/** Unfinished work still ahead (not done, not submitted, dated) due within `ms` of now. */
+function dueWithin(i: Item, now: Date, ms: number): boolean {
+  if (i.doneByUser || i.submitted || !i.dueAt) return false;
+  const diff = Date.parse(i.dueAt) - now.getTime();
+  return diff > 0 && diff <= ms;
+}
+
+/** Pending (not done, not submitted) items due in the next 48 hours / next 7 days. Overdue items are not counted. */
 export function dueCounts(items: Item[], now: Date): { within48: number; week: number } {
   let within48 = 0;
   let week = 0;
   for (const i of items) {
-    if (i.doneByUser || i.submitted || !i.dueAt) continue;
-    const diff = Date.parse(i.dueAt) - now.getTime();
-    if (diff <= 0) continue;
-    if (diff <= 48 * 3600_000) within48++;
-    if (diff <= 7 * 86400_000) week++;
+    if (dueWithin(i, now, RANGE_MS.within48)) within48++;
+    if (dueWithin(i, now, RANGE_MS.week)) week++;
   }
   return { within48, week };
+}
+
+/** The items behind a dueCounts number, soonest first: what opening the "due in 48 h" or "due this week" tile lists. */
+export function dueSoon(items: Item[], now: Date, range: DueRange): Item[] {
+  return items.filter((i) => dueWithin(i, now, RANGE_MS[range])).sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!));
 }
