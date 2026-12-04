@@ -104,26 +104,15 @@ describe('CalendarView: class meetings (issue #29)', () => {
   const lec = { id: 'brightspace:event:9', courseId: 'b:1', title: 'Lec21', startAt: '2026-11-05T09:30:00-05:00', endAt: '2026-11-05T10:20:00-05:00', url: 'https://purdue.brightspace.com/d2l/le/calendar/1' };
   const withLec = dash({ ...d, meetings: [lec] });
 
-  it('class blocks sit in the grid at their time with the course code and title, linking to their page', () => {
+  it('class blocks sit in the grid at their time with the course code and title', () => {
     renderIn('en', <CalendarView dashboard={withLec} now={NOW} />);
     const grid = screen.getByRole('row', { name: 'Classes' });
-    const block = within(grid).getByText('CS 18000 · Lec21').closest('a')!;
-    expect(block.getAttribute('href')).toBe(lec.url);
-    expect(block.getAttribute('data-kind')).toBe('meeting');
+    const block = within(grid).getByText('CS 18000 · Lec21').closest('[data-kind="meeting"]') as HTMLElement;
     expect(block.getAttribute('title')).toBe('CS 18000 · Lec21 · 9:30–10:20 AM');
     // The grid starts at 8 AM, one pixel per minute: 9:30 is 90 px down, 50 px tall.
     expect(block.style.top).toBe('90px');
     expect(block.style.height).toBe('50px');
     expect(block.closest('[aria-label="Nov 5 classes"]')).toBeTruthy();
-  });
-
-  it('the week view has a Due row with every one of the day\'s work items, and no meetings in it', () => {
-    const busy = dash({ courses: [cs, ma], items: [1, 2, 3, 4, 5].map((n) => item(`w${n}`, 'b:2', `Work ${n}`, `2026-11-05T1${n}:00:00-05:00`)), meetings: [lec] });
-    renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
-    const due = screen.getByRole('row', { name: 'Due' });
-    const thu = within(due).getByRole('gridcell', { name: 'Nov 5' });
-    expect(within(thu).getAllByText(/^Work \d$/)).toHaveLength(5);
-    expect(within(due).queryByText(/Lec21/)).toBeNull();
   });
 
   it('a week without meetings has no grid', () => {
@@ -164,5 +153,60 @@ describe('CalendarView: class schedule meetings', () => {
     expect(block.tagName).toBe('SPAN');
     expect(block.getAttribute('title')).toBe('EAPS 10000 Lab · 1:30–3:20 PM · HAMP 2201');
     expect(within(block as HTMLElement).getByText('HAMP 2201')).toBeTruthy();
+  });
+});
+
+describe('CalendarView: one course\'s work at a time', () => {
+  const lec = { id: 'brightspace:event:9', courseId: 'b:1', title: 'Lec21', startAt: '2026-11-05T09:30:00-05:00', endAt: '2026-11-05T10:20:00-05:00', url: 'https://purdue.brightspace.com/d2l/le/calendar/1' };
+  const busy = dash({
+    courses: [cs, ma],
+    items: [item('p3', 'b:1', 'Project 3', '2026-11-04T23:59:00-05:00'), ...[1, 2, 3].map((n) => item(`w${n}`, 'b:2', `Work ${n}`, `2026-11-05T1${n}:00:00-05:00`))],
+    meetings: [lec],
+  });
+  const dueRow = () => screen.getByRole('row', { name: 'Due' });
+  const bar = () => screen.getByRole('group', { name: 'Courses this week' });
+
+  it('with classes in the grid, the Due row hides the work: one small dot per item, named on hover', () => {
+    renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
+    const thu = within(dueRow()).getByRole('gridcell', { name: 'Nov 5' });
+    expect(within(thu).queryByText(/^Work \d$/)).toBeNull();
+    const dots = within(thu).getAllByTestId('due-dot');
+    expect(dots).toHaveLength(3);
+    expect(dots[0]!.getAttribute('title')).toBe('MA 26100 · Work 1');
+  });
+
+  it('the course bar lists the week\'s courses with what is due; choosing one shows its work, one course at a time', () => {
+    renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
+    const maBtn = within(bar()).getByRole('button', { name: /MA 26100/ });
+    const csBtn = within(bar()).getByRole('button', { name: /CS 18000/ });
+    expect(maBtn.textContent).toContain('3');
+    fireEvent.click(maBtn);
+    expect(maBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(within(dueRow()).getAllByText(/^Work \d$/)).toHaveLength(3);
+    expect(within(dueRow()).queryByText('Project 3')).toBeNull();
+    // The open course is already named in the bar: its cards show only the time.
+    expect(within(dueRow()).queryAllByTestId('chip-course')).toHaveLength(0);
+    fireEvent.click(csBtn);
+    expect(maBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(within(dueRow()).queryByText(/^Work \d$/)).toBeNull();
+    expect(within(dueRow()).getByText('Project 3')).toBeTruthy();
+    // Choosing the open course again closes it.
+    fireEvent.click(csBtn);
+    expect(within(dueRow()).queryByText('Project 3')).toBeNull();
+  });
+
+  it('clicking a class block opens that course\'s work, and the open course links to its course page', () => {
+    renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
+    const block = within(screen.getByRole('row', { name: 'Classes' })).getByRole('button', { name: /CS 18000 · Lec21/ });
+    fireEvent.click(block);
+    expect(block.getAttribute('aria-pressed')).toBe('true');
+    expect(within(dueRow()).getByText('Project 3')).toBeTruthy();
+    expect((screen.getByRole('link', { name: 'Open CS 18000' }) as HTMLAnchorElement).href).toBe(cs.url);
+  });
+
+  it('a week without classes keeps showing all the work, with no course bar', () => {
+    renderIn('en', <CalendarView dashboard={dash({ ...busy, meetings: [] })} now={NOW} />);
+    expect(within(dueRow()).getAllByText(/^Work \d$/)).toHaveLength(3);
+    expect(screen.queryByRole('group', { name: 'Courses this week' })).toBeNull();
   });
 });

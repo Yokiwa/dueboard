@@ -1,5 +1,5 @@
 import { addDays, format, startOfMonth, startOfWeek } from 'date-fns';
-import type { Item, Meeting } from '../../core/types';
+import type { Course, Item, Meeting } from '../../core/types';
 
 /** Local calendar date key, e.g. "2026-11-04". */
 export const dayKey = (d: Date) => format(d, 'yyyy-MM-dd');
@@ -103,4 +103,19 @@ export function layoutDay(meetings: Meeting[], day: Date): PlacedMeeting[] {
   }
   close();
   return placed;
+}
+
+/**
+ * The courses of a week, in the dashboard's course order: those with a class or work that week, each with how much of
+ * its work that week is still to do.
+ */
+export function coursesOfWeek(courses: Course[], days: Date[], byDay: Map<string, Item[]>, meetings: Meeting[]): { course: Course; due: number }[] {
+  const from = days[0]!;
+  const to = addDays(days[days.length - 1]!, 1);
+  const inWeek = (iso: string) => Date.parse(iso) >= from.getTime() && Date.parse(iso) < to.getTime();
+  const work = days.flatMap((d) => byDay.get(dayKey(d)) ?? []);
+  const withClass = new Set(meetings.filter((m) => inWeek(m.startAt)).map((m) => m.courseId));
+  return courses
+    .filter((c) => !c.hidden && (withClass.has(c.id) || work.some((i) => i.courseId === c.id)))
+    .map((c) => ({ course: c, due: work.filter((i) => i.courseId === c.id && !i.doneByUser && !i.submitted).length }));
 }
