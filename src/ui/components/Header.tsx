@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { VisitProgress } from '../../storage/store';
 import { format } from 'date-fns';
 import { ArrowClockwise, Gear } from '@phosphor-icons/react';
-import { iconBtn, secondaryBtn } from '../forms';
+import { iconBtn, primaryBtn, secondaryBtn } from '../forms';
 import { useT } from '../i18n';
 
 
@@ -67,7 +67,7 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
             ? t('sync.visiting', { done: progress.done, total: progress.total })
             : [lastSynced ? t(failed.length ? 'sync.saved' : 'sync.synced', { ago: t('ago', { iso: lastSynced, now }) }) : t('sync.never'), ...(failed.length ? [t(reconnect ? 'sync.signInNeeded' : 'sync.partial')] : [])].join(' · ')}
         </span>
-        {reconnect && onReconnect && <button type="button" onClick={onReconnect} className={secondaryBtn}>{t('sync.reconnectButton')}</button>}
+        {reconnect && onReconnect && <button type="button" onClick={onReconnect} className={`${primaryBtn} dashboard-reconnect`}>{t('sync.reconnectButton')}</button>}
         <button type="button" onClick={onRefresh} disabled={syncing} className={secondaryBtn}>
           <ArrowClockwise aria-hidden="true" size={16} weight="bold" />
           {syncing ? t('sync.syncing') : t('refresh')}
