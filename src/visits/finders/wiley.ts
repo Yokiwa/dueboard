@@ -9,8 +9,8 @@ import type { FoundDue } from './types';
 export function findDueWiley(doc: Document, now: Date): FoundDue | null {
   const title = pageTitle(doc);
   if (!title || !doc.body) return null;
-  // Wiley renders labels, dates and times in separate elements. Read their visible blocks together.
-  const matches: DueMatch[] = [...pageLines(doc), ...compactBlocks(doc)]
+  // The due field can include long late-penalty text. Read the full single field, without joining assignment rows.
+  const matches: DueMatch[] = [...pageLines(doc), ...compactBlocks(doc, Infinity, true)]
     .flatMap((text) => findDueMatches(text, now).filter((x) => x.label === 'due'));
   // Several assignments' dates on one page (the class page, not an assignment): no guess.
   const pick = agreedDue(matches);
