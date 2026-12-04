@@ -1,6 +1,6 @@
 # Feedback button and read report
 
-Date: 2026-12-04. Status: draft for Raymond's review. Decided with Raymond in conversation on 2026-12-04.
+Date: 2026-12-04. Status: approved by Raymond on 2026-12-04. Decided with Raymond in conversation.
 
 ## Why
 
