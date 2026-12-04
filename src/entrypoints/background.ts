@@ -63,7 +63,8 @@ const scheduleDeps: ScheduleDeps = {
     await runFrameVisits(
       [{ key: 'schedule:session', title: 'MyPurdue', courseId: '', launchUrl: SCHEDULING_ASSISTANT_URL, mode: 'session' }],
       frameApi,
-      { keyOf: () => 'schedule', signedIn: async () => true, onDone: () => undefined, concurrency: 1, maxPages: 1, budgetMs: 60_000 },
+      // Each attempt goes in the visit log (Settings → Diagnostics), so a sign-in that keeps failing shows where it stopped.
+      { keyOf: () => 'schedule', signedIn: async () => true, onDone: (d) => appendVisitLog([d.log]), concurrency: 1, maxPages: 1, budgetMs: 60_000 },
     );
   },
 };
@@ -83,7 +84,9 @@ const syncNow = (trigger: Trigger = 'auto') => {
           // What the sources said about each item is kept across syncs.
           await recordCompletion(loadStore, patchStore, new Date()).catch((e: unknown) => console.warn('DueBoard: could not keep completion', e));
           // The class schedule from MyPurdue, at most once a day (room changes, cancellations, next term).
-          if (report.brightspace === 'ok') await refreshSchedule(scheduleDeps).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
+          // After Refresh or a Brightspace sign-in ('manual'), a signed-out schedule signs in again at once: the Purdue
+          // sign-in it needs was just used.
+          if (report.brightspace === 'ok') await refreshSchedule(scheduleDeps, trigger === 'manual' ? 'signin' : 'auto').catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
           return report;
         },
         // The dashboard's status line for the whole run, also for a run it didn't start (install, alarm, sign-in).

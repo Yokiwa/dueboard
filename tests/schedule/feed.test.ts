@@ -90,9 +90,25 @@ describe('refreshDue', () => {
     expect(refreshDue(undefined, at('2026-09-01T00:00:00Z'))).toBe(true);
     expect(refreshDue(s(), at('2026-08-31T23:00:00Z'))).toBe(false);
     expect(refreshDue(s(), at('2026-09-01T00:00:00Z'))).toBe(true);
-    const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
+    const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'network' } });
     expect(refreshDue(failed, at('2026-09-01T06:00:00Z'))).toBe(false);
     expect(refreshDue(failed, at('2026-09-01T07:00:00Z'))).toBe(true);
+  });
+
+  it('signed out: tries to sign back in every 30 minutes, not every 6 hours', () => {
+    const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
+    expect(refreshDue(failed, at('2026-09-01T01:20:00Z'))).toBe(false);
+    expect(refreshDue(failed, at('2026-09-01T01:30:00Z'))).toBe(true);
+  });
+
+  it('right after a Brightspace sign-in or Refresh: signed out is tried again within minutes; other states as usual', () => {
+    const signedOut = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
+    expect(refreshDue(signedOut, at('2026-09-01T01:01:00Z'), 'signin')).toBe(false);
+    expect(refreshDue(signedOut, at('2026-09-01T01:02:00Z'), 'signin')).toBe(true);
+    const offline = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'network' } });
+    expect(refreshDue(offline, at('2026-09-01T01:30:00Z'), 'signin')).toBe(false);
+    expect(refreshDue(s(), at('2026-08-31T12:00:00Z'), 'signin')).toBe(false);
+    expect(refreshDue(undefined, at('2026-09-01T00:00:00Z'), 'signin')).toBe(true);
   });
 
   it('while the student is on Timetabling: after an hour, or minutes after a failure', () => {
@@ -118,13 +134,13 @@ describe('refreshSchedule', () => {
     const m = memory({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '2026-08-30T00:00:00Z' } });
     const before = m.get().classSchedule!;
     expect(await refreshSchedule(m.deps(fakeFetch({ [SCHEDULE_URL]: { body: '<html>', redirectedTo: 'https://login.purdue.edu/cas/login' } }).impl))).toEqual({ ok: false, error: 'signed_out' });
-    expect(m.get().classSchedule).toEqual({ ...before, error: { at: '2026-09-01T12:00:00.000Z', reason: 'signed_out' } });
+    expect(m.get().classSchedule).toEqual({ ...before, error: { at: '2026-09-01T12:00:00.000Z', reason: 'signed_out', since: '2026-09-01T12:00:00.000Z' } });
   });
 
   it('records a failure before the first read, so Settings can say what to do', async () => {
     const m = memory();
     await refreshSchedule(m.deps(fakeFetch({}).impl, { allowed: async () => false }));
-    expect(m.get().classSchedule).toEqual({ url: SCHEDULE_URL, events: [], readAt: '', error: { at: '2026-09-01T12:00:00.000Z', reason: 'no_access' } });
+    expect(m.get().classSchedule).toEqual({ url: SCHEDULE_URL, events: [], readAt: '', error: { at: '2026-09-01T12:00:00.000Z', reason: 'no_access', since: '2026-09-01T12:00:00.000Z' } });
   });
 
   it('does nothing when turned off or not due; Update now reads anyway', async () => {
@@ -168,6 +184,18 @@ describe('refreshSchedule', () => {
     expect(broken.get().classSchedule?.error?.reason).toBe('signed_out');
   });
 
+  it('remembers since when it has been signed out, across failed reads, until a read works', async () => {
+    const m = memory({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '2026-08-30T00:00:00Z', error: { at: '2026-08-31T09:00:00Z', reason: 'signed_out', since: '2026-08-31T08:00:00Z' } } });
+    const out = fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } });
+    await refreshSchedule(m.deps(out.impl), 'now');
+    expect(m.get().classSchedule?.error).toEqual({ at: '2026-09-01T12:00:00.000Z', reason: 'signed_out', since: '2026-08-31T08:00:00Z' });
+    const first = memory({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '2026-09-01T00:00:00Z', error: { at: '2026-08-31T09:00:00Z', reason: 'signed_out' } } });
+    await refreshSchedule(first.deps(out.impl), 'now');
+    expect(first.get().classSchedule?.error?.since).toBe('2026-09-01T12:00:00.000Z');
+    await refreshSchedule(m.deps(fakeFetch({ [SCHEDULE_URL]: { body: ICS } }).impl), 'now');
+    expect(m.get().classSchedule?.error).toBeUndefined();
+  });
+
   it('signs in only when signed out: not on a network error, without access, or while the student is on Timetabling', async () => {
     let renewed = 0;
     const renew = async () => void renewed++;
@@ -189,6 +217,10 @@ describe('refreshSchedule', () => {
 });
 
 describe('store', () => {
+  it('keeps since when the signed-out run started', () => {
+    const error = { at: '2026-09-01T12:00:00Z', reason: 'signed_out', since: '2026-08-31T08:00:00Z' };
+    expect(migrate({ classSchedule: { url: SCHEDULE_URL, events: [], readAt: '', error } }).classSchedule?.error).toEqual(error);
+  });
   it('keeps a saved schedule, drops a malformed one, and has the schedule on by default', () => {
     const s: ClassSchedule = { url: SCHEDULE_URL, events: [], readAt: '', error: { at: '2026-08-31T01:00:00Z', reason: 'network' } };
     expect(migrate({ classSchedule: s }).classSchedule).toEqual(s);
