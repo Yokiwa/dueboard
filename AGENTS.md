@@ -52,3 +52,7 @@ Other people merge into `main` all the time, so a zip built from your copy can a
 2. **Build only from the latest `main`**, or from a branch you have just updated from it. Never from an old branch or an old copy of the files.
 3. **Check again right before you hand it over.** If `origin/main` moved while you were building or testing, update, test and build again.
 4. **Say what it is.** Tell the user the commit it was built from (`git rev-parse --short HEAD`), that this is the latest `main`, and the version in `package.json`. Zips with the same version have the same file name, so say which one is current.
+
+## 6. Keeping the README and the website current
+
+After a release, or once several user-visible changes have merged since the pages were last updated, update the GitHub README and the website (`src/site`) on their own `docs/...` branch. Follow [.claude/skills/update-public-pages/SKILL.md](.claude/skills/update-public-pages/SKILL.md).
