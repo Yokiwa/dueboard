@@ -3,7 +3,7 @@
 <head>
   <!-- @include head -->
   <title>Privacy policy · DueBoard</title>
-  <meta name="description" content="DueBoard does not collect, transmit or sell any personal data. What it reads, where it is stored, and what it never does.">
+  <meta name="description" content="What DueBoard reads, where it is stored, what it never does, and what feedback you choose to send contains.">
 </head>
 <body class="dueboard-themed site">
   <!-- @include theme-boot -->
@@ -11,10 +11,10 @@
   <div class="site-wrap">
     <main id="content" class="doc">
       <h1>Privacy Policy</h1>
-      <p class="lang">Last updated: December 2026 (version 1.6.2)</p>
+      <p class="lang">Last updated: December 2026 (version 1.7.0)</p>
 
       <h2>In short</h2>
-      <p>DueBoard does not collect, transmit or sell any personal data. Your data stays in your own browser.</p>
+      <p>DueBoard does not sell your data and contains no analytics. Your data stays in your own browser. The only thing that ever leaves it is feedback you choose to send (see “Feedback” below).</p>
 
       <h2>What DueBoard reads</h2>
       <p>To show your assignments and deadlines, DueBoard uses the sessions you are already signed in to in your browser and reads:</p>
@@ -39,7 +39,7 @@
         <li>Quizzes, tests and exams are never opened this way, so DueBoard can't start a timed or proctored attempt.</li>
         <li>Because DueBoard opens the link as you, a platform (and your instructor, if the platform reports it) may see these visits as you opening the assignment page.</li>
         <li>When Gradescope or Pearson MyLab says you are signed out, DueBoard opens that platform's entry in one of your Brightspace courses once, so Brightspace signs you back in, and then reads it as before. Pearson's entry first shows its course page (“Access Pearson for D2L Brightspace”); there DueBoard presses only its “Assignments” link, which is what signs you in to MyLab. This happens at most every 6 hours on its own, or when you click Refresh.</li>
-        <li>Settings → Diagnostics keeps a log of these visits on your computer: where each link went, what the page said about whether the work was handed in and, when no date was found, a short piece of the page's text and its button labels. It is never sent anywhere; you can download it to share it.</li>
+        <li>Settings → Diagnostics keeps a log of these visits on your computer: where each link went, what the page said about whether the work was handed in and, when no date was found, a short piece of the page's text and its button labels. It is not sent anywhere on its own; you can download it to share it. If you send feedback with the read report, the time, site and result of your last 30 visits go with it, without any page text.</li>
         <li>What DueBoard reads stays in your browser like everything else.</li>
       </ul>
 
@@ -54,12 +54,23 @@
       <p>DueBoard downloads syllabus files from your Brightspace course content with your existing session and reads them in your browser to find dated work. The dates are shown only as suggestions; nothing is added until you click “Add”.</p>
 
       <h2>Where data is stored</h2>
-      <p>Everything DueBoard reads, plus the assignments, links and choices you add, is stored only in your browser's extension storage (<code>storage.local</code> in Chrome, Edge and Firefox). DueBoard has no server and sends nothing to its author or to third parties. Uninstalling DueBoard deletes this data.</p>
+      <p>Everything DueBoard reads, plus the assignments, links and choices you add, is stored only in your browser's extension storage (<code>storage.local</code> in Chrome, Edge and Firefox). Apart from feedback you choose to send (below), nothing goes to DueBoard's author or to third parties. Uninstalling DueBoard deletes this data.</p>
 
       <p>During a normal Brightspace sign-in, DueBoard remembers which public Purdue campus sign-in link you click. It observes only your click on a recognized campus link, including links inside Brightspace's HTML component; it does not read username, password or MFA fields. The saved choice is a public provider identifier, not a credential, login token or proof of authentication. If Brightspace later reports you signed out, DueBoard can try that same entry in its hidden reader and then read Brightspace again to verify access. It does not choose a campus for you, approve MFA, or open a visible sign-in page automatically. Identity-provider sites retain their embedding protections. Authentication that requires your interaction still needs an official sign-in.</p>
 
       <h2>Developer tools</h2>
       <p>The “Developer tools” section in the toolbar popup reads the page you are viewing (or DueBoard's saved course links) only when you click its button, removes emails and similar details, and downloads the result to your own computer. DueBoard never sends that file anywhere; sharing it is up to you.</p>
+
+      <h2>Feedback</h2>
+      <p>DueBoard's Feedback button opens a form. A report is sent only when you click Send, after you can see everything it contains. It holds:</p>
+      <ul>
+        <li>what you type, the problem type you pick, and an email address only if you enter one;</li>
+        <li>DueBoard's version, your browser and operating system names, and your time zone;</li>
+        <li>if “Attach the read report” is ticked (it is by default): for each course, its course code, how many assignments DueBoard found and how many have dates, which homework sites it read and the result, the names (and site addresses) of course tools it doesn't know, and the time, site and result of its last 30 visits;</li>
+        <li>if you also tick “Also attach my assignment list”: each assignment's title, due date and where the date came from, and whether it counts as done, without grades or scores.</li>
+      </ul>
+      <p>Before sending, DueBoard removes email addresses and your name from the report. It never sends your grades, page text, passwords or session tokens. The report goes through a small Cloudflare Worker, which files it as an issue in a private GitHub repository that only DueBoard's maintainers can read. The Worker keeps nothing else; to limit abuse it counts reports per network address for up to a day, storing only a scrambled form of the address. To have a report deleted, write to us with its report number.</p>
+      <p>On Firefox, the browser also asks you to allow sending this data the first time.</p>
 
       <h2>Analytics and ads</h2>
       <p>DueBoard contains no analytics, advertising or tracking code.</p>

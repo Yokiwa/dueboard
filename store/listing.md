@@ -29,7 +29,7 @@ Stop clicking through every course in Brightspace and signing in to platform aft
 • Four study themes (Morning Dew, Noon Cafe, Dusk Lullaby, Nightowl) that follow the time of day, or pick the one you like
 • Syncs every 30 minutes using the sessions already in your browser, and tells you right away when Brightspace needs you to sign in again (the only account you ever sign in to)
 
-Privacy: everything stays in your browser. Nothing is uploaded, collected or analyzed, and DueBoard never sees your password.
+Privacy: everything stays in your browser. No analytics, and DueBoard never sees your password. Only feedback you choose to send leaves your browser, after you see what it contains.
 
 Currently works with Purdue University's Brightspace (purdue.brightspace.com).
 DueBoard is an open-source student project and is not affiliated with Purdue University, D2L or any homework platform it reads.
@@ -78,6 +78,8 @@ Optional https://*/*: never granted at install; asked one site at a time, on the
 No remote code. All code ships inside the extension package.
 
 ### Data usage
-- Data type: "Website content" (the user's own course and assignment information, used only locally).
+- Data type: "Website content": the user's own course and assignment information, used locally. Course codes, link titles of tools DueBoard does not know and, if the student opts in, assignment titles and dates are sent only when the student clicks Send in the feedback form, after seeing all of it.
+- Data type: "Personally identifiable information": an email address, only if the student types one into the feedback form and clicks Send.
+- Feedback goes to a Cloudflare Worker that files it in a private GitHub repository read only by the maintainers. No analytics, no background reporting.
 - Certify: not sold to third parties; not used for unrelated purposes; not used for creditworthiness.
 - Privacy policy URL: https://yokiwa.github.io/dueboard/privacy.html

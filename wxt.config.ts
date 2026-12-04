@@ -23,7 +23,8 @@ export default defineConfig({
             gecko: {
               id: 'dueboard@yokiwa.github.io',
               strict_min_version: '140.0',
-              data_collection_permissions: { required: ['none'] },
+              // Only feedback the student sends, asked for at the Send click (src/feedback/consent.ts).
+              data_collection_permissions: { required: ['none'], optional: ['technicalAndInteraction', 'websiteContent', 'personallyIdentifyingInfo'] },
             },
             gecko_android: { strict_min_version: '142.0' },
           },

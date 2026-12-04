@@ -25,7 +25,7 @@ Stop clicking through every course in Brightspace and opening platform after pla
 • Add your own entries for anything else
 
 <b>Privacy</b>
-Everything stays in your browser. Nothing is uploaded, collected or analyzed, and DueBoard never sees your password. It only reads pages. The one thing it may press is a platform's "open the assignment" button (Open, Launch, View assignment); it never types, and never starts, continues or submits work.
+Everything stays in your browser. No analytics, and DueBoard never sees your password. Only feedback you choose to send leaves your browser, after you see what it contains. It only reads pages. The one thing it may press is a platform's "open the assignment" button (Open, Launch, View assignment); it never types, and never starts, continues or submits work.
 
 Currently works with Purdue University's Brightspace (purdue.brightspace.com).
 DueBoard is an open-source student project and is not affiliated with Purdue University, D2L, Mozilla or any homework platform it reads.
@@ -53,4 +53,5 @@ Known homework platform sites are granted at install through `host_permissions`.
 Hidden-frame reading: DueBoard embeds the student's own homework pages (reached through their Brightspace links) in hidden frames inside its background page, and reads the due date. Homework platforms forbid embedding, so while DueBoard is reading, one `declarativeNetRequestWithHostAccess` session rule removes the `X-Frame-Options` and `Content-Security-Policy` response headers from page loads inside DueBoard's own hidden frames (requests that belong to no browser tab) on the homework sites it has access to; it never applies to the student's tabs, and it is removed when reading ends.
 Class schedule: `https://timetable.mypurdue.purdue.edu/*` is used only to read the student's own class schedule from Purdue's Timetabling personal schedule export (one request, about once a day, with the student's MyPurdue sign-in) for DueBoard's calendar; no script runs on that site and nothing else is read. It can be turned off in Settings.
 Access to the known platform sites is declared in `host_permissions` (granted at install); any other site uses the optional permission above. The due-date reader is a content script on those sites that stays silent in a normal tab and only answers the extension's own frame host.
+Feedback: the Feedback page sends a report only when the student clicks Send, after showing everything it contains; Firefox's built-in consent is requested at that click for the categories declared optional in `data_collection_permissions` (technicalAndInteraction, websiteContent, and personallyIdentifyingInfo only when an email is typed). The report goes to a Cloudflare Worker (`src/feedback-worker/`) that files it as an issue in a private GitHub repository.
 Firefox: background reading is unverified until a tester has run it; the visit log in Settings → Diagnostics shows what each background visit read.

@@ -21,3 +21,12 @@ describe('Chrome Web Store host permission justification', () => {
     expect(short).toContain('Optional https://*/*');
   });
 });
+
+describe('Chrome Web Store data usage', () => {
+  const usage = /### Data usage\n([\s\S]*?)(?:\n## |$)/.exec(listing)?.[1] ?? '';
+  it('declares the feedback the student sends: website content and the optional email', () => {
+    expect(usage).toMatch(/Website content/);
+    expect(usage).toMatch(/Personally identifiable information/);
+    expect(usage).toMatch(/only (when|if) the student (clicks Send|sends feedback)/i);
+  });
+});

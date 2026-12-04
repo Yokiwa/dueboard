@@ -19,7 +19,8 @@ const report = (items: boolean): ReadReport => ({
 });
 
 const send = vi.fn<(endpoint: string, p: FeedbackPayload) => Promise<SendResult>>();
-const view = () => render(<FeedbackView from="dashboard" endpoint="https://w.example/report" send={send} />);
+const view = (consent?: (c: string[]) => Promise<boolean>) =>
+  render(<FeedbackView from="dashboard" endpoint="https://w.example/report" send={send} {...(consent && { requestConsent: consent })} />);
 const message = () => screen.getByRole('textbox', { name: /tell us more/i }) as HTMLTextAreaElement;
 const sendBtn = () => screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
 const category = () => screen.getByRole('combobox', { name: 'What happened?' }) as HTMLSelectElement;
@@ -131,5 +132,17 @@ describe('FeedbackView', () => {
     fireEvent.click(sendBtn());
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]![1].report?.courses).toEqual([]);
+  });
+
+  it('asks for data consent with what is sent, and does not send when refused', async () => {
+    const consent = vi.fn(async () => false);
+    view(consent);
+    fireEvent.change(message(), { target: { value: 'It broke' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /email/i }), { target: { value: 'me@example.com' } });
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+    fireEvent.click(sendBtn());
+    await waitFor(() => expect(consent).toHaveBeenCalledWith(['technicalAndInteraction', 'websiteContent', 'personallyIdentifyingInfo']));
+    expect(await screen.findByText(/Firefox didn’t allow sending/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
   });
 });

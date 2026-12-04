@@ -299,7 +299,7 @@ export async function getLoginTab(): Promise<{ id: number; at: number } | undefi
   return t && typeof t.id === 'number' && typeof t.at === 'number' ? { id: t.id, at: t.at } : undefined;
 }
 
-/** The local visit log (Diagnostics): the latest 100 visits. Never sent anywhere. */
+/** The local visit log (Diagnostics): the latest 100 visits. Only time, site and result of the last 30 go into feedback the student sends. */
 const LOG_MAX = 100;
 export interface StoredVisitLogEntry {
   at: string;

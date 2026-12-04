@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Copy, PaperPlaneTilt } from '@phosphor-icons/react';
 import { CATEGORIES, EMAIL, MAX_MESSAGE, canSend, type Category, type FeedbackPayload, type From } from '../../feedback/payload';
 import type { ReadReport } from '../../feedback/report';
+import { dataCategories, requestDataConsent } from '../../feedback/consent';
 import { clearDraft, loadDraft, saveDraft, sendFeedback, type SendError } from '../../feedback/send';
 import { BrandMark } from '../components/BrandMark';
 import { field, label, primaryBtn, secondaryBtn } from '../forms';
@@ -14,17 +15,19 @@ const check = 'flex items-start gap-2 body-6 text-db-text';
 /** Categories where seeing the student's own assignments usually decides the fix. */
 const DATA_CATEGORIES: Category[] = ['missing', 'wrong-date', 'wrong-done'];
 
-type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent'; id: number; email?: string } | { kind: 'failed'; error: SendError };
+type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent'; id: number; email?: string } | { kind: 'failed'; error: SendError | 'consent' };
 
 export interface FeedbackViewProps {
   from: From;
   endpoint: string;
   /** Replaced in tests. */
   send?: typeof sendFeedback;
+  /** Firefox's data consent prompt; replaced in tests. */
+  requestConsent?: typeof requestDataConsent;
 }
 
 /** The feedback form: what went wrong, an optional email, and a read report the student sees in full before sending. */
-export function FeedbackView({ from, endpoint, send = sendFeedback }: FeedbackViewProps) {
+export function FeedbackView({ from, endpoint, send = sendFeedback, requestConsent = requestDataConsent }: FeedbackViewProps) {
   const t = useT();
   const [category, setCategory] = useState<Category>('missing');
   const [message, setMessage] = useState('');
@@ -85,6 +88,11 @@ export function FeedbackView({ from, endpoint, send = sendFeedback }: FeedbackVi
 
   const submit = async () => {
     if (!ready) return;
+    // First, while the click still counts as the student's action: Firefox asks them to allow sending this data.
+    if (!(await requestConsent(dataCategories({ report: Boolean(payload.report), email: Boolean(payload.email) })))) {
+      setStatus({ kind: 'failed', error: 'consent' });
+      return;
+    }
     setStatus({ kind: 'sending' });
     setCopied(false);
     const r = await send(endpoint, payload);
