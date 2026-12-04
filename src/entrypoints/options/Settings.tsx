@@ -9,7 +9,7 @@ import { saveSettings, setCourseVisible, setMerge } from '../../storage/store';
 import { grantedPlatforms } from '../../core/permissions';
 import { useGranted } from '../../ui/hooks/useGranted';
 import { secondaryBtn } from '../../ui/forms';
-import { FEEDBACK_URL } from '../../ui/config';
+import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { field, label } from '../../ui/forms';
 import { useStore } from '../../ui/hooks/useStore';
 import { useT } from '../../ui/i18n';
@@ -135,8 +135,8 @@ function Body({ store }: { store: StoreShape }) {
         <section className={card}>
           <h2 className={h2}>{t('settings.help')}</h2>
           <div className="flex flex-wrap gap-6">
-            {FEEDBACK_URL && (
-              <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" className={textLink}>
+            {FEEDBACK_ENDPOINT && (
+              <a href={feedbackPageUrl('settings')} target="_blank" rel="noopener noreferrer" className={textLink}>
                 {t('settings.feedback')}
                 <ArrowUpRight aria-hidden="true" size={14} weight="bold" />
               </a>

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { browser } from 'wxt/browser';
 
-vi.mock('../../src/ui/config', () => ({ FEEDBACK_URL: 'https://forms.gle/test' }));
+vi.mock('../../src/ui/config', () => ({ FEEDBACK_ENDPOINT: 'https://feedback.example/report', feedbackPageUrl: (from: string) => `chrome-extension://test/feedback.html?from=${from}` }));
 import { Settings } from '../../src/entrypoints/options/Settings';
 import { loadStore, patchStore, saveSnapshot } from '../../src/storage/store';
 
@@ -73,10 +73,10 @@ describe('Settings', () => {
     expect(screen.getByRole('link', { name: 'Back to dashboard' }).getAttribute('href')).toContain('/dashboard.html');
   });
 
-  it('feedback link points to FEEDBACK_URL constant', async () => {
+  it('feedback link opens the feedback page from Settings', async () => {
     render(<Settings />);
     await waitFor(() => screen.getByRole('link', { name: 'Send feedback' }));
-    expect((screen.getByRole('link', { name: 'Send feedback' }) as HTMLAnchorElement).href).toBe('https://forms.gle/test');
+    expect((screen.getByRole('link', { name: 'Send feedback' }) as HTMLAnchorElement).href).toBe('chrome-extension://test/feedback.html?from=settings');
   });
 
   it('links to the diagnostics tool and shows the version', async () => {
