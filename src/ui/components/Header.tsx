@@ -5,6 +5,13 @@ import { ArrowClockwise, ChatCircleText, Gear } from '@phosphor-icons/react';
 import { iconBtn, primaryBtn, secondaryBtn } from '../forms';
 import { useT } from '../i18n';
 
+/** What a running sync is doing, for the dashboard header and the popup. */
+export function progressLabel(progress: VisitProgress, t: ReturnType<typeof useT>): string {
+  if (progress.phase === 'session') return t('sync.reconnecting');
+  if (progress.phase === 'sources') return t('sync.fetching');
+  if (progress.phase === 'syllabus') return t('sync.syllabi');
+  return t('sync.visiting', { done: progress.done, total: progress.total });
+}
 
 export interface HeaderProps {
   now: Date;
@@ -59,14 +66,10 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
             aria-hidden="true"
             className={`size-2 shrink-0 rounded-full ${busy ? 'animate-pulse bg-db-accent' : failed.length ? 'bg-db-flame' : lastSynced ? 'bg-db-ok' : 'bg-db-faint'}`}
           />
-          {progress?.phase === 'session'
-            ? t('sync.reconnecting')
-            : progress?.phase === 'sources' || (syncing && !progress)
+          {progress
+            ? progressLabel(progress, t)
+            : syncing
             ? t('sync.fetching')
-            : progress?.phase === 'syllabus'
-            ? t('sync.syllabi')
-            : progress
-            ? t('sync.visiting', { done: progress.done, total: progress.total })
             : [lastSynced ? t(failed.length ? 'sync.saved' : 'sync.synced', { ago: t('ago', { iso: lastSynced, now }) }) : t('sync.never'), ...(failed.length ? [t(reconnect ? 'sync.signInNeeded' : 'sync.partial')] : [])].join(' · ')}
         </span>
         {reconnect && onReconnect && <button type="button" onClick={onReconnect} className={`${primaryBtn} dashboard-reconnect`}>{t('sync.reconnectButton')}</button>}
