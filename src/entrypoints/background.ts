@@ -32,7 +32,7 @@ import { isOwnPageSender } from '../visits/frame/probe';
 import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../background/login';
 import { confirmedBrightspaceSession } from '../connectors/brightspace/session';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
-import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
+import { isTimetablePage, refreshSchedule, SCHEDULING_ASSISTANT_URL, type ScheduleDeps } from '../schedule/feed';
 import { TIMETABLE_ORIGIN } from '../core/platformRegistry';
 import { accessToAsk } from '../core/permissions';
 import { buildReadReport } from '../feedback/report';
@@ -49,6 +49,8 @@ const CONNECTORS: Record<SourceId, () => Connector> = {
   gradescope: () => createGradescopeConnector({ parser: parsers.gradescope }),
   pearson: () => createPearsonConnector({ parse: parsers.pearson, completion: knownCompletion }),
 };
+const visitApi = createBrowserVisitApi();
+const frameApi = createFrameApi();
 /** The class schedule, read from Purdue's Timetabling with the student's MyPurdue sign-in. */
 const scheduleDeps: ScheduleDeps = {
   load: loadStore,
@@ -56,9 +58,15 @@ const scheduleDeps: ScheduleDeps = {
   fetch: (...args) => fetch(...args),
   allowed: () => browser.permissions.contains({ origins: [TIMETABLE_ORIGIN] }).catch(() => false),
   now: () => new Date(),
+  // The Scheduling Assistant in the hidden frame: a Purdue sign-in that is still valid starts a new Timetabling session.
+  renew: async () => {
+    await runFrameVisits(
+      [{ key: 'schedule:session', title: 'MyPurdue', courseId: '', launchUrl: SCHEDULING_ASSISTANT_URL, mode: 'session' }],
+      frameApi,
+      { keyOf: () => 'schedule', signedIn: async () => true, onDone: () => undefined, concurrency: 1, maxPages: 1, budgetMs: 60_000 },
+    );
+  },
 };
-const visitApi = createBrowserVisitApi();
-const frameApi = createFrameApi();
 
 /**
  * One full sync: every source, then platform visits (alarm and page loads are 'auto'; Refresh is 'manual').

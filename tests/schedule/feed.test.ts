@@ -68,8 +68,13 @@ describe('readFeed', () => {
     expect(sso).toEqual({ ok: false, error: 'signed_out' });
     expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: '<!doctype html><p>Login</p>' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
     expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 403, body: '' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
-    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 500, body: '' } }).impl)).toEqual({ ok: false, error: 'network' });
-    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } }).impl)).toEqual({ ok: false, error: 'not_calendar' });
+    // Signed out, Timetabling answers the export with an error text instead of a calendar or a sign-in page.
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 400, body: 'No user' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 500, body: 'java.lang.NullPointerException' } }).impl)).toEqual({ ok: false, error: 'signed_out' });
+    // Only an unreachable or overloaded server is a network problem.
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 503, body: '' } }).impl)).toEqual({ ok: false, error: 'network' });
+    expect(await readFeed(SCHEDULE_URL, fakeFetch({ [SCHEDULE_URL]: { status: 502, body: '<html>Bad gateway' } }).impl)).toEqual({ ok: false, error: 'network' });
     const offline = (async () => {
       throw new TypeError('Failed to fetch');
     }) as typeof fetch;
@@ -130,6 +135,46 @@ describe('refreshSchedule', () => {
     expect(await refreshSchedule(fresh.deps(f.impl), 'visit')).toEqual({ skipped: true });
     expect(f.calls).toEqual([]);
     expect(await refreshSchedule(fresh.deps(f.impl), 'now')).toEqual({ ok: true, count: 2 });
+  });
+
+  it('signs back in to MyPurdue in the background, then reads again', async () => {
+    const m = memory();
+    let signedIn = false;
+    const calls: string[] = [];
+    const f = (async () => {
+      calls.push('read');
+      return new Response(signedIn ? ICS : 'Academic session not provided');
+    }) as typeof fetch;
+    const renew = async () => {
+      calls.push('renew');
+      signedIn = true;
+    };
+    expect(await refreshSchedule(m.deps(f, { renew }))).toEqual({ ok: true, count: 2 });
+    expect(calls).toEqual(['read', 'renew', 'read']);
+    expect(m.get().classSchedule?.error).toBeUndefined();
+  });
+
+  it('asks the student to sign in when the background sign-in does not help or fails', async () => {
+    const f = fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } });
+    const m = memory();
+    let renewed = 0;
+    expect(await refreshSchedule(m.deps(f.impl, { renew: async () => void renewed++ }), 'now')).toEqual({ ok: false, error: 'signed_out' });
+    expect(renewed).toBe(1);
+    expect(f.calls).toHaveLength(2);
+    expect(m.get().classSchedule?.error?.reason).toBe('signed_out');
+    const broken = memory();
+    const r = await refreshSchedule(broken.deps(f.impl, { renew: async () => Promise.reject(new Error('frame gone')) }), 'now');
+    expect(r).toEqual({ ok: false, error: 'signed_out' });
+    expect(broken.get().classSchedule?.error?.reason).toBe('signed_out');
+  });
+
+  it('signs in only when signed out: not on a network error, without access, or while the student is on Timetabling', async () => {
+    let renewed = 0;
+    const renew = async () => void renewed++;
+    await refreshSchedule(memory().deps(fakeFetch({ [SCHEDULE_URL]: { status: 503, body: '' } }).impl, { renew }), 'now');
+    await refreshSchedule(memory().deps(fakeFetch({}).impl, { renew, allowed: async () => false }), 'now');
+    await refreshSchedule(memory().deps(fakeFetch({ [SCHEDULE_URL]: { body: 'Academic session not provided' } }).impl, { renew }), 'visit');
+    expect(renewed).toBe(0);
   });
 
   it('does not save when the schedule was turned off while it was being read', async () => {
