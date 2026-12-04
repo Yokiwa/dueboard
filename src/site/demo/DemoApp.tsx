@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { buildDashboard, dueCounts } from '../../core/dashboard';
+import { buildDashboard, dueCounts, type DueRange } from '../../core/dashboard';
 import { syllabusSuggestions, unreadableSyllabi } from '../../core/syllabusSuggestions';
 import { displayedTheme } from '../../core/theme';
 import type { DashboardTheme } from '../../core/types';
@@ -12,9 +12,11 @@ import { ViewTabs, type View } from '../../ui/components/ViewTabs';
 import { WeekLoad } from '../../ui/components/WeekLoad';
 import { useNow } from '../../ui/hooks/useNow';
 import { useStore } from '../../ui/hooks/useStore';
+import { translate } from '../../ui/i18n';
 import { CalendarView } from '../../ui/views/CalendarView';
 import { CoursesView } from '../../ui/views/CoursesView';
 import { TodoView } from '../../ui/views/TodoView';
+import { DueSoonView } from '../../ui/views/DueSoonView';
 
 export const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
 const FALLBACK_SRC = `${import.meta.env.BASE_URL}demo-fallback.png`;
@@ -65,6 +67,7 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
   // Rebuilt each minute (and on every change), like the extension; the countdown itself ticks every second.
   const dashboard = useMemo(() => (store ? buildDashboard(store, new Date(minute * 60_000)) : null), [store, minute]);
   const [view, setView] = useState<View>('courses');
+  const [dueList, setDueList] = useState<DueRange | null>(null);
   const [note, setNote] = useState(false);
   const noteTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
@@ -86,13 +89,19 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
   const bento = (
     <section aria-label="This week at a glance" className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
       <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
-      <StatTiles within48={counts.within48} week={counts.week} />
+      <StatTiles within48={counts.within48} week={counts.week} {...(variant === 'hero' ? {} : { open: dueList, onOpen: setDueList })} />
       <WeekLoad items={dashboard.items} now={now} />
     </section>
   );
   const syllabus = { suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) };
-  const body =
-    view === 'courses' ? (
+  const pickView = (v: View) => {
+    setDueList(null);
+    setView(v);
+  };
+  const viewName = translate(({ courses: 'tabs.courses', calendar: 'tabs.calendar', todo: 'tabs.todo' } as const)[view]);
+  const body = dueList ? (
+    <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={setDueList} onBack={() => setDueList(null)} backLabel={viewName} />
+  ) : view === 'courses' ? (
       <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={store.settings.completed} />
     ) : view === 'calendar' ? (
       <CalendarView dashboard={dashboard} now={now} />
@@ -100,7 +109,7 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
       <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />
     );
   const views = (
-    <div key={view} className="dashboard-view-content" data-view={view}>
+    <div key={dueList ? 'due-soon' : view} className="dashboard-view-content" data-view={dueList ? 'due-soon' : view}>
       {body}
     </div>
   );
@@ -112,13 +121,13 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
     content = (
       <>
         {bento}
-        <ViewTabs view={view} onChange={setView} />
+        <ViewTabs view={view} onChange={pickView} />
         {views}
       </>
     );
   } else {
     content = (
-      <AppShell nav={<ViewTabs view={view} onChange={setView} />}>
+      <AppShell nav={<ViewTabs view={view} onChange={pickView} />}>
         <div className="demo-header">
           <span className="demo-chip">Sample data</span>
           <ThemeSwitcher theme={theme} onChange={onThemeChange} />

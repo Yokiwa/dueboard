@@ -33,8 +33,50 @@ describe('dashboard App', () => {
     await waitFor(() => expect(screen.getByText('CS 18000 · Project 3')).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('1 due this week');
     expect(screen.getByRole('tab', { name: 'Courses' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: '1 due in 48 h' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '1 due in 48 h: show the list' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Next 7 days' })).toBeTruthy();
+  });
+
+  it('opens the work behind a count tile as its own page, and goes back to the view', async () => {
+    await saveSnapshot('brightspace', {
+      syncedAt: new Date().toISOString(),
+      courses: [{ source: 'brightspace', sourceCourseId: '1', name: 'CS 18000', code: 'CS 18000', url: 'https://purdue.brightspace.com/d2l/home/1' }],
+      items: [
+        { source: 'brightspace', sourceItemId: 'dropbox:1', sourceCourseId: '1', title: 'Project 3', type: 'assignment', dueAt: soon(), url: 'https://x/1', submitted: false },
+        { source: 'brightspace', sourceItemId: 'dropbox:2', sourceCourseId: '1', title: 'Lab 5', type: 'assignment', dueAt: new Date(Date.now() + 4 * 86400_000).toISOString(), url: 'https://x/2', submitted: false },
+        { source: 'brightspace', sourceItemId: 'dropbox:3', sourceCourseId: '1', title: 'Essay', type: 'assignment', dueAt: new Date(Date.now() + 12 * 86400_000).toISOString(), url: 'https://x/3', submitted: false },
+      ],
+      links: [],
+      partial: [],
+    });
+    await patchStore({ syncMeta: { brightspace: { lastSuccess: new Date().toISOString() } } });
+    render(<App />);
+    const week = await screen.findByRole('button', { name: '2 this week: show the list' });
+    fireEvent.click(week);
+    const view = () => document.querySelector('[data-view="due-soon"]') as HTMLElement;
+    await waitFor(() => expect(view()).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 2, name: 'Due in the next 7 days' })).toBeTruthy();
+    expect(week.getAttribute('aria-pressed')).toBe('true');
+    const titles = () => [...view().querySelectorAll('[data-title]')].map((a) => a.textContent);
+    // Work due within the week, soonest first: not the essay due later.
+    expect(titles()).toEqual(['Project 3', 'Lab 5']);
+    expect(view().textContent).toContain('2 assignments due in the next 7 days');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next 48 h' }));
+    await waitFor(() => expect(titles()).toEqual(['Project 3']));
+    expect(screen.getByRole('heading', { level: 2, name: 'Due in the next 48 hours' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '1 due in 48 h: show the list' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Courses' }));
+    await waitFor(() => expect(view()).toBeNull());
+    expect(screen.getByRole('heading', { level: 2, name: 'Courses' })).toBeTruthy();
+
+    // Picking a tab also closes the list.
+    fireEvent.click(screen.getByRole('button', { name: '1 due in 48 h: show the list' }));
+    await waitFor(() => expect(view()).toBeTruthy());
+    fireEvent.click(screen.getByRole('tab', { name: 'To-do' }));
+    await waitFor(() => expect(view()).toBeNull());
+    expect(screen.getByRole('heading', { level: 2, name: 'To-do' })).toBeTruthy();
   });
 
   it('has no Pomodoro timer (removed)', async () => {

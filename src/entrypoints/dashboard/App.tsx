@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { dueCounts } from '../../core/dashboard';
+import { dueCounts, type DueRange } from '../../core/dashboard';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { Onboarding } from '../../ui/components/Onboarding';
 import { AppShell } from '../../ui/components/AppShell';
@@ -23,6 +23,7 @@ import { useT, type MessageKey } from '../../ui/i18n';
 import { CoursesView } from '../../ui/views/CoursesView';
 import { CalendarView } from '../../ui/views/CalendarView';
 import { TodoView } from '../../ui/views/TodoView';
+import { DueSoonView } from '../../ui/views/DueSoonView';
 import type { Dashboard } from '../../core/dashboard';
 import { syllabusSuggestions, unreadableSyllabi } from '../../core/syllabusSuggestions';
 import type { SyllabusView } from '../../ui/components/SyllabusSuggestions';
@@ -62,6 +63,8 @@ export function App() {
   const { dashboard, store, syncing, refresh } = useDashboard();
   const now = useNow(1000);
   const [view, setView] = useView();
+  // The list behind a count tile, shown in place of the current view until closed or another tab is picked.
+  const [dueList, setDueList] = useState<DueRange | null>(null);
   const granted = useGranted();
   const progress = useVisitProgress();
   const selectedTheme = store?.settings.theme ?? 'automatic';
@@ -107,14 +110,21 @@ export function App() {
 
   const counts = dueCounts(dashboard.items, now);
   const nextCourse = dashboard.courses.find((c) => c.id === dashboard.nextDue?.courseId);
-  const changeView = (next: View) => {
-    if (next === view) return;
+  const transition = (update: () => void) => {
     const transitionDocument = document as Document & { startViewTransition?: (update: () => void) => unknown };
-    if (transitionDocument.startViewTransition) {
-      transitionDocument.startViewTransition(() => setView(next));
-      return;
-    }
-    setView(next);
+    if (transitionDocument.startViewTransition) transitionDocument.startViewTransition(update);
+    else update();
+  };
+  const changeView = (next: View) => {
+    if (next === view && !dueList) return;
+    transition(() => {
+      setDueList(null);
+      setView(next);
+    });
+  };
+  const openDueList = (range: DueRange | null) => {
+    if (range === dueList) return;
+    transition(() => setDueList(range));
   };
   return (
     <DoneToastProvider>
@@ -136,20 +146,28 @@ export function App() {
         {granted && <PlatformAccess store={store} granted={granted} now={now} />}
         <section aria-label={t('stats.label')} className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
           <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
-          <StatTiles within48={counts.within48} week={counts.week} />
+          <StatTiles within48={counts.within48} week={counts.week} open={dueList} onOpen={openDueList} />
           <WeekLoad items={dashboard.items} now={now} />
         </section>
         <section aria-labelledby="dashboard-view-heading" className="dashboard-view">
-          <h2 id="dashboard-view-heading" className="dashboard-view-heading">{t(VIEW_LABEL[view])}</h2>
-          <div key={view} className="dashboard-view-content" data-view={view}>
-            <ViewBody
-              view={view}
-              dashboard={dashboard}
-              now={now}
-              syllabus={{ suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) }}
-              completed={store.settings.completed}
-            />
-          </div>
+          <h2 id="dashboard-view-heading" className="dashboard-view-heading">
+            {dueList ? t(dueList === 'within48' ? 'soon.title48' : 'soon.titleWeek') : t(VIEW_LABEL[view])}
+          </h2>
+          {dueList ? (
+            <div key="due-soon" className="dashboard-view-content" data-view="due-soon">
+              <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={openDueList} onBack={() => openDueList(null)} backLabel={t(VIEW_LABEL[view])} />
+            </div>
+          ) : (
+            <div key={view} className="dashboard-view-content" data-view={view}>
+              <ViewBody
+                view={view}
+                dashboard={dashboard}
+                now={now}
+                syllabus={{ suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) }}
+                completed={store.settings.completed}
+              />
+            </div>
+          )}
         </section>
       </AppShell>
     </DoneToastProvider>

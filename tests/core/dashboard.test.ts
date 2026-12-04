@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildDashboard, dueCounts, PALETTE, weekLoad, type DashboardInput } from '../../src/core/dashboard';
+import { buildDashboard, dueCounts, dueSoon, PALETTE, weekLoad, type DashboardInput } from '../../src/core/dashboard';
 import type { ClassSchedule, RawCourse, RawItem, RawMeeting, Snapshot, UserState } from '../../src/core/types';
 import type { IcsEvent } from '../../src/schedule/ics';
 
@@ -359,6 +359,24 @@ describe('dueCounts', () => {
       mk('h', null),
     ];
     expect(dueCounts(items, now)).toEqual({ within48: 2, week: 3 });
+  });
+
+  it('dueSoon lists exactly the counted items, soonest first', () => {
+    const items = [
+      mk('c', '2026-11-08T12:00:00-05:00'),
+      mk('a', '2026-11-04T20:00:00-05:00'),
+      mk('d', '2026-11-12T12:00:00-05:00'),
+      mk('b', '2026-11-06T11:00:00-05:00'),
+      mk('e', '2026-11-03T12:00:00-05:00'),
+      mk('f', '2026-11-05T12:00:00-05:00', { doneByUser: true }),
+      mk('g', '2026-11-05T12:00:00-05:00', { submitted: true }),
+      mk('h', null),
+    ];
+    expect(dueSoon(items, now, 'within48').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(dueSoon(items, now, 'week').map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    const counts = dueCounts(items, now);
+    expect(dueSoon(items, now, 'within48')).toHaveLength(counts.within48);
+    expect(dueSoon(items, now, 'week')).toHaveLength(counts.week);
   });
 });
 

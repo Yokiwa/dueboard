@@ -472,6 +472,31 @@
   right: 20px;
 }
 
+/* The count tiles open the list of what they count. */
+.dueboard-dashboard .bento-stat-button,
+.bento-stat-button {
+  width: 100%;
+  border-radius: 22px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bento-stat-button:hover {
+  border-color: color-mix(in srgb, var(--theme-accent) 45%, var(--theme-line));
+}
+
+.bento-stat-button:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
+.bento-stat-button[aria-pressed='true'] {
+  border-color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px var(--theme-accent), 0 1px 2px color-mix(in srgb, var(--theme-shadow) 40%, transparent);
+}
+
 .bento-week {
   display: flex;
   grid-column: span 2;
