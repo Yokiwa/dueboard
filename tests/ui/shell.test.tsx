@@ -21,13 +21,13 @@ const linkedTo = (title: string, url: string) => ({
 const PEARSON_LINK = '/d2l/common/dialogs/quickLink/quickLink.d2l?ou=98&type=lti&rcode=X';
 
 describe('Header', () => {
-  it('names a platform whose last sync failed next to the sync time', () => {
+  it('keeps failures in one compact status with per-platform details', () => {
     const { rerender } = renderIn('en', <Header now={now} pendingWeek={1} lastSynced={minsAgo(5)} syncing={false} failing={[{ name: 'Brightspace', signedOut: true }]} onRefresh={() => {}} />);
-    expect(screen.getByText('Synced · 5 min ago · Brightspace signed out')).toBeTruthy();
+    expect(screen.getByText('Saved data · 5 min ago · Sign-in needed').title).toContain('Brightspace signed out');
     rerender(<Header now={now} pendingWeek={1} lastSynced={minsAgo(5)} syncing={false} failing={[{ name: 'Brightspace', signedOut: true }, { name: 'Gradescope', signedOut: false }]} onRefresh={() => {}} />);
-    expect(screen.getByText('Synced · 5 min ago · Brightspace signed out · Gradescope failed')).toBeTruthy();
+    expect(screen.getByText('Saved data · 5 min ago · Sign-in needed').title).toContain('Gradescope failed');
     rerender(<Header now={now} pendingWeek={1} lastSynced={null} syncing={false} failing={[{ name: 'Brightspace', signedOut: true }]} onRefresh={() => {}} />);
-    expect(screen.getByText('Not synced yet · Brightspace signed out')).toBeTruthy();
+    expect(screen.getByText('Not synced yet · Sign-in needed').title).toContain('Brightspace signed out');
   });
   it('says nothing about failures while a sync runs', () => {
     renderIn('en', <Header now={now} pendingWeek={1} lastSynced={minsAgo(5)} syncing failing={[{ name: 'Brightspace', signedOut: true }]} onRefresh={() => {}} />);
@@ -160,7 +160,9 @@ describe('SourceBanners', () => {
       syncMeta: { brightspace: { lastSuccess: minsAgo(120), lastError: { at: minsAgo(1), reason: 'network' } } },
     });
     renderIn('en', <SourceBanners store={store} now={now} />);
-    expect(screen.getByText('Brightspace sync failed · showing data from 2 h ago')).toBeTruthy();
+    expect(screen.queryByText('Brightspace sync failed · showing data from 2 h ago')).toBeNull();
+    renderIn('en', <Header now={now} pendingWeek={1} lastSynced={minsAgo(120)} syncing={false} failing={[{ name: 'Brightspace', signedOut: false, lastSuccess: minsAgo(120) }]} onRefresh={() => {}} />);
+    expect(screen.getByText('Saved data · 2 h ago · Some data needs refreshing').title).toContain('Brightspace failed');
   });
   it('nothing when the last attempt succeeded', () => {
     const store = migrate({ syncMeta: { brightspace: { lastSuccess: minsAgo(1), lastError: { at: minsAgo(30), reason: 'network' } } } });
@@ -208,13 +210,22 @@ describe('SourceBanners: only Brightspace ever asks the student for anything', (
     expect(container.textContent).toBe('');
     expect(failingSources(store)).toEqual([]);
   });
-  it('the screenshot case: all three signed out shows the Brightspace line alone', () => {
+  it('after Brightspace has returned data, the screenshot case creates no sign-in bars', () => {
     const err = { lastError: { at: minsAgo(1), reason: 'not_logged_in' } };
     const store = migrate({ snapshots: linkedTo('Access Pearson', PEARSON_LINK), syncMeta: { brightspace: err, gradescope: err, pearson: err } });
     renderIn('en', <SourceBanners store={store} now={now} />);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByText('Brightspace needs you to sign in again')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Brightspace needs you to sign in again')).toBeNull();
     expect(failingSources(store).map((f) => f.name)).toEqual(['Brightspace']);
+  });
+  it.each(['gradescope', 'pearson'] as const)('after %s has returned data, the header owns Brightspace reconnection', (source) => {
+    const store = migrate({
+      snapshots: { [source]: { syncedAt: minsAgo(120), partial: [], courses: [], items: [], links: [] } },
+      syncMeta: { brightspace: { lastError: { at: minsAgo(1), reason: 'not_logged_in' } } },
+    });
+    const { container } = renderIn('en', <SourceBanners store={store} now={now} />);
+    expect(container.textContent).toBe('');
+    expect(failingSources(store).map(f => f.name)).toEqual(['Brightspace']);
   });
   it('waits while a sync is running (DueBoard may sign back in by itself)', () => {
     const store = migrate({ syncMeta: { brightspace: { lastError: { at: minsAgo(1), reason: 'not_logged_in' } } } });

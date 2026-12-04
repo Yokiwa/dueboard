@@ -13,7 +13,7 @@ import { isStale, runSync } from '../sync/runSync';
 import { parsers } from '../sync/parsers';
 import { refreshSyllabi } from '../syllabus/refresh';
 import { createPearsonConnector } from '../connectors/pearson';
-import { onBackgroundStart } from '../background/start';
+import { ensureSyncAlarm, onBackgroundStart } from '../background/start';
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
@@ -28,12 +28,14 @@ import { withKeepAlive } from '../sync/keepAlive';
 import { IS_FIREFOX } from '../core/env';
 import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
 import { isOwnPageSender } from '../visits/frame/probe';
-import { beginLogin, beginLoginNewTab, onTabUpdated } from '../background/login';
+import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../background/login';
+import { confirmedBrightspaceSession } from '../connectors/brightspace/session';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
 import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
 import { TIMETABLE_ORIGIN } from '../core/platformRegistry';
 
 const ALARM = 'dueboard-sync';
+let boot: Promise<void> = Promise.resolve();
 
 /** What DueBoard already knows about each item, so connectors skip work known done. */
 const knownCompletion = () => loadStore().then((s) => s.completion);
@@ -64,11 +66,12 @@ const syncNow = (trigger: Trigger = 'auto') => {
       {
         load: loadStore,
         sync: async () => {
+          await boot;
           const report = await syncWithDiscovery(loadStore, (ids) => ids.map((id) => CONNECTORS[id]()), (cs) => runSync(cs));
           // What the sources said about each item is kept across syncs.
           await recordCompletion(loadStore, patchStore, new Date()).catch((e: unknown) => console.warn('DueBoard: could not keep completion', e));
           // The class schedule from MyPurdue, at most once a day (room changes, cancellations, next term).
-          await refreshSchedule(scheduleDeps).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
+          if (report.brightspace === 'ok') await refreshSchedule(scheduleDeps).catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
           return report;
         },
         // The dashboard's status line for the whole run, also for a run it didn't start (install, alarm, sign-in).
@@ -121,15 +124,14 @@ export default defineBackground({
   type: import.meta.env.FIREFOX ? 'module' : undefined,
   main: () => {
   // What a dead run left behind (progress line, visit window, frames, header rule) is cleared whenever the background starts.
-  void onBackgroundStart({
+  boot = onBackgroundStart({
     getVisitWindow,
     closeLeftover: (id) => closeLeftover(id, visitApi),
     setVisitProgress,
     resetFrames: () => frameApi.reset(),
   });
-  const ensureAlarm = async () => {
-    if (!(await browser.alarms.get(ALARM))) await browser.alarms.create(ALARM, { periodInMinutes: 30 });
-  };
+  const ensureAlarm = () => ensureSyncAlarm({ get: () => browser.alarms.get(ALARM), create: () => browser.alarms.create(ALARM, { periodInMinutes: 30 }) });
+  void ensureAlarm().catch(() => undefined);
 
   browser.runtime.onInstalled.addListener(async (details) => {
     // A new version may read pages the old one couldn't: retry homeworks the old one found nothing on.
@@ -154,11 +156,13 @@ export default defineBackground({
   });
 
   const loginDeps = {
-    signedIn: () => visitApi.signedIn(),
+    signedIn: () => confirmedBrightspaceSession(),
     navigate: async (tabId: number, url: string) => void (await browser.tabs.update(tabId, { url })),
     remember: (id: number | null) => setLoginTab(id),
   };
+  const observeLogin = createLoginObserver({ load: loadStore, signedIn: () => confirmedBrightspaceSession(), sync: () => syncNow('manual'), now: () => Date.now() });
   browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+    void observeLogin(tab.url, info.status === 'complete').catch(() => undefined);
     void onTabUpdated(tabId, tab.url, info.status === 'complete', {
       ...loginDeps,
       remembered: getLoginTab,
@@ -245,6 +249,7 @@ export default defineBackground({
       return refreshSchedule(scheduleDeps, 'now');
     },
     probe: () => probe(),
+    brightspaceSsoSelected: (msg, sender) => rememberBrightspaceSso(msg.provider, sender, patchStore),
     collectFixtures: () => collectFixtures(),
     gradesCheck: () => gradesCheck(),
     captureDue: async (msg, sender) => {

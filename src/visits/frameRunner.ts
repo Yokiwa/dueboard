@@ -120,6 +120,10 @@ export async function runFrameVisits(targets: VisitTarget[], api: FrameApi, opts
     if (t.titles) req.titles = t.titles;
     // A sign-in visit waits for its page to show the next link (Pearson's portal loads slowly), then for the platform.
     if (t.mode === 'session') req.readMs = SESSION_READ_MS;
+    if (t.mode === 'session' && t.platform === 'brightspace') {
+      req.helloMs = 8_000;
+      req.readMs = 12_000;
+    }
     const res = await (async () => api.visit(req))().catch(blockedResult);
     let { outcome, fallback } = await map(t, res);
     if (outcome.status === 'signed_out') signedOut = true;

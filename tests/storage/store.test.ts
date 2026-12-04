@@ -26,6 +26,12 @@ const snap = (syncedAt: string): Snapshot => ({ syncedAt, courses: [], items: []
 describe('store', () => {
   beforeEach(() => fakeBrowser.reset());
 
+  it('retains a known campus entry choice without accepting an arbitrary login URL', () => {
+    expect(migrate({ brightspaceSso: 'purdue' })).toMatchObject({ brightspaceSso: 'purdue' });
+    expect(migrate({ brightspaceSso: 'pfw' })).toMatchObject({ brightspaceSso: 'pfw' });
+    expect(migrate({ brightspaceSso: 'https://example.com/login?token=private' })).not.toHaveProperty('brightspaceSso');
+  });
+
   it('loadStore on empty storage returns defaults', async () => {
     const s = await loadStore();
     expect(s.schemaVersion).toBe(1);

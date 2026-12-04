@@ -28,7 +28,8 @@ function Row({ name, r }: { name: string; r: ProbeResult }) {
 
 function App() {
   const t = useT();
-  const gradebookFailures = useStore()?.snapshots.brightspace?.gradebookFailures ?? [];
+  const store = useStore();
+  const gradebookFailures = store?.snapshots.brightspace?.gradebookFailures ?? [];
   const [report, setReport] = useState<ProbeReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [exportNote, setExportNote] = useState('');
@@ -89,6 +90,7 @@ function App() {
     <main style={box}>
       <h1>DueBoard diagnostics</h1>
       <p>Sign in to Brightspace in this browser first, then use the buttons below.</p>
+      <p>{t('diagnostics.brightspaceEntry')}: <strong>{t(`diagnostics.brightspaceSso.${store?.brightspaceSso ?? 'unknown'}`)}</strong></p>
       <p>
         <button type="button" onClick={runProbe} disabled={busy}>
           1. Check access

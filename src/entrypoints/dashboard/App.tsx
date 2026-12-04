@@ -6,7 +6,7 @@ import { Onboarding } from '../../ui/components/Onboarding';
 import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
-import { BRIGHTSPACE_LOGIN_URL, failingSources, SourceBanners } from '../../ui/components/SourceBanners';
+import { BRIGHTSPACE_LOGIN_URL, connectionIssues, SourceBanners } from '../../ui/components/SourceBanners';
 import { sendToBackground } from '../../ui/messaging';
 import { PlatformAccess } from '../../ui/components/PermissionBanner';
 import { SiteAccessBanner } from '../../ui/components/SiteAccessBanner';
@@ -123,10 +123,11 @@ export function App() {
           now={now}
           pendingWeek={counts.week}
           lastSynced={lastSynced(store)}
-          failing={failingSources(store)}
+          failing={connectionIssues(store)}
           syncing={syncing}
           progress={progress}
           onRefresh={refresh}
+          onReconnect={signInBrightspace}
           onSettings={() => window.location.assign(browser.runtime.getURL('/options.html'))}
           actions={<ThemeSwitcher theme={store.settings.theme} onChange={(theme) => void saveSettings({ theme })} />}
         />

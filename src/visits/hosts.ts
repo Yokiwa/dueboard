@@ -1,5 +1,7 @@
-/** Brightspace's own sign-in page, Purdue's identity provider, and Duo. */
-export const SIGN_IN = /\/d2l\/login|login\.purdue\.edu|\/idp\/profile\/|duosecurity\.com/i;
+import { isSignInUrl } from '../core/signIn';
+
+/** Shared matcher interface for the frame reader, login navigation, and legacy visit guards. */
+export const SIGN_IN = { test: isSignInUrl };
 
 export const BRIGHTSPACE_HOST = 'purdue.brightspace.com';
 
@@ -8,6 +10,7 @@ export const BRIGHTSPACE_HOST = 'purdue.brightspace.com';
  * interop.pearson.com first; leaving there early leaves no MyLab session behind.
  */
 export const SESSION_HOSTS: Partial<Record<string, string>> = {
+  brightspace: BRIGHTSPACE_HOST,
   gradescope: 'www.gradescope.com',
   pearson: 'mylab.pearson.com',
 };
@@ -26,6 +29,8 @@ export function sessionDone(platform: string | undefined, url: string): boolean 
     return false;
   }
   if (!until) return u.hostname !== BRIGHTSPACE_HOST;
+  if (u.protocol !== 'https:' || isSignInUrl(url)) return false;
   if (u.hostname !== until) return false;
+  if (platform === 'brightspace') return u.pathname === '/d2l/home' || u.pathname.startsWith('/d2l/home/');
   return !(platform === 'pearson' && u.pathname.startsWith('/api/'));
 }

@@ -1,8 +1,9 @@
 import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
+import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState } from '../core/types';
 
-const KEYS = ['schemaVersion', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
+const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -50,7 +51,7 @@ function migrateVisitState(v: unknown): VisitState {
   if (typeof legacy.at === 'string' && typeof legacy.failures === 'number') sessions.pearson = { at: legacy.at, failures: legacy.failures };
   for (const [src, v] of Object.entries(obj(r.sessions))) {
     const o = obj(v);
-    if ((src === 'gradescope' || src === 'pearson') && typeof o.at === 'string' && typeof o.failures === 'number') sessions[src] = o.frame === 'failed' ? { at: o.at, failures: o.failures, frame: 'failed' } : { at: o.at, failures: o.failures };
+    if ((src === 'brightspace' || src === 'gradescope' || src === 'pearson') && typeof o.at === 'string' && typeof o.failures === 'number') sessions[src] = o.frame === 'failed' ? { at: o.at, failures: o.failures, frame: 'failed' } : { at: o.at, failures: o.failures };
   }
   if (Object.keys(sessions).length) out.sessions = sessions;
   return out;
@@ -96,6 +97,7 @@ export function migrate(raw: unknown): StoreShape {
   const classSchedule = migrateSchedule(r.classSchedule);
   return {
     schemaVersion: 1,
+    ...(isBrightspaceSsoProvider(r.brightspaceSso) && { brightspaceSso: r.brightspaceSso }),
     snapshots: obj(r.snapshots) as StoreShape['snapshots'],
     manualItems: arr(r.manualItems),
     manualLinks: arr(r.manualLinks),
@@ -259,7 +261,7 @@ export interface VisitProgress {
   done: number;
   total: number;
   /** Before the platform pages: reading Brightspace and the other sources, then syllabi (done and total are 0 then). */
-  phase?: 'sources' | 'syllabus';
+  phase?: 'sources' | 'syllabus' | 'session';
 }
 export async function setVisitProgress(p: VisitProgress | null): Promise<void> {
   await browser.storage.local.set({ visitProgress: p });

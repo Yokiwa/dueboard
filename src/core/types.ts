@@ -1,4 +1,5 @@
 import type { IcsEvent } from '../schedule/ics';
+import type { BrightspaceSsoProvider } from './brightspaceSso';
 
 export type SourceId = 'brightspace' | 'gradescope' | 'pearson';
 /** Always synced. */
@@ -277,8 +278,7 @@ export interface VisitState {
   /** Permission asks the student postponed: platform id or host → ISO time until which not to ask. */
   snoozed: Record<string, string>;
   /**
-   * Per platform read in the background (Gradescope, Pearson): the last attempt to sign back in through a course's
-   * Brightspace entry, and how many attempts in a row did not help.
+   * Per source: the last hidden-frame session renewal, and how many consecutive attempts failed verification.
    */
   sessions?: Partial<Record<SourceId, { at: string; failures: number; /** The hidden frame signed in but the platform still read as signed out: go straight to the window. */ frame?: 'failed' }>>;
   /**
@@ -314,6 +314,8 @@ export interface CapturedDue {
 
 export interface StoreShape {
   schemaVersion: 1;
+  /** Last public campus SSO entry selected by the student. A routing preference, never proof of authentication. */
+  brightspaceSso?: BrightspaceSsoProvider;
   snapshots: Partial<Record<SourceId, Snapshot>>;
   manualItems: ManualItem[];
   manualLinks: CourseLink[];

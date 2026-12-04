@@ -299,6 +299,12 @@
   padding: 0;
 }
 
+/* Keep the reconnect action's text legible in every theme, including on hover. */
+.dashboard-reconnect:hover {
+  background-color: var(--color-db-ink);
+  filter: brightness(0.94);
+}
+
 .dashboard-theme-switcher {
   display: inline-flex;
   min-height: 36px;
