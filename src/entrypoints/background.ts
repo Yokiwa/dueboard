@@ -61,7 +61,7 @@ const scheduleDeps: ScheduleDeps = {
   // The Scheduling Assistant in the hidden frame: a Purdue sign-in that is still valid starts a new Timetabling session.
   renew: async () => {
     await runFrameVisits(
-      [{ key: 'schedule:session', title: 'MyPurdue', courseId: '', launchUrl: SCHEDULING_ASSISTANT_URL, mode: 'session' }],
+      [{ key: 'schedule:session', title: 'MyPurdue', courseId: '', launchUrl: SCHEDULING_ASSISTANT_URL, mode: 'session', platform: 'mypurdue' }],
       frameApi,
       // Each attempt goes in the visit log (Settings → Diagnostics), so a sign-in that keeps failing shows where it stopped.
       { keyOf: () => 'schedule', signedIn: async () => true, onDone: (d) => appendVisitLog([d.log]), concurrency: 1, maxPages: 1, budgetMs: 60_000 },
@@ -84,13 +84,13 @@ const syncNow = (trigger: Trigger = 'auto') => {
           // What the sources said about each item is kept across syncs.
           await recordCompletion(loadStore, patchStore, new Date()).catch((e: unknown) => console.warn('DueBoard: could not keep completion', e));
           // The class schedule from MyPurdue, at most once a day (room changes, cancellations, next term).
-          // After Refresh or a Brightspace sign-in ('manual'), a signed-out schedule signs in again at once: the Purdue
-          // sign-in it needs was just used.
-          if (report.brightspace === 'ok') await refreshSchedule(scheduleDeps, trigger === 'manual' ? 'signin' : 'auto').catch((e: unknown) => console.warn('DueBoard: could not read the class schedule', e));
           return report;
         },
         // The dashboard's status line for the whole run, also for a run it didn't start (install, alarm, sign-in).
         status: (p) => setVisitProgress(p),
+        // The class schedule (room changes, cancellations, next term). After Refresh or a Brightspace sign-in ('manual'),
+        // a signed-out schedule signs in again at once: the Purdue sign-in it needs was just used.
+        schedule: (t) => refreshSchedule(scheduleDeps, t === 'manual' ? 'signin' : 'auto'),
         granted: () => visitApi.granted(),
         visit: async (targets) => {
           // Each page's entry is saved as soon as it is read (one write after another), so the log shows how far a run

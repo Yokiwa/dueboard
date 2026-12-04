@@ -28,6 +28,8 @@ export function sessionDone(platform: string | undefined, url: string): boolean 
   } catch {
     return false;
   }
+  // Signing in to Timetabling has no page that proves it worked: the visit stays open, and a read of the schedule checks.
+  if (platform === 'mypurdue') return false;
   if (!until) return u.hostname !== BRIGHTSPACE_HOST;
   if (u.protocol !== 'https:' || isSignInUrl(url)) return false;
   if (u.hostname !== until) return false;

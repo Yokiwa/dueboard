@@ -400,6 +400,29 @@ describe('frame host', () => {
     await expect(p).resolves.toMatchObject({ status: 'blocked' });
   });
 
+  it('a MyPurdue sign-in visit never clicks, stays open past the first Timetabling page, and ends landed with what it showed', async () => {
+    const { host, child, hello, frame, send } = setup();
+    const url = 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning';
+    const p = host.visit(req({ url, mode: 'session', platform: 'mypurdue', titles: undefined }));
+    hello(child(), n(1));
+    expect(host.onMessage({ type: 'frameConfig', nonce: n(1) })).toMatchObject({ mode: 'session', allowOpen: false });
+    frame(n(1), url);
+    send(n(1), { type: 'visitSample', frameUrl: url, text: 'Student Scheduling Assistant', buttons: ['Log In'] });
+    let settled = false;
+    void p.then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(40_000);
+    await expect(p).resolves.toMatchObject({ status: 'landed', landed: url, pages: [{ text: 'Student Scheduling Assistant', buttons: ['Log In'] }] });
+  });
+
+  it('a MyPurdue sign-in visit that never hears from Timetabling still ends blocked', async () => {
+    const { host } = setup();
+    const p = host.visit(req({ url: 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', mode: 'session', platform: 'mypurdue', titles: undefined }));
+    await vi.advanceTimersByTimeAsync(21_000);
+    await expect(p).resolves.toMatchObject({ status: 'blocked' });
+  });
+
   it('syllabus mode ends with the text lines', async () => {
     const { host, child, hello, send } = setup();
     const p = host.visit(req({ mode: 'syllabus' }));
