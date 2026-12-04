@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.4 — 2026-12
+
+- **Signing back in to MyPurdue for the class schedule works in the background** (#112): DueBoard's hidden reader didn't run on Purdue's Timetabling, so the background sign-in closed the page after 20 seconds, possibly before Purdue had signed you in, and the visit log couldn't say where it stopped. The reader now runs there too (no new permission), never clicks anything, and keeps the page open about a minute. The visit log shows where it went and what the page showed. The schedule is read after the rest of the sync, so this never delays Refresh. The privacy policy mentions these log entries
+- No new permissions
+
 ## 1.7.3 — 2026-12
 
 - **The class schedule signs back in to MyPurdue on its own** (#110): when MyPurdue signed you out and the background sign-in didn't work at once, DueBoard waited 6 hours and Settings asked you to open the Scheduling Assistant. Now it tries again every 30 minutes, and right after you sign in to Brightspace or click Refresh, since that is when your Purdue sign-in works. Settings just says it is signing you back in; it offers the Scheduling Assistant only if that hasn't worked for 2 days. Each background sign-in attempt is in the visit log (Settings → Diagnostics). The privacy policy describes the retries
