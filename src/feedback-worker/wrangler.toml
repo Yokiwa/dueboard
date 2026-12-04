@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 [vars]
 GITHUB_REPO = "Yokiwa/dueboard-feedback"
 # Chrome Web Store id, plus the unpacked development id when testing; comma-separated.
-ALLOWED_EXTENSION_IDS = "lbmhglpjaedaijknkngdpoacagdgmoji"
+ALLOWED_EXTENSION_IDS = "lbmhglpjaedaijknkngdpoacagdgmoji,lclcallaebcheoolipmchalaklpmoekd"
 
 # Rate-limit counters (10 reports per 10 minutes and 50 per day per sender, 300 per day in all). Create once with
 #   npx wrangler kv namespace create RATE --config src/feedback-worker/wrangler.toml
