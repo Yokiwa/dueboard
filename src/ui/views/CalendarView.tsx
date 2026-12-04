@@ -6,13 +6,13 @@ import type { Course, Item, Meeting } from '../../core/types';
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { iconBtn, secondaryBtn } from '../forms';
 import { useT } from '../i18n';
-import { dayKey, itemsByDay, layoutDay, monthCells, timeRange, weekDays, weekHours, type PlacedMeeting } from './calendarGrid';
+import { coursesOfWeek, dayKey, itemsByDay, layoutDay, monthCells, timeRange, weekDays, weekHours, type PlacedMeeting } from './calendarGrid';
 
 type Mode = 'week' | 'month';
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_LIMIT = 3;
 
-function Chip({ item, course, now }: { item: Item; course: Course | undefined; now: Date }) {
+function Chip({ item, course, now, showCourse = true }: { item: Item; course: Course | undefined; now: Date; showCourse?: boolean }) {
   const t = useT();
   const done = item.doneByUser || item.submitted;
   const overdue = !done && Date.parse(item.dueAt!) <= now.getTime();
@@ -35,10 +35,23 @@ function Chip({ item, course, now }: { item: Item; course: Course | undefined; n
         <span className="min-w-0 break-words caption-3 leading-snug">{item.title}</span>
       </span>
       <span className="flex min-w-0 items-center justify-between gap-2 pl-4 text-db-faint">
-        <span data-testid="chip-course" className="min-w-0 truncate caption-5 no-underline">{course?.code ?? t('cal.noCourse')}</span>
+        {showCourse ? <span data-testid="chip-course" className="min-w-0 truncate caption-5 no-underline">{course?.code ?? t('cal.noCourse')}</span> : <span />}
         <span className="shrink-0 font-mono caption-5 tabular-nums no-underline">{time}</span>
       </span>
     </AssignmentLink>
+  );
+}
+
+/** Work of a course that is not open: a dot in its course's color, named on hover. */
+function DueDot({ item, course }: { item: Item; course: Course | undefined }) {
+  const done = item.doneByUser || item.submitted;
+  return (
+    <span
+      data-testid="due-dot"
+      title={course ? `${course.code} · ${item.title}` : item.title}
+      className={`size-2 shrink-0 rounded-full ${done ? 'opacity-35' : ''}`}
+      style={{ background: course?.color ?? 'var(--color-db-faint)' }}
+    />
   );
 }
 
@@ -46,12 +59,29 @@ function Chip({ item, course, now }: { item: Item; course: Course | undefined; n
 const PX_PER_MIN = 1;
 
 /** A class meeting in the week grid: placed by its time, in a light version of its course's color. Not work. */
-function MeetingBlock({ placed, course, from }: { placed: PlacedMeeting; course: Course | undefined; from: number }) {
+function MeetingBlock({
+  placed,
+  course,
+  from,
+  open,
+  onOpen,
+}: {
+  placed: PlacedMeeting;
+  course: Course | undefined;
+  from: number;
+  /** The course whose work is shown in the Due row, if any. */
+  open: string | null;
+  onOpen(courseId: string): void;
+}) {
   const { meeting, top, height, col, cols } = placed;
   const range = timeRange(meeting.startAt, meeting.endAt);
   const label = course ? `${course.code} · ${meeting.title}` : meeting.title;
   const title = [label, range, meeting.location, meeting.instructors?.join('; ')].filter(Boolean).join(' · ');
-  const className = 'db-press absolute flex flex-col overflow-hidden rounded-md border-l-[3px] border-db-border px-1.5 py-1 text-db-text no-underline hover:brightness-95';
+  const chosen = course !== undefined && open === course.id;
+  // While a course is open, its classes stand out and the others step back.
+  const className = `db-press absolute flex flex-col overflow-hidden rounded-md border-l-[3px] border-db-border px-1.5 py-1 text-left text-db-text no-underline hover:brightness-95 ${
+    open && !chosen ? 'opacity-40' : ''
+  } ${chosen ? 'ring-2 ring-db-accent' : ''}`;
   const style = {
     top: `${(top - from * 60) * PX_PER_MIN}px`,
     height: `${height * PX_PER_MIN}px`,
@@ -67,6 +97,21 @@ function MeetingBlock({ placed, course, from }: { placed: PlacedMeeting; course:
       {meeting.location && height >= 52 && <span className="truncate caption-5 text-db-muted">{meeting.location}</span>}
     </>
   );
+  if (course) {
+    return (
+      <button
+        type="button"
+        data-kind="meeting"
+        title={title}
+        aria-pressed={chosen}
+        onClick={() => onOpen(course.id)}
+        className={`${className} cursor-pointer border-y-0 border-r-0 font-[inherit]`}
+        style={style}
+      >
+        {body}
+      </button>
+    );
+  }
   if (!meeting.url) {
     return (
       <span data-kind="meeting" title={title} className={className} style={style}>
@@ -100,6 +145,13 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
   const week = mode === 'week';
   const cols = week ? 'grid grid-cols-[56px_repeat(7,minmax(0,1fr))] gap-px bg-db-border-soft' : 'grid grid-cols-7 gap-px bg-db-border-soft';
   const nowMin = now.getHours() * 60 + now.getMinutes();
+  // With classes in the grid, the Due row shows one course's work at a time: chosen in the course bar or by clicking a
+  // class. The rest is a dot per item, so the week stays readable.
+  const [openCourse, setOpenCourse] = useState<string | null>(null);
+  const toggle = (id: string) => setOpenCourse((o) => (o === id ? null : id));
+  const folded = Boolean(hours);
+  const weekCourses = folded ? coursesOfWeek(dashboard.courses, days, byDay, meetings) : [];
+  const opened = weekCourses.find((w) => w.course.id === openCourse)?.course;
 
   return (
     <section className="db-rise overflow-hidden rounded-2xl border border-db-border bg-db-surface shadow-sm">
@@ -133,6 +185,34 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
         </div>
       </div>
 
+      {folded && weekCourses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-db-border-soft px-5 py-3">
+          <div role="group" aria-label={t('cal.weekCourses')} className="flex flex-wrap gap-2">
+            {weekCourses.map(({ course: c, due }) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={openCourse === c.id}
+                aria-label={t('cal.courseDue', { code: c.code, n: due })}
+                onClick={() => toggle(c.id)}
+                className={`db-press inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-full border px-3 caption-3 ${
+                  openCourse === c.id ? 'border-db-accent bg-db-accent-soft text-db-text' : 'border-db-border-soft bg-db-subtle text-db-muted hover:text-db-text'
+                }`}
+              >
+                <span aria-hidden="true" className="size-2 rounded-full" style={{ background: c.color }} />
+                {c.code}
+                {due > 0 && <span className="rounded-full bg-db-surface px-1.5 caption-5 tabular-nums text-db-muted">{due}</span>}
+              </button>
+            ))}
+          </div>
+          {opened && (
+            <a href={opened.url} target="_blank" rel="noopener noreferrer" className="db-press ml-auto caption-3 text-db-muted hover:text-db-accent">
+              {t('cal.openCourse', { code: opened.code })}
+            </a>
+          )}
+        </div>
+      )}
+
       <div className="overflow-x-auto p-3 sm:p-4">
         <div role="grid" className="min-w-[980px] overflow-hidden rounded-xl border border-db-border-soft bg-db-border-soft">
           <div role="row" className={cols}>
@@ -148,7 +228,8 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
               {week && <span className="bg-db-subtle px-2 py-3 text-right caption-4 uppercase tracking-wide text-db-faint">{t('cal.due')}</span>}
               {row.map((day) => {
                 const list = byDay.get(dayKey(day)) ?? [];
-                const shown = mode === 'month' ? list.slice(0, MONTH_LIMIT) : list;
+                const shown = mode === 'month' ? list.slice(0, MONTH_LIMIT) : folded ? list.filter((i) => i.courseId === openCourse) : list;
+                const dots = folded ? list.filter((i) => i.courseId !== openCourse) : [];
                 const isToday = isSameDay(day, now);
                 const outside = mode === 'month' && !isSameMonth(day, anchor);
                 return (
@@ -157,7 +238,7 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
                     role="gridcell"
                     aria-label={format(day, 'MMM d')}
                     aria-current={isToday ? 'date' : undefined}
-                    className={`flex flex-col gap-2 p-2.5 ${week ? (hours ? 'min-h-36' : 'min-h-72') : 'min-h-44'} ${
+                    className={`flex flex-col gap-2 p-2.5 ${week ? (hours ? (openCourse ? 'min-h-24' : 'min-h-14') : 'min-h-72') : 'min-h-44'} ${
                       isToday ? 'bg-db-accent-soft' : 'bg-db-surface'
                     } ${outside ? 'opacity-45' : ''}`}
                   >
@@ -169,9 +250,16 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
                       {format(day, 'd')}
                     </span>
                     {shown.map((it) => (
-                      <Chip key={it.id} item={it} course={courseOf.get(it.courseId)} now={now} />
+                      <Chip key={it.id} item={it} course={courseOf.get(it.courseId)} now={now} showCourse={!folded} />
                     ))}
-                    {list.length > shown.length && <span className="px-2 py-1 caption-4 text-db-faint">{t('cal.more', { n: list.length - shown.length })}</span>}
+                    {mode === 'month' && list.length > shown.length && <span className="px-2 py-1 caption-4 text-db-faint">{t('cal.more', { n: list.length - shown.length })}</span>}
+                    {dots.length > 0 && (
+                      <span className="flex flex-wrap justify-end gap-1 px-1">
+                        {dots.map((it) => (
+                          <DueDot key={it.id} item={it} course={courseOf.get(it.courseId)} />
+                        ))}
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -201,7 +289,7 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
                     }}
                   >
                     {layoutDay(meetings, day).map((p) => (
-                      <MeetingBlock key={p.meeting.id} placed={p} course={courseOf.get(p.meeting.courseId)} from={hours.from} />
+                      <MeetingBlock key={p.meeting.id} placed={p} course={courseOf.get(p.meeting.courseId)} from={hours.from} open={openCourse} onOpen={toggle} />
                     ))}
                     {showNow && (
                       <span
