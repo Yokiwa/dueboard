@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.3 — 2026-12
+
+- **The class schedule signs back in to MyPurdue on its own** (#110): when MyPurdue signed you out and the background sign-in didn't work at once, DueBoard waited 6 hours and Settings asked you to open the Scheduling Assistant. Now it tries again every 30 minutes, and right after you sign in to Brightspace or click Refresh, since that is when your Purdue sign-in works. Settings just says it is signing you back in; it offers the Scheduling Assistant only if that hasn't worked for 2 days. Each background sign-in attempt is in the visit log (Settings → Diagnostics). The privacy policy describes the retries
+- No new permissions
+
 ## 1.7.2 — 2026-12
 
 - **One course's work at a time in the week view** (#104): in a week with classes, the Due row above the class grid starts folded, with one small dot per item in its course's color. A bar above the grid lists the week's courses with how much is still to do; click a course there, or any of its classes in the grid, to open just that course's work. Its classes are outlined, the others fade, and "Open MA 26100" (for example) goes to its Brightspace page. Click the course again to close it. Weeks without classes and the month view are unchanged

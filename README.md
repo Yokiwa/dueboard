@@ -104,7 +104,7 @@ DueBoard currently supports `purdue.brightspace.com`.
 - Background reading creates no tabs or windows. Hidden pages use your Brightspace links and existing sessions; readers may follow assignment launch links, but never type answers or submit work. A failed read preserves previously saved dates.
 - Timed or proctored exam tools (ExamSoft, Respondus LockDown Browser, Honorlock, Examity) are never opened automatically, so DueBoard never starts an exam attempt.
 - Hidden frames can't open tabs or windows. While reading, DueBoard removes the "do not embed" headers only from its own hidden frame requests on homework sites; your own tabs are never affected.
-- Your class schedule is read from your own MyPurdue schedule at most once a day and stored only in your browser. It can be turned off in Settings.
+- Your class schedule is read from your own MyPurdue schedule about once a day (every 30 minutes while MyPurdue has signed you out, until it can read it again) and stored only in your browser. It can be turned off in Settings.
 - Uninstalling removes all data.
 - Details: [privacy policy](https://yokiwa.github.io/dueboard/privacy.html).
 
