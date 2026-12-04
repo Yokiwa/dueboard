@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.5 — 2026-12
+
+- **The class schedule presses Timetabling's Log In for you** (#114): signed out, Purdue's Timetabling only shows "Log In" and waits; it never starts the Purdue sign-in by itself, so opening it in the background could not sign you in. DueBoard's background sign-in now presses that Log In (only there, only that, once per page). If your Purdue sign-in is still valid, you are signed in to Timetabling without a password; if Purdue needs your password or Duo, nothing is typed and Settings asks after 2 days. The privacy policy says so
+- No new permissions
+
 ## 1.7.4 — 2026-12
 
 - **Signing back in to MyPurdue for the class schedule works in the background** (#112): DueBoard's hidden reader didn't run on Purdue's Timetabling, so the background sign-in closed the page after 20 seconds, possibly before Purdue had signed you in, and the visit log couldn't say where it stopped. The reader now runs there too (no new permission), never clicks anything, and keeps the page open about a minute. The visit log shows where it went and what the page showed. The schedule is read after the rest of the sync, so this never delays Refresh. The privacy policy mentions these log entries

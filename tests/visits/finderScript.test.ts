@@ -241,6 +241,32 @@ describe('runFinder on a sign-in visit (session mode)', () => {
     expect(clicks(sent)).toEqual([]);
   });
 
+  it("MyPurdue: presses Timetabling's own Log In (drawn as plain text by the page), once, so Purdue can sign in again", async () => {
+    // What the visit log showed: the signed-out Scheduling Assistant, "Log In" not a link or button.
+    document.body.innerHTML = '<div class="unitime-Header"><div class="unitime-LoginLink"><span>Log In</span></div></div><a href="https://www.purdue.edu/registrar/calendars/">Academic Calendar</a><button>Build Schedule</button>';
+    let pressed = 0;
+    document.querySelector('.unitime-LoginLink')!.addEventListener('click', () => pressed++);
+    const sent: VisitMessage[] = [];
+    runFinder(session('https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', 'mypurdue'), (m) => sent.push(m));
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(pressed).toBe(1);
+    expect(clicks(sent)).toEqual([{ type: 'visitClick', label: 'Log In', frameUrl: 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning' }]);
+  });
+
+  it.each([
+    ['https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', 'mypurdue', '<span>Log Out</span>'],
+    ['https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', 'mypurdue', '<button>Build Schedule</button><span>Log In to register</span>'],
+    ['https://login.purdue.edu/idp/profile/SAML2/Redirect/SSO', 'mypurdue', '<button>Log In</button>'],
+    ['https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', 'pearson', '<span>Log In</span>'],
+    ['https://timetable.mypurdue.purdue.edu/Timetabling/sectioning', 'mypurdue', '<span hidden>Log In</span>'],
+  ])('MyPurdue never presses anything else: %s %s %s', async (url, platform, html) => {
+    document.body.innerHTML = html;
+    const sent: VisitMessage[] = [];
+    runFinder(session(url, platform), (m) => sent.push(m));
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(clicks(sent)).toEqual([]);
+  });
+
   it('also finds it by its accessible name', async () => {
     document.body.innerHTML = '<a href="#" aria-label="Assignments, opens in a new window"><span>Assignments</span><svg></svg></a>';
     const sent: VisitMessage[] = [];

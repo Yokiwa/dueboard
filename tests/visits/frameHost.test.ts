@@ -400,7 +400,7 @@ describe('frame host', () => {
     await expect(p).resolves.toMatchObject({ status: 'blocked' });
   });
 
-  it('a MyPurdue sign-in visit never clicks, stays open past the first Timetabling page, and ends landed with what it showed', async () => {
+  it('a MyPurdue sign-in visit gets no open-here script, stays open past the first Timetabling page, and ends landed with what it showed', async () => {
     const { host, child, hello, frame, send } = setup();
     const url = 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning';
     const p = host.visit(req({ url, mode: 'session', platform: 'mypurdue', titles: undefined }));
