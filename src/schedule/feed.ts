@@ -33,7 +33,11 @@ export function isTimetablePage(url: string | undefined): boolean {
 
 export type ReadResult = { ok: true; events: IcsEvent[] } | { ok: false; error: ScheduleError };
 
-/** Reads the schedule with the student's cookies. UniTime sends signed-out users to a sign-in page. */
+/**
+ * Reads the schedule with the student's cookies. Signed out, Timetabling either sends a sign-in page or answers the export
+ * with an error text ("Academic session not provided"), whatever the status: anything but a calendar from a server
+ * that answered means signed out. Only no answer, or a gateway saying the server is down, is a network problem.
+ */
 export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<ReadResult> {
   let res: Response;
   try {
@@ -42,15 +46,15 @@ export async function readFeed(url: string, fetchImpl: typeof fetch): Promise<Re
   } catch {
     return { ok: false, error: 'network' };
   }
-  if (res.type === 'opaqueredirect' || (res.url && !isTimetablePage(res.url)) || res.status === 401 || res.status === 403) return { ok: false, error: 'signed_out' };
-  if (!res.ok) return { ok: false, error: 'network' };
+  if (res.type === 'opaqueredirect' || (res.url && !isTimetablePage(res.url))) return { ok: false, error: 'signed_out' };
+  if (res.status === 502 || res.status === 503 || res.status === 504) return { ok: false, error: 'network' };
   let text: string;
   try {
     text = await res.text();
   } catch {
     return { ok: false, error: 'network' };
   }
-  if (!isCalendar(text)) return { ok: false, error: /<html|<!doctype/i.test(text) ? 'signed_out' : 'not_calendar' };
+  if (!res.ok || !isCalendar(text)) return { ok: false, error: 'signed_out' };
   // A partial export can have a valid header and even a few complete events.
   if (!/(?:\r\n|[\r\n])END:VCALENDAR\s*$/i.test(text)) return { ok: false, error: 'not_calendar' };
   return { ok: true, events: parseIcs(text) };
@@ -87,6 +91,11 @@ export interface ScheduleDeps {
   /** Whether DueBoard may read the Timetabling site (always, unless access was removed; Firefox asks once). */
   allowed: () => Promise<boolean>;
   now: () => Date;
+  /**
+   * Opens the Scheduling Assistant in the hidden frame, so the student's still-valid Purdue sign-in starts a new
+   * Timetabling session without a visible tab. Resolves when the frame is done, whether or not it helped.
+   */
+  renew?: () => Promise<void>;
 }
 
 export type RefreshResult = { ok: true; count: number } | { ok: false; error: ScheduleError } | { skipped: true };
@@ -103,7 +112,7 @@ export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit'
   if (when !== 'now' && !refreshDue(store.classSchedule, deps.now(), when)) return { skipped: true };
   const active = activeReads.get(deps);
   if (active) return active;
-  const read = readAndSaveSchedule(deps);
+  const read = readAndSaveSchedule(deps, when);
   activeReads.set(deps, read);
   try {
     return await read;
@@ -112,8 +121,14 @@ export async function refreshSchedule(deps: ScheduleDeps, when: 'auto' | 'visit'
   }
 }
 
-async function readAndSaveSchedule(deps: ScheduleDeps): Promise<RefreshResult> {
-  const r: ReadResult = (await deps.allowed()) ? await readFeed(SCHEDULE_URL, deps.fetch) : { ok: false, error: 'no_access' };
+async function readAndSaveSchedule(deps: ScheduleDeps, when: 'auto' | 'visit' | 'now'): Promise<RefreshResult> {
+  let r: ReadResult = (await deps.allowed()) ? await readFeed(SCHEDULE_URL, deps.fetch) : { ok: false, error: 'no_access' };
+  // The Timetabling session ends long before the Purdue sign-in does. On a Timetabling page the student is signed in
+  // already, so only background and Update reads sign in again; a landing proves nothing, only a new read does.
+  if (!r.ok && r.error === 'signed_out' && when !== 'visit' && deps.renew) {
+    await deps.renew().catch((e: unknown) => console.warn('DueBoard: could not sign in to MyPurdue in the background', e));
+    r = await readFeed(SCHEDULE_URL, deps.fetch);
+  }
   const latest = await deps.load();
   // Turned off while it was being read.
   if (!latest.settings.schedule) return { skipped: true };
