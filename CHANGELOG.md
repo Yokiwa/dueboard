@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1 — 2026-12
+
+- **Your MyPurdue class schedule keeps syncing** (#101): the Timetabling session ends long before your Purdue sign-in does, and DueBoard then said "Couldn't reach MyPurdue" and stopped reading the schedule. Now it signs you back in to Timetabling in the background, the same way it does for Brightspace, and reads the schedule again. If Purdue needs you to sign in yourself, Settings says so and offers "Open Scheduling Assistant". The privacy policy now describes the class schedule read
+- **Feedback fixes** (#100): "You seem to be offline" shows only when you really are; "Back to settings" when the form was opened from Settings; a message if copying the report fails; the read report is ready sooner when Brightspace is slow; and a course without a course code is sent as "Gradescope course 1" instead of its full name
+
 ## 1.7.0 — 2026-12
 
 Includes everything from 1.6.2.
