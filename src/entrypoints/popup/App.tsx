@@ -10,6 +10,7 @@ import { ArrowRight, ChatCircleText, Gear } from '@phosphor-icons/react';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { iconBtn, primaryBtn } from '../../ui/forms';
 import { BrandMark } from '../../ui/components/BrandMark';
+import { progressLabel } from '../../ui/components/Header';
 import type { Dashboard } from '../../core/dashboard';
 import type { StoreShape } from '../../core/types';
 import { DevTools } from '../../ui/components/DevTools';
@@ -41,7 +42,7 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
           </button>
         </span>
       </div>
-      {progress && <p className="m-0 caption-2 text-db-muted">{t('sync.visiting', { done: progress.done, total: progress.total })}</p>}
+      {progress && <p className="m-0 caption-2 text-db-muted">{progressLabel(progress, t)}</p>}
       <NextDueBanner item={next} course={dashboard.courses.find((c) => c.id === next?.courseId)} now={now} />
       {upcoming.length > 0 ? (
         <ul className="m-0 list-none rounded-2xl border border-db-border bg-db-surface px-4 py-1 shadow-sm">

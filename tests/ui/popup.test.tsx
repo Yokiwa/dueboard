@@ -68,6 +68,22 @@ describe('popup visit progress', () => {
   });
 });
 
+describe('popup sync phases', () => {
+  beforeEach(() => fakeBrowser.reset());
+  it('names the phase instead of "Reading 0 of 0 platform pages"', async () => {
+    await saveSnapshot('brightspace', { syncedAt: new Date().toISOString(), courses: [], items: [], links: [], partial: [] });
+    const { setVisitProgress } = await import('../../src/storage/store');
+    render(<PopupApp />);
+    await setVisitProgress({ done: 0, total: 0, phase: 'sources' });
+    await waitFor(() => expect(screen.getByText('Fetching your courses and assignments from Brightspace…')).toBeTruthy());
+    expect(screen.queryByText(/platform pages/)).toBeNull();
+    await setVisitProgress({ done: 0, total: 0, phase: 'session' });
+    await waitFor(() => expect(screen.getByText('Reconnecting…')).toBeTruthy());
+    await setVisitProgress({ done: 0, total: 0, phase: 'syllabus' });
+    await waitFor(() => expect(screen.getByText('Reading your course syllabi…')).toBeTruthy());
+  });
+});
+
 describe('popup settings', () => {
   beforeEach(() => fakeBrowser.reset());
   it('opens DueBoard settings', async () => {
