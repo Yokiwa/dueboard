@@ -5,6 +5,7 @@ import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { Onboarding } from '../../ui/components/Onboarding';
 import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
+import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
 import { BRIGHTSPACE_LOGIN_URL, connectionIssues, SourceBanners } from '../../ui/components/SourceBanners';
 import { sendToBackground } from '../../ui/messaging';
@@ -139,6 +140,7 @@ export function App() {
           onRefresh={refresh}
           onReconnect={signInBrightspace}
           onSettings={() => window.location.assign(browser.runtime.getURL('/options.html'))}
+          onFeedback={FEEDBACK_ENDPOINT ? () => void browser.tabs.create({ url: feedbackPageUrl('dashboard') }) : undefined}
           actions={<ThemeSwitcher theme={store.settings.theme} onChange={(theme) => void saveSettings({ theme })} />}
         />
         {granted && <SiteAccessBanner granted={granted} />}

@@ -4,7 +4,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { browser } from 'wxt/browser';
 
 vi.mock('../../src/ui/messaging', () => ({ sendToBackground: vi.fn(async () => ({})) }));
-vi.mock('../../src/ui/config', () => ({ FEEDBACK_URL: 'https://forms.gle/test' }));
+vi.mock('../../src/ui/config', () => ({ FEEDBACK_ENDPOINT: 'https://feedback.example/report', feedbackPageUrl: (from: string) => `chrome-extension://test/feedback.html?from=${from}` }));
 import { sendToBackground } from '../../src/ui/messaging';
 import { PlatformAccess } from '../../src/ui/components/PermissionBanner';
 import { SiteAccessBanner } from '../../src/ui/components/SiteAccessBanner';

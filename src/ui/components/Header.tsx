@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { VisitProgress } from '../../storage/store';
 import { format } from 'date-fns';
-import { ArrowClockwise, Gear } from '@phosphor-icons/react';
+import { ArrowClockwise, ChatCircleText, Gear } from '@phosphor-icons/react';
 import { iconBtn, primaryBtn, secondaryBtn } from '../forms';
 import { useT } from '../i18n';
 
@@ -16,6 +16,8 @@ export interface HeaderProps {
   onRefresh(): void;
   /** Opens DueBoard's settings page. */
   onSettings?(): void;
+  /** Opens the feedback page; no button without it. */
+  onFeedback?(): void;
   /** User-invoked sign-in when silent recovery cannot complete. Never called automatically. */
   onReconnect?(): void;
   /** Platforms whose last sync failed, named after the sync time so "Synced" never hides them. */
@@ -33,7 +35,7 @@ function greetingKey(now: Date) {
   return 'greeting.evening' as const;
 }
 
-export function Header({ now, pendingWeek, lastSynced, syncing, progress, failing = [], onRefresh, onSettings, onReconnect, children, actions }: HeaderProps) {
+export function Header({ now, pendingWeek, lastSynced, syncing, progress, failing = [], onRefresh, onSettings, onFeedback, onReconnect, children, actions }: HeaderProps) {
   const t = useT();
   const date = format(now, 'EEEE, MMMM d');
   const greet = t(greetingKey(now));
@@ -73,6 +75,11 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
           {syncing ? t('sync.syncing') : t('refresh')}
         </button>
         {actions}
+        {onFeedback && (
+          <button type="button" onClick={onFeedback} aria-label={t('feedback.open')} title={t('feedback.open')} className={iconBtn}>
+            <ChatCircleText aria-hidden="true" size={18} />
+          </button>
+        )}
         {onSettings && (
           <button type="button" onClick={onSettings} aria-label={t('settings')} title={t('settings')} className={iconBtn}>
             <Gear aria-hidden="true" size={18} />

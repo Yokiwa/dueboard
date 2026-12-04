@@ -7,7 +7,7 @@ import { createBrightspaceConnector } from '../connectors/brightspace';
 import { createGradescopeConnector } from '../connectors/gradescope';
 import { collectFixtures, probe } from '../diagnostics/probe';
 import { gradesCheck } from '../diagnostics/gradesCheck';
-import { appendVisitLog, getLoginTab, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
+import { appendVisitLog, getLoginTab, getVisitLog, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
 import { acceptCapture } from '../capture/accept';
 import { isStale, runSync } from '../sync/runSync';
 import { parsers } from '../sync/parsers';
@@ -34,6 +34,9 @@ import { confirmedBrightspaceSession } from '../connectors/brightspace/session';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
 import { isTimetablePage, refreshSchedule, type ScheduleDeps } from '../schedule/feed';
 import { TIMETABLE_ORIGIN } from '../core/platformRegistry';
+import { accessToAsk } from '../core/permissions';
+import { buildReadReport } from '../feedback/report';
+import { describeBrowser, studentSecrets } from '../feedback/identity';
 
 const ALARM = 'dueboard-sync';
 let boot: Promise<void> = Promise.resolve();
@@ -268,6 +271,28 @@ export default defineBackground({
       return refreshSchedule(scheduleDeps, 'now');
     },
     probe: () => probe(),
+    // Feedback page: the read report the student previews before sending. Built here, where Brightspace can be asked
+    // who the student is, so their name can be redacted.
+    feedbackReport: async (msg, sender) => {
+      if (!isOwnPageSender(sender, browser.runtime.getURL(''))) return undefined;
+      const now = new Date();
+      const [store, log, granted, secrets] = await Promise.all([loadStore(), getVisitLog(), browser.permissions.getAll(), studentSecrets()]);
+      const { browser: name, os } = describeBrowser(navigator.userAgent);
+      return buildReadReport(
+        store,
+        log,
+        {
+          version: browser.runtime.getManifest().version,
+          browser: name,
+          os,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          utcOffsetMinutes: -now.getTimezoneOffset(),
+          pendingAccess: accessToAsk(store, granted.origins ?? [], now).map((a) => a.label),
+          now,
+        },
+        { includeItems: msg.includeItems === true, secrets },
+      );
+    },
     brightspaceSsoSelected: (msg, sender) => rememberBrightspaceSso(msg.provider, sender, patchStore),
     collectFixtures: () => collectFixtures(),
     gradesCheck: () => gradesCheck(),
