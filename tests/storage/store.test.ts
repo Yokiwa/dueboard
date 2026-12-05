@@ -18,6 +18,7 @@ import {
   removeManualItem,
   addManualLink,
   removeManualLink,
+  updateGrades,
 } from '../../src/storage/store';
 import { DEFAULT_SETTINGS, type Snapshot } from '../../src/core/types';
 
@@ -232,5 +233,61 @@ describe('visit log', () => {
 describe('sign-in sessions', () => {
   it('1.1 Pearson session attempts carry over', () => {
     expect(migrate({ visitState: { needsPermission: [], snoozed: {}, pearsonSession: { at: 'a', failures: 2 } } }).visitState.sessions).toEqual({ pearson: { at: 'a', failures: 2 } });
+  });
+});
+
+describe('grades', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('starts empty for an old store', () => {
+    expect(migrate({}).grades).toEqual({ credits: {}, overrides: {}, syllabusOffers: {}, whatIf: {} });
+    expect(migrate({ grades: 'x' }).grades).toEqual({ credits: {}, overrides: {}, syllabusOffers: {}, whatIf: {} });
+  });
+
+  it('keeps what the student set and drops anything unreadable', () => {
+    const g = migrate({
+      grades: {
+        credits: { '101': 3, '102': 0, '103': -1, '104': 'four', '105': 99 },
+        prior: { gpa: 3.48, credits: 45, from: 'typed', at: '2026-12-01T00:00:00.000Z' },
+        overrides: {
+          '101': { percent: 91.4, weights: { homework: 20, exam: 'x' }, cutoffs: { A: 92, Z: 1, B: Number.NaN }, categoryOf: { '7': 'quiz', '8': 3 } },
+          '102': { percent: 'high' },
+        },
+        syllabusOffers: {
+          '101': { weights: { homework: 20, exam: 80 }, status: 'pending', version: 'v1' },
+          '102': { weights: { homework: 20 }, status: 'maybe', version: 'v1' },
+        },
+        whatIf: {
+          '101': { predictions: { '3': 85, '4': null }, extra: [{ id: 'x1', name: 'Final exam', category: 'exam', weight: 30 }, { id: 'x2' }] },
+          '102': { predictions: {}, extra: [] },
+        },
+      },
+    }).grades;
+    expect(g).toEqual({
+      credits: { '101': 3, '102': 0 },
+      prior: { gpa: 3.48, credits: 45, from: 'typed', at: '2026-12-01T00:00:00.000Z' },
+      overrides: { '101': { percent: 91.4, weights: { homework: 20 }, cutoffs: { A: 92 }, categoryOf: { '7': 'quiz' } } },
+      syllabusOffers: { '101': { weights: { homework: 20, exam: 80 }, status: 'pending', version: 'v1' } },
+      whatIf: { '101': { predictions: { '3': 85 }, extra: [{ id: 'x1', name: 'Final exam', category: 'exam', weight: 30 }] } },
+    });
+  });
+
+  it('drops a past GPA that is out of range or of unknown origin', () => {
+    expect(migrate({ grades: { prior: { gpa: 5, credits: 45, from: 'typed', at: 'a' } } }).grades.prior).toBeUndefined();
+    expect(migrate({ grades: { prior: { gpa: 3, credits: 45, from: 'guess', at: 'a' } } }).grades.prior).toBeUndefined();
+  });
+
+  it('applies quick edits in order without losing one', async () => {
+    await Promise.all([
+      updateGrades((g) => ({ ...g, credits: { ...g.credits, '101': 4 } })),
+      updateGrades((g) => ({ ...g, credits: { ...g.credits, '102': 3 } })),
+    ]);
+    expect((await loadStore()).grades.credits).toEqual({ '101': 4, '102': 3 });
+  });
+
+  it('a failed edit does not block the next one', async () => {
+    await expect(updateGrades(() => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await updateGrades((g) => ({ ...g, credits: { '101': 3 } }));
+    expect((await loadStore()).grades.credits).toEqual({ '101': 3 });
   });
 });

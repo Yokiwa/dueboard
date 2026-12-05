@@ -1,5 +1,6 @@
 import type { IcsEvent } from '../schedule/ics';
 import type { BrightspaceSsoProvider } from './brightspaceSso';
+import type { CourseGradebook, CourseOverride, ExtraRow } from './grades';
 
 export type SourceId = 'brightspace' | 'gradescope' | 'pearson';
 /** Always synced. */
@@ -87,6 +88,8 @@ export interface GradebookFailure {
 export type ConnectorResult =
   | {
       ok: true; courses: RawCourse[]; items: RawItem[]; links: RawLink[]; partial: string[] /* sourceCourseIds that failed */; syllabusSources?: SyllabusSource[]; meetings?: RawMeeting[]; gradebookFailures?: GradebookFailure[];
+      /** Brightspace only: each course's gradebook read this time, by sourceCourseId (courses whose read failed are left out). */
+      gradebooks?: Record<string, CourseGradebook>;
       /** Brightspace only: the calendar could not be read this time, so its work ("event:" items) and meetings are kept from the last sync. */
       calendarFailed?: boolean;
     }
@@ -120,6 +123,11 @@ export interface Snapshot {
   syllabusSources?: SyllabusSource[];
   /** Brightspace only: class meetings from the calendar (shown in the calendar, never as work). */
   meetings?: RawMeeting[];
+  /**
+   * Brightspace only: each course's gradebook, by sourceCourseId. Shown only on the Grades tab, never in a copy, report
+   * or export. A course whose read failed keeps the last good one. Missing in older snapshots: no grades yet until the next sync.
+   */
+  gradebooks?: Record<string, CourseGradebook>;
 }
 
 /** Why a class schedule link could not be read. */
@@ -334,4 +342,32 @@ export interface StoreShape {
   completion: Record<string, CompletionRecord>;
   /** The class schedule from the student's iCalendar link, if they added one. */
   classSchedule?: ClassSchedule;
+  /** What the student set on the Grades tab. Never overwritten by a sync. */
+  grades: GradesState;
+}
+
+/** Category weights found in a course's syllabus, offered once; they count only after the student accepts them. */
+export interface SyllabusWeightOffer {
+  /** Category → percent of the course. */
+  weights: Record<string, number>;
+  status: 'pending' | 'accepted' | 'ignored';
+  /** The syllabus version the offer came from (its modified date, else when it was read): a new version offers again. */
+  version: string;
+}
+/** What-if predictions for one course: only for trying things out, never a real grade. */
+export interface WhatIf {
+  /** Remaining row id → predicted percent. */
+  predictions: Record<string, number>;
+  /** Rows the student added (e.g. a final exam DueBoard does not know about). */
+  extra: ExtraRow[];
+}
+/** The Grades tab's own data, by Brightspace course (ou). */
+export interface GradesState {
+  /** Credit hours per course; 0 leaves the course out of GPA (e.g. pass/fail). Missing: not set yet. */
+  credits: Record<string, number>;
+  /** Overall GPA and credits completed before this term, typed by the student or read from myPurdue. */
+  prior?: { gpa: number; credits: number; from: 'typed' | 'mypurdue'; at: string };
+  overrides: Record<string, CourseOverride>;
+  syllabusOffers: Record<string, SyllabusWeightOffer>;
+  whatIf: Record<string, WhatIf>;
 }

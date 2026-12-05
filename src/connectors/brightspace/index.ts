@@ -1,5 +1,6 @@
 import { AuthError, getJson, NetworkError } from '../http';
 import { createLimiter } from '../limit';
+import type { CourseGradebook } from '../../core/grades';
 import type { CompletionRecord, Connector, ConnectorResult, GradebookFailure, RawItem, RawLink, RawMeeting, SyllabusSource } from '../../core/types';
 import { tocSyllabusSources } from '../../syllabus/sources';
 import {
@@ -15,7 +16,7 @@ import {
   type VersionInfo,
 } from './api';
 import { termStart } from '../../core/completion';
-import { attachGrades, folderDue, isCurrent, toCourse, toDropboxItem, toEventItem, toMeeting, toQuizItem, tocItems, tocLinks } from './map';
+import { attachGrades, folderDue, toGradebook, isCurrent, toCourse, toDropboxItem, toEventItem, toMeeting, toQuizItem, tocItems, tocLinks } from './map';
 
 const DAY = 86_400_000;
 /** Past-due folders asked "did I submit?" per sync beyond the usual window, most recently due first. */
@@ -71,6 +72,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       const gradebookFailures: GradebookFailure[] = [];
       const syllabusSources: SyllabusSource[] = [];
       const meetings: RawMeeting[] = [];
+      const gradebooks: Record<string, CourseGradebook> = {};
 
       let calendarFailed = false;
       const calendar = (async () => {
@@ -172,6 +174,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
         for (const q of quizzes) if (q.GradeItemId != null) gradeIdOf.set(`quiz:${q.QuizId}`, String(q.GradeItemId));
         attachGrades(courseItems, c.grades, gradeIdOf);
         if (c.gradeFailure !== undefined) gradebookFailures.push({ courseId: ou, status: c.gradeFailure });
+        else gradebooks[ou] = toGradebook(c.grades);
         items.push(...courseItems);
         links.push(...tocLinks(toc, ou, base));
         syllabusSources.push(...tocSyllabusSources(toc, ou, base));
@@ -182,7 +185,7 @@ export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Conne
       await calendar;
       partial.sort();
       syllabusSources.sort((a, b) => a.ou.localeCompare(b.ou));
-      return { ok: true, courses, items, links, partial, syllabusSources, meetings, gradebookFailures, ...(calendarFailed ? { calendarFailed } : {}) };
+      return { ok: true, courses, items, links, partial, syllabusSources, meetings, gradebookFailures, gradebooks, ...(calendarFailed ? { calendarFailed } : {}) };
     } catch (e) {
       if (e instanceof AuthError) return { ok: false, reason: 'not_logged_in', detail: e.message };
       return { ok: false, reason: 'network', detail: String(e) };
