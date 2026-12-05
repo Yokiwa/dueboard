@@ -5,8 +5,9 @@ import { missingRequired } from '../../core/permissions';
 import { primaryBtn } from '../forms';
 import { useT } from '../i18n';
 import { joinNames } from '../joinNames';
+import { BRIGHTSPACE_ORIGIN } from '../../schools';
 
-const BRIGHTSPACE = 'https://purdue.brightspace.com/*';
+const BRIGHTSPACE = BRIGHTSPACE_ORIGIN;
 
 /** "Brightspace" for its origin, otherwise the label of the registry platform that owns the host. */
 function originName(origin: string): string {

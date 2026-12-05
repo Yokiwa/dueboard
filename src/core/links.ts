@@ -1,7 +1,9 @@
 import type { LinkCategory } from './types';
 import { platformByHost, platformByTitle } from './platformRegistry';
+import { SCHOOL } from '../schools';
 
-export const BS_BASE = 'https://purdue.brightspace.com';
+/** The school's Brightspace origin (schools/). */
+export const BS_BASE = SCHOOL.brightspace;
 
 /**
  * Decides whether a link found in a course's content is worth a shortcut button, and how to label it.

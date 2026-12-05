@@ -3,8 +3,9 @@ import { ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
 import { primaryBtn } from '../forms';
 import { useT } from '../i18n';
 import { relevantSources } from '../../core/platforms';
+import { SCHOOL } from '../../schools';
 
-export const BRIGHTSPACE_LOGIN_URL = 'https://purdue.brightspace.com/d2l/login';
+export const BRIGHTSPACE_LOGIN_URL = `${SCHOOL.brightspace}/d2l/login`;
 
 /** Relevant failures stay discoverable in the compact sync status, including stale publisher data. */
 export function connectionIssues(store: StoreShape) {

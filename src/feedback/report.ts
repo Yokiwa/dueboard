@@ -6,6 +6,7 @@ import { platformByHost } from '../core/platformRegistry';
 import { ALL_SOURCES, type Item, type RawLink, type StoreShape } from '../core/types';
 import type { StoredVisitLogEntry } from '../storage/store';
 import { stripUrl } from '../visits/messages';
+import { SCHOOL } from '../schools';
 
 /**
  * The read report attached to feedback: what DueBoard read, what it could not, and which tools in the student's courses
@@ -72,7 +73,7 @@ const MAX_VISITS = 30;
 const MAX_UNKNOWN_PER_COURSE = 20;
 const BS_HOST = new URL(BS_BASE).hostname;
 /** Hosts that hold videos, documents and meetings, not homework: never listed as unknown tools. */
-const COMMON_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'zoom.us', 'kaltura.com', 'microsoft.com', 'office.com', 'sharepoint.com', 'wikipedia.org', 'purdue.edu'];
+const COMMON_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'zoom.us', 'kaltura.com', 'microsoft.com', 'office.com', 'sharepoint.com', 'wikipedia.org', SCHOOL.domain];
 const LAUNCH = /\/lti\/|quickLink.*[?&]type=lti/i;
 
 const hostOf = (url: string | undefined): string => {
