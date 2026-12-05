@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.6 — 2026-12
+
+- **WileyPLUS homework that showed no due date gets it back** (#116): on some WileyPLUS assignments (Physics HW15, for example) the deadline is split across the page and sits in a long block beside the late-penalty text, so DueBoard found no date. It now reads that whole line, and if a background read came back empty, the date read when you opened the assignment yourself fills it in
+- The Chrome Web Store listing has new screenshots and a description that covers 1.7
+- No new permissions
+
 ## 1.7.5 — 2026-12
 
 - **The class schedule presses Timetabling's Log In for you** (#114): signed out, Purdue's Timetabling only shows "Log In" and waits; it never starts the Purdue sign-in by itself, so opening it in the background could not sign you in. DueBoard's background sign-in now presses that Log In (only there, only that, once per page). If your Purdue sign-in is still valid, you are signed in to Timetabling without a password; if Purdue needs your password or Duo, nothing is typed and Settings asks after 2 days. The privacy policy says so
