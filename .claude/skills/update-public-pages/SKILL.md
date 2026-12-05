@@ -25,7 +25,7 @@ Check each claim you write against the code or the changelog, not against memory
 | Website home | `src/site/index.html` | Feature cards, "How it works", the platform tiers, "What DueBoard never does" and the FAQ. |
 | Website fallback image | `src/site/public/demo-fallback.png` | Same image as `docs/assets/dashboard-morning-dew.png`. |
 | Website share image | `src/site/public/og.png` | When the dashboard looks different: `npm run site:build`, `npm run site:preview`, then `node scripts/site-og.mjs`. |
-| Privacy policy | `src/site/privacy.html` **and** `docs/privacy.html` | Only when what DueBoard reads, stores or sends, or its site access, changed. Keep both files saying the same thing, and update "Last updated" to the month and the version. |
+| Privacy policy | `src/site/privacy.html` | Only when what DueBoard reads, stores or sends, or its site access, changed. Update "Last updated" to the month and the version. The store listings link to `https://yokiwa.github.io/dueboard/privacy.html`: keep that file name. |
 
 These update themselves; don't edit them by hand:
 
@@ -33,7 +33,7 @@ These update themselves; don't edit them by hand:
 - the website's "What's new" page (built from `CHANGELOG.md`);
 - the live demo (it runs the real dashboard code).
 
-`docs/index.html` and `docs/install.html` are an older copy of the website that is no longer deployed (`.github/workflows/pages.yml` publishes `src/site`). Don't update them.
+The website is built from `src/site` and published by `.github/workflows/pages.yml`; nothing in `docs/` is part of it.
 
 ## 3. Screenshots
 

@@ -37,7 +37,7 @@ If a tag with that name already exists on an older commit, delete the old releas
 When the beta is stable (see Guide 04):
 
 1. Developer console → **Distribution** → visibility **Public** → save and submit.
-2. Point the "Add to Chrome" buttons in `README.md` and `docs/index.html` to the store listing.
+2. Point the "Add to Chrome" buttons in `README.md` and `src/site/index.html` to the store listing.
 
 ## 5. Ship updates
 
