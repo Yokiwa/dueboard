@@ -17,17 +17,21 @@ English
 ## Description
 Stop clicking through every course in Brightspace and signing in to platform after platform. Sign in to Brightspace once — DueBoard reads your courses, finds the homework platforms they use, and puts every deadline on one page, one click from your toolbar.
 
-• One sign-in: Brightspace is the only account you connect
-• Next deadline: the nearest deadline on top with a live countdown, Open and Done buttons
-• Course cards: upcoming work per course, plus one-click shortcuts to the homework platforms each course uses
-• Calendar: a week view with what is due each day on top and your class times below, and a month view that shows which days pile up
+• One sign-in: Brightspace is the only account you connect. When it signs you out, DueBoard signs back in quietly if it can, or shows one "Reconnect Brightspace" button
+• Next deadline: the nearest deadline in a large tile with a live countdown, Open and Done buttons
+• At a glance: "due in 48 h" and "due this week" tiles (click either to see the work behind the number, grouped by day) and a "Next 7 days" strip that shows which days pile up
+• Course cards: upcoming work per course in the course's color, plus one-click shortcuts to the homework platforms each course uses
+• Your class schedule in the calendar: DueBoard reads your own lecture, recitation and lab times and rooms from MyPurdue in the background and shows them in the week view (you can turn this off in Settings)
+• One course at a time: in the week view, click a course to see just its work with its classes outlined, and open its Brightspace page from there. The month view shows the whole month at once
 • To-do list: work you handed in is ticked off automatically, with its score, when Brightspace or the platform shows it; Overdue lists every past-due item of the term, and anything DueBoard can't tell is marked "Not sure" for you to tick
 • Due dates, scores and submission status from Brightspace (including your gradebook), Gradescope and Pearson MyLab, read in the background
-• Due dates from other homework platforms: DueBoard opens your Brightspace homework link in a hidden frame inside the extension, reads the "Due" line (and, for past-due work, whether the page shows a score or "Submitted") and closes it, automatically and without opening a window or tab. Pages that can't be read that way keep their last known dates.
+• Due dates from other homework platforms (WileyPLUS, ALEKS, WebAssign and more): DueBoard opens your Brightspace homework link in a hidden frame inside the extension, reads the "Due" line (and, for past-due work, whether the page shows a score or "Submitted") and closes it, automatically and without opening a window or tab. Pages that can't be read that way keep their last known dates.
 • Syllabus suggestions: dated work found in your syllabus, to add with one click
 • Add your own: anything DueBoard can't read can be added by hand
+• Toolbar popup: what's due next, with a checkbox to mark work done (with Undo)
 • Four study themes (Morning Dew, Noon Cafe, Dusk Lullaby, Nightowl) that follow the time of day, or pick the one you like
-• Syncs every 30 minutes using the sessions already in your browser, and tells you right away when Brightspace needs you to sign in again (the only account you ever sign in to)
+• Syncs every 30 minutes and when Chrome opens, using the sessions already in your browser; a sync that couldn't reach a site (say, before Wi-Fi is back) is tried again a few minutes later
+• Send feedback: a short form in the dashboard, the popup and Settings. You see everything it contains before you click Send
 
 Privacy: everything stays in your browser. No analytics, and DueBoard never sees your password. Only feedback you choose to send leaves your browser, after you see what it contains.
 
@@ -35,8 +39,8 @@ Currently works with Purdue University's Brightspace (purdue.brightspace.com).
 DueBoard is an open-source student project and is not affiliated with Purdue University, D2L or any homework platform it reads.
 
 ## Screenshots (1280×800)
-Upload in this order: store/screenshots/1-courses.png, 2-calendar.png, 3-todo.png, 4-themes.png
-(Made-up demo courses, taken from the built extension; retake them when the interface changes.)
+Upload in this order: store/screenshots/1-dashboard.png, 2-week-calendar.png, 3-due-soon.png, 4-todo.png, 5-nightowl-month.png
+(Made-up demo courses from src/site/demo/fixture.ts, loaded into the built extension, a Tuesday afternoon in Indiana time; retaken for 1.7.6. Retake them when the interface changes.)
 
 ## Privacy practices
 
@@ -51,7 +55,7 @@ Show the student's own assignments, deadlines and course resource links from Bri
 - activeTab, scripting: only when the user clicks “Export this page” in the popup, read the current tab and save it as a local file to help add support for another homework platform.
 - Host permission https://purdue.brightspace.com/*: read the user's own courses, assignments, quizzes, calendar, course content listing, their own submissions (handed in or not) and their own gradebook grades.
 - Host permission https://*.gradescope.com/*: read the user's own courses, assignments, due dates and submission status.
-- Host permission https://timetable.mypurdue.purdue.edu/*: read the student's own class schedule (their enrolled sections' times, rooms and instructors) from Purdue's Timetabling personal schedule export, with the student's own MyPurdue sign-in, about once a day, to show class times in DueBoard's calendar. Turned off in Settings. Nothing else on the site is read.
+- Host permission https://timetable.mypurdue.purdue.edu/*: read the student's own class schedule (their enrolled sections' times, rooms and instructors) from Purdue's Timetabling personal schedule export, with the student's own MyPurdue sign-in, about once a day, to show class times in DueBoard's calendar. Turned off in Settings. When the Timetabling session has ended, DueBoard opens the Scheduling Assistant in its hidden reader and presses only Timetabling's own "Log In" (once per page), which hands the student to Purdue's normal sign-in; it never types, submits or approves anything. Nothing else on the site is read.
 - Host permission https://socket.pearsoned.com/*: only when Pearson MyLab reports the student signed out, open Pearson's sign-in gateway (reached from the student's own Brightspace link) inside DueBoard's hidden frame and press its "Open Pearson" button, which signs the student back in to MyLab. It never types, and reads nothing on that page.
 - Host permission https://mylab.pearson.com/*: only when one of the user's courses links to Pearson MyLab, read the assignment list, due dates and the student's own scores (the same read-only "see score" request the page sends).
 - Host permissions, one per homework platform site (https://*.aleks.com/*, https://*.wileyplus.com/*, https://*.wwnorton.com/*, https://*.webassign.com/*, https://*.macmillanlearning.com/*, https://*.mheducation.com/*, https://*.cengage.com/*, https://*.zybooks.com/* and the other platform sites listed in the extension's permissions): read the due date on the student's own assignment pages and, for past-due work, whether the page shows it handed in (a labeled score or a status such as "Submitted"). The same permissions let the due-date reader run in the hidden frames that show these pages.
@@ -64,13 +68,13 @@ Show the student's own assignments, deadlines and course resource links from Bri
 The dashboard has one box for all host permissions, too small for the list above. Paste this shorter version (copy from the code block so the `*` stay):
 
 ```
-purdue.brightspace.com: read the student's own courses, assignments, quizzes, calendar, content, submissions and gradebook grades.
+purdue.brightspace.com: read the student's own courses, assignments, quizzes, calendar, content, submissions and grades.
 *.gradescope.com: read the student's own courses, assignments, due dates, submission status and scores.
 mylab.pearson.com: only if a course links to Pearson MyLab, read the assignment list, due dates and the student's scores.
 socket.pearsoned.com: only when MyLab reports the student signed out, press "Open Pearson" on Pearson's sign-in gateway in a hidden frame to sign back in. Never types.
 education.wiley.com: when the student opens a WileyPLUS assignment, read its title and due date.
-timetable.mypurdue.purdue.edu: read the student's class schedule for the calendar.
-Other homework platform sites (*.aleks.com, *.webassign.net, etc.): read due dates and handed-in status on the student's own assignment pages, in hidden frames.
+timetable.mypurdue.purdue.edu: read the student's class schedule; if signed out, press only its "Log In". Never types.
+Other homework platforms (*.aleks.com, *.webassign.net, etc.): read due dates and handed-in status on the student's own assignment pages.
 Optional https://*/*: never granted at install; asked one site at a time, on the student's click, for a platform not listed above.
 ```
 
