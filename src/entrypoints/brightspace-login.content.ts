@@ -1,7 +1,8 @@
 import { watchBrightspaceSso } from '../capture/brightspaceSso';
+import { SCHOOL } from '../schools';
 
 export default defineContentScript({
-  matches: ['https://purdue.brightspace.com/d2l/login*'],
+  matches: [`${SCHOOL.brightspace}/d2l/login*`],
   allFrames: false,
   runAt: 'document_start',
   main() {

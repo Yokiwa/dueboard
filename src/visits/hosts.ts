@@ -1,9 +1,10 @@
 import { isSignInUrl } from '../core/signIn';
+import { BRIGHTSPACE_HOST } from '../schools';
 
 /** Shared matcher interface for the frame reader, login navigation, and legacy visit guards. */
 export const SIGN_IN = { test: isSignInUrl };
 
-export const BRIGHTSPACE_HOST = 'purdue.brightspace.com';
+export { BRIGHTSPACE_HOST };
 
 /**
  * Where a platform's sign-in through Brightspace ends: the host whose session DueBoard reads. Pearson passes through

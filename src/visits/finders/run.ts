@@ -8,6 +8,7 @@ import { findDue, pageLines } from './index';
 import { findListed } from './listed';
 import { buttonLabels, openButton, sessionStep } from './open';
 import { platformByHost } from '../../core/platformRegistry';
+import { BRIGHTSPACE_HOST } from '../../schools';
 
 export interface FinderWindow {
   document: Document;
@@ -26,7 +27,6 @@ export interface FinderWindow {
   __dueboardInFrame?: boolean;
 }
 
-const BRIGHTSPACE_HOST = 'purdue.brightspace.com';
 /** How long a platform page gets to show its date before its "open the assignment" button is pressed. */
 const OPEN_AFTER_MS = 4_000;
 /** How long a sign-in visit's page gets to show the link to its next step (Pearson's portal loads slowly). */

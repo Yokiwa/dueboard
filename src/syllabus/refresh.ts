@@ -1,8 +1,9 @@
 import type { StoreShape } from '../core/types';
 import { courseTerm, readSyllabusFile, syllabusFromLines, type LineReaders } from './read';
 import { navbarSyllabusLink, syllabusDue, syllabusNavDue } from './sources';
+import { SCHOOL } from '../schools';
 
-const BASE = 'https://purdue.brightspace.com';
+const BASE = SCHOOL.brightspace;
 
 /**
  * The background part of syllabus reading: check course navigation bars for a Syllabus launch (weekly), and read the

@@ -1,12 +1,13 @@
 import type { ClassSchedule, ScheduleError, StoreShape } from '../core/types';
 import { expand, isCalendar, parseIcs, type IcsEvent } from './ics';
+import { SCHOOL } from '../schools';
 
 /**
  * Purdue's class schedule, read in the background with the student's own MyPurdue sign-in: the personal schedule
  * export of Purdue's Timetabling (UniTime) — the student's enrolled sections in every term, with times, rooms and
  * instructors, as iCalendar. "All Sessions" means next term's classes appear on their own once registered.
  */
-export const TIMETABLE_HOST = 'timetable.mypurdue.purdue.edu';
+export const TIMETABLE_HOST: string = SCHOOL.timetableHost;
 export const SCHEDULE_URL = `https://${TIMETABLE_HOST}/Timetabling/export?output=events.ics&type=person&e:flag=All%20Sessions`;
 /** Where the student signs in again when the background read finds them signed out. */
 export const SCHEDULING_ASSISTANT_URL = `https://${TIMETABLE_HOST}/Timetabling/sectioning`;

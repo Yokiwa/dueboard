@@ -1,4 +1,5 @@
 import { SESSION_HOSTS } from '../hosts';
+import { SCHOOL } from '../../schools';
 
 /**
  * The one kind of button DueBoard may press on a platform page: "open the assignment" (Open, Launch, View
@@ -78,7 +79,7 @@ function timetableLogIn(doc: Document): OpenButton | null {
 /** On a sign-in visit's page (not on the session host itself): the link to press, if the page shows it. */
 export function sessionStep(doc: Document, platform: string | undefined, pageHost: string, pagePath = ''): OpenButton | null {
   // MyPurdue: only Timetabling's Log In, only on Timetabling (never on a Purdue sign-in page).
-  if (platform === 'mypurdue') return pageHost === 'timetable.mypurdue.purdue.edu' ? timetableLogIn(doc) : null;
+  if (platform === 'mypurdue') return pageHost === SCHOOL.timetableHost ? timetableLogIn(doc) : null;
   // Pearson's LTI gateway can wait for this button before the course dashboard exists.
   // Do not apply the generic homework Open matcher to sign-in pages.
   const gateway = platform === 'pearson' && pageHost === 'socket.pearsoned.com' && pagePath === '/uiservice/opener';
