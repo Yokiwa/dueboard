@@ -80,7 +80,7 @@ let context, server, profile;
     assert.equal(launches.at(-1), 'purdue', 'the user actually navigated through the campus entry');
     await until(() => local('brightspaceSso'), s => s.brightspaceSso === 'purdue', 'campus saved after closed-component click', 7_000);
     await student.goto(`chrome-extension://${id}/diagnostics.html`);
-    await student.getByText('Purdue (West Lafayette / Indianapolis / Northwest)', { exact: true }).waitFor();
+    await student.locator('strong').filter({ hasText: 'Purdue (West Lafayette / Indianapolis / Northwest)' }).waitFor();
     await until(() => local('visitProgress'), s => !s.visitProgress, 'login-triggered sync finished');
     console.log('PASS: a real campus click through a closed component survives an immediate SAML redirect and is shown in Diagnostics.');
 

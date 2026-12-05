@@ -6,6 +6,7 @@ import { loadStore } from '../../storage/store';
 import { useStore } from '../../ui/hooks/useStore';
 import { useT } from '../../ui/i18n';
 import { VisitLog } from './VisitLog';
+import { CampusRecovery } from './CampusRecovery';
 
 const box: React.CSSProperties = {
   fontFamily: 'system-ui, sans-serif',
@@ -29,6 +30,7 @@ function Row({ name, r }: { name: string; r: ProbeResult }) {
 function App() {
   const t = useT();
   const store = useStore();
+  const manifest = browser.runtime.getManifest();
   const gradebookFailures = store?.snapshots.brightspace?.gradebookFailures ?? [];
   const [report, setReport] = useState<ProbeReport | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,8 +91,10 @@ function App() {
   return (
     <main style={box}>
       <h1>DueBoard diagnostics</h1>
-      <p>Sign in to Brightspace in this browser first, then use the buttons below.</p>
+      <p>{t('diagnostics.build')}: <code>{manifest.version_name ?? manifest.version}</code></p>
+      <p>{t('diagnostics.intro')}</p>
       <p>{t('diagnostics.brightspaceEntry')}: <strong>{t(`diagnostics.brightspaceSso.${store?.brightspaceSso ?? 'unknown'}`)}</strong></p>
+      <CampusRecovery provider={store?.brightspaceSso} disabled={!store || busy} />
       <p>
         <button type="button" onClick={runProbe} disabled={busy}>
           1. Check access

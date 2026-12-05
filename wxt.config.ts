@@ -1,6 +1,17 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import { hostPermissions, manifestOrigins } from './src/core/platformRegistry';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const packageVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+
+let buildId = 'development';
+try {
+  const options = { encoding: 'utf8', stdio: 'pipe' } as const;
+  buildId = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], options).trim();
+  if (execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], options).trim()) buildId += '-dirty';
+} catch { /* Source archives without Git still build. */ }
 
 export default defineConfig({
   srcDir: 'src',
@@ -10,6 +21,7 @@ export default defineConfig({
   },
   manifest: ({ browser }) => ({
     name: 'DueBoard',
+    version_name: `${packageVersion}+${buildId}`,
     description: 'Every deadline from Brightspace and the homework platforms your courses use, on one page.',
     permissions: ['storage', 'alarms', 'activeTab', 'scripting', 'webNavigation', 'declarativeNetRequestWithHostAccess', ...(browser === 'firefox' ? [] : ['offscreen'])],
     host_permissions: hostPermissions(),

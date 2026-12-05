@@ -51,7 +51,7 @@ let context, server, profile;
   try {
     server = await startServer(mocks);
     profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dueboard-sso-cookie-profile-'));
-    context = await chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', args: [
+    context = await chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', viewport: { width: 1280, height: 800 }, args: [
       `--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
       `--host-resolver-rules=MAP * 127.0.0.1:${server.port}, EXCLUDE localhost, EXCLUDE 127.0.0.1`, '--ignore-certificate-errors', '--no-proxy-server',
     ] });
@@ -89,6 +89,36 @@ let context, server, profile;
     assert.deepEqual(created, []);
     console.log(JSON.stringify({ sameSite, hiddenResult: report.brightspace, hiddenCookieReceived, normalTabCookieReceived: seen[beforeTop], outcomes, credentialPosts, extensionCreatedTabsOrWindows: created.length }));
     assert.equal(report.brightspace, 'ok', 'a still-valid SSO cookie should recover Brightspace without an interactive sign-in');
+
+    // Repair the reported live state directly: no captured campus, valid identity session, generic home fallback.
+    await until(() => local('visitProgress'), s => !s.visitProgress, 'previous run finished');
+    await worker.evaluate(() => chrome.storage.local.remove('brightspaceSso'));
+    fixtures.state.signedOut = true;
+    await student.goto(`chrome-extension://${id}/diagnostics.html`);
+    if (process.env.DUEBOARD_BEFORE_SCREENSHOT) await student.screenshot({ path: process.env.DUEBOARD_BEFORE_SCREENSHOT });
+    const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+    const campus = student.getByRole('combobox', { name: 'Brightspace campus' });
+    await campus.waitFor({ timeout: 5_000 });
+    await student.getByText(manifest.version_name ?? manifest.version, { exact: true }).waitFor();
+    assert.equal(await campus.inputValue(), '');
+    const oldSuccess = (await local('syncMeta')).syncMeta?.brightspace?.lastSuccess;
+    const oldVisits = (await local('visitLog')).visitLog?.length || 0;
+    await student.getByRole('table').waitFor();
+    const oldRows = await student.getByRole('row').count();
+    await campus.selectOption('purdue');
+    await until(() => local(['brightspaceSso', 'syncMeta', 'visitProgress']), s => s.brightspaceSso === 'purdue' &&
+      s.syncMeta?.brightspace?.lastSuccess !== oldSuccess && !s.syncMeta?.brightspace?.lastError && !s.visitProgress, 'direct campus choice automatically reconnects');
+    const next = await local('visitLog');
+    assert.ok(next.visitLog.length > oldVisits);
+    assert.ok(next.visitLog.slice(oldVisits).some(v => v.key === 'brightspace:session' && v.opened.includes('/saml/initiate-login') && v.result === 'landed'));
+    await student.getByRole('status').filter({ hasText: 'Campus saved. Brightspace reconnected.' }).waitFor();
+    // The visit table was mounted before the retry; the new route must appear without a page reload.
+    await until(() => student.getByRole('row').count(), count => count > oldRows, 'new visit displayed without reloading Diagnostics');
+    await student.getByRole('cell', { name: /saml\/initiate-login.*d2l\/home/ }).first().waitFor();
+    if (process.env.DUEBOARD_AFTER_SCREENSHOT) await student.screenshot({ path: process.env.DUEBOARD_AFTER_SCREENSHOT });
+    assert.deepEqual(await worker.evaluate(() => self.__created), []);
+    assert.equal(credentialPosts, 0);
+    console.log('PASS: a direct campus choice persists, automatically uses its SAML entry, reconnects, and updates the open Diagnostics visit table without creating tabs/windows or submitting forms.');
   } finally {
     await context?.close();
     await server?.close();

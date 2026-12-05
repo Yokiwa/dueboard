@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getVisitLog, type StoredVisitLogEntry } from '../../storage/store';
+import { getVisitLog, onStoreChange, type StoredVisitLogEntry } from '../../storage/store';
 
 const cell: React.CSSProperties = { borderTop: '1px solid #E5E7EB', padding: '6px 8px', verticalAlign: 'top', fontSize: 13 };
 const short = (url: string | undefined) => (url ? url.replace(/^https:\/\//, '') : '');
@@ -11,7 +11,15 @@ const short = (url: string | undefined) => (url ? url.replace(/^https:\/\//, '')
 export function VisitLog() {
   const [log, setLog] = useState<StoredVisitLogEntry[] | null>(null);
   useEffect(() => {
-    void getVisitLog().then((l) => setLog([...l].reverse()));
+    let alive = true;
+    let generation = 0;
+    const load = () => {
+      const current = ++generation;
+      void getVisitLog().then(l => { if (alive && current === generation) setLog([...l].reverse()); });
+    };
+    load();
+    const off = onStoreChange(load);
+    return () => { alive = false; off(); };
   }, []);
 
   const download = () => {
