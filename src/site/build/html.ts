@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
+import { analyticsTag } from '../analytics';
 
 export interface HtmlContext {
   version: string;
@@ -10,6 +11,8 @@ export interface HtmlContext {
   pageUrl: string;
   partials: Record<string, string>;
   changelogHtml: string;
+  /** The visit-counting tag for the head (src/site/analytics.ts), or ''. */
+  analytics?: string;
 }
 
 const INCLUDE = /<!-- @include ([\w-]+) -->/g;
@@ -30,7 +33,8 @@ export function renderHtml(html: string, ctx: HtmlContext): string {
     .replaceAll('%DUEBOARD_VERSION%', ctx.version)
     .replaceAll('%ROOT%', ctx.root)
     .replaceAll('%PAGE_URL%', ctx.pageUrl)
-    .replaceAll('<!-- @changelog -->', ctx.changelogHtml);
+    .replaceAll('<!-- @changelog -->', ctx.changelogHtml)
+    .replaceAll('<!-- @analytics -->', ctx.analytics ?? '');
 }
 
 export const SITE_BASE = '/dueboard/';
@@ -73,6 +77,7 @@ export function siteHtmlPlugin(opts: { repoRoot: string; changelogHtml?: (repoRo
           pageUrl: pageUrl(pagePath(ctx.filename)),
           partials: readPartials(resolve(repoRoot, 'src/site/partials')),
           changelogHtml: opts.changelogHtml?.(repoRoot) ?? '',
+          analytics: analyticsTag(),
         });
       },
     },
