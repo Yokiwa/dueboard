@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { loginReturn, beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../../src/background/login';
+import { loginReturn, beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso, rememberBrightspaceSsoNavigation } from '../../src/background/login';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { isOwnPageSender } from '../../src/visits/frame/probe';
 import { getLoginTab, migrate, setLoginTab } from '../../src/storage/store';
@@ -26,6 +26,32 @@ describe('remembered Brightspace campus entry', () => {
   it('rejects arbitrary provider data', async () => {
     const save = vi.fn(async () => undefined);
     await expect(rememberBrightspaceSso('https://example.org', sender, save)).resolves.toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('campus entry observed by the browser before navigation', () => {
+  const entry = (entity: string) => `https://purdue.brightspace.com/d2l/lp/auth/saml/initiate-login?entityId=${encodeURIComponent(entity)}`;
+  const navigation = { tabId: 7, frameId: 0, url: entry('https://idp.purdue.edu/idp/shibboleth') };
+  it.each([
+    ['https://idp.purdue.edu/idp/shibboleth', 'purdue'],
+    ['https://casprod.pfw.edu/idp/shibboleth', 'pfw'],
+  ])('stores only the public provider for a top-level navigation to %s', async (entity, provider) => {
+    const save = vi.fn(async () => undefined);
+    await expect(rememberBrightspaceSsoNavigation({ ...navigation, url: entry(entity) }, save)).resolves.toBe(true);
+    expect(save).toHaveBeenCalledExactlyOnceWith({ brightspaceSso: provider });
+  });
+  it.each([
+    { ...navigation, frameId: 1 }, { ...navigation, tabId: -1 }, { ...navigation, tabId: NaN },
+    { ...navigation, url: 'https://example.org/d2l/lp/auth/saml/initiate-login?entityId=x' },
+    { ...navigation, url: navigation.url + '&SAMLResponse=private' },
+    { ...navigation, url: navigation.url + '&entityId=another' },
+    { ...navigation, url: entry('https://example.org/idp') },
+    { ...navigation, url: navigation.url.replace('https:', 'http:') },
+    { ...navigation, url: HOME },
+  ])('ignores hidden/embedded requests and anything beyond a public campus entry', async details => {
+    const save = vi.fn(async () => undefined);
+    await expect(rememberBrightspaceSsoNavigation(details, save)).resolves.toBe(false);
     expect(save).not.toHaveBeenCalled();
   });
 });

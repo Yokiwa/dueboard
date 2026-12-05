@@ -29,7 +29,7 @@ import { withKeepAlive } from '../sync/keepAlive';
 import { IS_FIREFOX } from '../core/env';
 import { createFrameApi, getBackgroundFrameHost } from '../visits/frame/api';
 import { isOwnPageSender } from '../visits/frame/probe';
-import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso } from '../background/login';
+import { beginLogin, beginLoginNewTab, createLoginObserver, onTabUpdated, rememberBrightspaceSso, rememberBrightspaceSsoNavigation } from '../background/login';
 import { confirmedBrightspaceSession } from '../connectors/brightspace/session';
 import type { FrameVisitRequest } from '../visits/frame/protocol';
 import { isTimetablePage, refreshSchedule, SCHEDULING_ASSISTANT_URL, type ScheduleDeps } from '../schedule/feed';
@@ -194,6 +194,10 @@ export default defineBackground({
     remember: (id: number | null) => setLoginTab(id),
   };
   const observeLogin = createLoginObserver({ load: loadStore, signedIn: () => confirmedBrightspaceSession(), sync: () => syncNow('manual'), now: () => Date.now() });
+  // A browser navigation survives closed page components and immediate HTTP redirects. Only this public entry is observed.
+  browser.webNavigation.onBeforeNavigate.addListener(details => {
+    void rememberBrightspaceSsoNavigation(details, patchStore).catch(() => undefined);
+  }, { url: [{ schemes: ['https'], hostEquals: 'purdue.brightspace.com', pathEquals: '/d2l/lp/auth/saml/initiate-login' }] });
   browser.tabs.onUpdated.addListener((tabId, info, tab) => {
     void observeLogin(tab.url, info.status === 'complete').catch(() => undefined);
     void onTabUpdated(tabId, tab.url, info.status === 'complete', {

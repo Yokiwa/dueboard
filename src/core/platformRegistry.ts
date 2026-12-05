@@ -1,4 +1,5 @@
 import type { LinkCategory } from './types';
+import { PURDUE_IDENTITY_HOSTS } from './signIn';
 
 /**
  * How DueBoard gets due dates from a platform:
@@ -110,9 +111,9 @@ export function originPatterns(def: PlatformDef): string[] {
 /** Purdue's Timetabling (MyPurdue's class schedule), read in the background for the calendar (schedule/feed.ts). */
 export const TIMETABLE_ORIGIN = 'https://timetable.mypurdue.purdue.edu/*';
 
-/** The manifest's host_permissions: the platform sites (manifestOrigins), then Purdue's Timetabling. Build-time safe. */
+/** Reader sites plus exact identity hosts, so existing SSO cookies can be sent by network redirects. */
 export function hostPermissions(): string[] {
-  return [...manifestOrigins(), TIMETABLE_ORIGIN];
+  return [...frameReaderOrigins(), ...PURDUE_IDENTITY_HOSTS.map(host => `https://${host}/*`)];
 }
 
 /**
@@ -120,7 +121,8 @@ export function hostPermissions(): string[] {
  * went and what the page showed. Build-time safe.
  */
 export function frameReaderOrigins(): string[] {
-  return hostPermissions();
+  // Identity hosts receive no reader or page-world helper; their login/MFA pages keep their own protections.
+  return [...manifestOrigins(), TIMETABLE_ORIGIN];
 }
 
 /** Brightspace, then every site of a platform DueBoard reads (also where its page scripts run). Build-time safe. */
