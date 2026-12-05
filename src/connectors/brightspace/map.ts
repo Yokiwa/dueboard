@@ -1,5 +1,6 @@
 import { extractCourseCode, isNonHomeworkTitle, normalizeTitle } from '../../core/courseCode';
 import { formatPoints } from '../../core/scoreText';
+import type { CourseGradebook, GradeRow } from '../../core/grades';
 import type { RawCourse, RawItem, RawLink, RawMeeting, Score } from '../../core/types';
 import type { CalendarEvent, DropboxFolder, Enrollment, GradeValue, Quiz, Toc, TocModule } from './api';
 
@@ -311,4 +312,31 @@ export function attachGrades(items: RawItem[], grades: GradeValue[], gradeIdOf: 
     const score = match ? gradeScore(match) : null;
     if (score) it.score = score;
   }
+}
+
+/** Brightspace's grade object type for a category row (its items are listed next to it). */
+const CATEGORY_TYPE = 9;
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * A course's gradebook as the student sees it, for the Grades tab. Every row is kept (graded or not, category rows
+ * marked), so the course total can be worked out later; values Brightspace leaves out stay null, never 0. The released
+ * final grade and per-item weights are not read yet (they wait on the diagnostics Grades check), so both are null.
+ */
+export function toGradebook(values: GradeValue[]): CourseGradebook {
+  const rows: GradeRow[] = [];
+  for (const g of values) {
+    if (!g || typeof g.GradeObjectIdentifier !== 'string') continue;
+    rows.push({
+      id: g.GradeObjectIdentifier,
+      name: typeof g.GradeObjectName === 'string' ? g.GradeObjectName : '',
+      isCategory: g.GradeObjectType === CATEGORY_TYPE,
+      earned: num(g.PointsNumerator),
+      possible: num(g.PointsDenominator),
+      weightedEarned: num(g.WeightedNumerator),
+      weightedPossible: num(g.WeightedDenominator),
+      weight: null,
+    });
+  }
+  return { rows, final: null };
 }

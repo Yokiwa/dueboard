@@ -49,6 +49,21 @@ describe('runSync', () => {
     expect((await loadStore()).snapshots.brightspace?.gradebookFailures).toBeUndefined();
   });
 
+  it('keeps each gradebook, and the last good one of a course whose gradebook could not be read this time', async () => {
+    const book = (earned: number) => ({ rows: [{ id: '1', name: 'HW 1', isCategory: false, earned, possible: 10, weightedEarned: null, weightedPossible: null, weight: null }], final: null });
+    const course = (n: number) => ({ source: 'brightspace' as const, sourceCourseId: String(n), name: `C${n}`, code: null, url: 'u' });
+    const two = { ok: true as const, courses: [course(1), course(2)], items: [], links: [], partial: [] };
+    await runSync([connector('brightspace', { ...two, gradebooks: { '1': book(9), '2': book(5) } } as ConnectorResult)], at);
+    expect(Object.keys((await loadStore()).snapshots.brightspace?.gradebooks ?? {})).toEqual(['1', '2']);
+    await runSync([connector('brightspace', { ...two, gradebooks: { '1': book(10) }, gradebookFailures: [{ courseId: '2', status: 'network' }] } as ConnectorResult)], at);
+    const books = (await loadStore()).snapshots.brightspace?.gradebooks;
+    expect(books?.['1']?.rows[0]?.earned).toBe(10);
+    expect(books?.['2']?.rows[0]?.earned).toBe(5);
+    // A course that is gone (term over) and did not fail drops its gradebook.
+    await runSync([connector('brightspace', { ...okResult(1), gradebooks: { '1': book(10) } } as ConnectorResult)], at);
+    expect(Object.keys((await loadStore()).snapshots.brightspace?.gradebooks ?? {})).toEqual(['1']);
+  });
+
   it('failure keeps previous snapshot and records lastError', async () => {
     await saveSnapshot('gradescope', { syncedAt: 'old', courses: [], items: [], links: [], partial: [] });
     const report = await runSync([connector('gradescope', { ok: false, reason: 'not_logged_in', detail: 'redirect' })], at);

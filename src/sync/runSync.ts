@@ -33,12 +33,16 @@ export function runSync(connectors: Connector[], now: () => Date = () => new Dat
         const kept = (i: RawItem) => keep.has(i.sourceCourseId) || (r.calendarFailed === true && i.sourceItemId.startsWith('event:'));
         const items = [...r.items, ...(prev?.items ?? []).filter((i) => kept(i) && !r.items.some((n) => n.sourceItemId === i.sourceItemId))];
         const meetings = r.calendarFailed && prev?.meetings ? prev.meetings : r.meetings;
+        // A gradebook that could not be read this time keeps the last good one, so grades do not blink out.
+        const failedBooks = new Set((r.gradebookFailures ?? []).map((f) => f.courseId));
+        const gradebooks = { ...Object.fromEntries(Object.entries(prev?.gradebooks ?? {}).filter(([ou]) => failedBooks.has(ou) || keep.has(ou))), ...r.gradebooks };
         const links = [...r.links, ...(prev?.links ?? []).filter((l) => keep.has(l.sourceCourseId) && !r.links.some((n) => n.url === l.url && n.sourceCourseId === l.sourceCourseId))];
         await saveSnapshot(id, {
           syncedAt: at, courses: r.courses, items, links, partial: r.partial,
           ...(r.syllabusSources ? { syllabusSources: r.syllabusSources } : {}),
           ...(meetings ? { meetings } : {}),
           ...(r.gradebookFailures?.length ? { gradebookFailures: r.gradebookFailures } : {}),
+          ...(Object.keys(gradebooks).length ? { gradebooks } : {}),
         });
         await recordSyncSuccess(id, at);
         report[id] = 'ok';
