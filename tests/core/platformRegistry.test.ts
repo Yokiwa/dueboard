@@ -89,15 +89,22 @@ describe('platform registry', () => {
 
 describe('frameReaderOrigins', () => {
   it('the hidden reader also runs on Timetabling, so the MyPurdue sign-in visit can report where it went', () => {
-    expect(frameReaderOrigins()).toEqual(hostPermissions());
+    expect(frameReaderOrigins()).toEqual([...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*']);
     expect(frameReaderOrigins()).toContain('https://timetable.mypurdue.purdue.edu/*');
   });
 });
 
 describe('hostPermissions', () => {
-  it("is the platform sites plus Purdue's Timetabling (class schedule), which runs no page script", () => {
-    expect(hostPermissions()).toEqual([...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*']);
+  it('includes the exact Purdue identity hosts only for network requests, without injecting readers or open helpers there', () => {
+    const identity = ['login.purdue.edu', 'idp.purdue.edu', 'sso.purdue.edu', 'casprod.pfw.edu'].map(host => `https://${host}/*`);
+    expect(hostPermissions()).toEqual([...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*', ...identity]);
     expect(manifestOrigins()).not.toContain('https://timetable.mypurdue.purdue.edu/*');
+    for (const origin of identity) {
+      expect(frameReaderOrigins()).not.toContain(origin);
+      expect(manifestOrigins()).not.toContain(origin);
+    }
+    expect(hostPermissions()).not.toContain('https://*.purdue.edu/*');
+    expect(hostPermissions()).not.toContain('https://login.microsoftonline.com/*');
   });
 });
 

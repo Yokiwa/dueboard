@@ -11,7 +11,7 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'DueBoard',
     description: 'Every deadline from Brightspace and the homework platforms your courses use, on one page.',
-    permissions: ['storage', 'alarms', 'activeTab', 'scripting', 'declarativeNetRequestWithHostAccess', ...(browser === 'firefox' ? [] : ['offscreen'])],
+    permissions: ['storage', 'alarms', 'activeTab', 'scripting', 'webNavigation', 'declarativeNetRequestWithHostAccess', ...(browser === 'firefox' ? [] : ['offscreen'])],
     host_permissions: hostPermissions(),
     // Sites of every known platform are granted at install; anything else is asked for one at a time, with a click.
     optional_host_permissions: ['https://*/*'],
