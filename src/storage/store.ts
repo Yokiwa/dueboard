@@ -1,9 +1,10 @@
 import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
 import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
-import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState } from '../core/types';
+import { DEFAULT_CUTOFFS, type CourseOverride, type Cutoffs, type ExtraRow } from '../core/grades';
+import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
 
-const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule'] as const;
+const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -80,6 +81,73 @@ function migrateCaptured(v: unknown): StoreShape['captured'] {
   return out;
 }
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const str = (v: unknown): v is string => typeof v === 'string';
+
+/** A record keeping only entries whose value passes `keep`. */
+function recordOf<T>(v: unknown, keep: (x: unknown) => x is T): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [k, x] of Object.entries(obj(v))) if (keep(x)) out[k] = x;
+  return out;
+}
+
+function migrateOverride(v: unknown): CourseOverride | null {
+  const r = obj(v);
+  const o: CourseOverride = {};
+  if (finite(r.percent)) o.percent = r.percent;
+  const weights = recordOf(r.weights, finite);
+  if (Object.keys(weights).length) o.weights = weights;
+  const cutoffs: Cutoffs = {};
+  for (const [k, x] of Object.entries(obj(r.cutoffs))) if (k in DEFAULT_CUTOFFS && finite(x)) cutoffs[k as keyof Cutoffs] = x;
+  if (Object.keys(cutoffs).length) o.cutoffs = cutoffs;
+  const categoryOf = recordOf(r.categoryOf, str);
+  if (Object.keys(categoryOf).length) o.categoryOf = categoryOf;
+  return Object.keys(o).length ? o : null;
+}
+
+function migrateWhatIf(v: unknown): WhatIf | null {
+  const r = obj(v);
+  const predictions = recordOf(r.predictions, finite);
+  const extra: ExtraRow[] = [];
+  for (const x of arr<unknown>(r.extra)) {
+    const e = obj(x);
+    if (!str(e.id) || !str(e.name) || !str(e.category)) continue;
+    extra.push(finite(e.weight) ? { id: e.id, name: e.name, category: e.category, weight: e.weight } : { id: e.id, name: e.name, category: e.category });
+  }
+  return Object.keys(predictions).length || extra.length ? { predictions, extra } : null;
+}
+
+/** The Grades tab's data; anything unreadable is dropped, never guessed. */
+function migrateGrades(v: unknown): GradesState {
+  const r = obj(v);
+  const out: GradesState = {
+    credits: recordOf(r.credits, (x): x is number => finite(x) && x >= 0 && x <= 30),
+    overrides: {},
+    syllabusOffers: {},
+    whatIf: {},
+  };
+  const p = obj(r.prior);
+  if (finite(p.gpa) && p.gpa >= 0 && p.gpa <= 4.5 && finite(p.credits) && p.credits >= 0 && (p.from === 'typed' || p.from === 'mypurdue') && str(p.at)) {
+    out.prior = { gpa: p.gpa, credits: p.credits, from: p.from, at: p.at };
+  }
+  for (const [ou, x] of Object.entries(obj(r.overrides))) {
+    const o = migrateOverride(x);
+    if (o) out.overrides[ou] = o;
+  }
+  for (const [ou, x] of Object.entries(obj(r.syllabusOffers))) {
+    const o = obj(x);
+    const weights = recordOf(o.weights, finite);
+    if ((o.status === 'pending' || o.status === 'accepted' || o.status === 'ignored') && str(o.version) && Object.keys(weights).length) {
+      out.syllabusOffers[ou] = { weights, status: o.status, version: o.version };
+    }
+  }
+  for (const [ou, x] of Object.entries(obj(r.whatIf))) {
+    const w = migrateWhatIf(x);
+    if (w) out.whatIf[ou] = w;
+  }
+  return out;
+}
+
 /** A saved class schedule, or undefined when there is none or it is not readable. */
 function migrateSchedule(v: unknown): ClassSchedule | undefined {
   const r = obj(v);
@@ -121,6 +189,7 @@ export function migrate(raw: unknown): StoreShape {
     syllabusNav: obj(r.syllabusNav) as StoreShape['syllabusNav'],
     completion: obj(r.completion) as StoreShape['completion'],
     ...(classSchedule && { classSchedule }),
+    grades: migrateGrades(r.grades),
   };
 }
 
@@ -243,6 +312,17 @@ export async function saveCaptured(entries: CapturedDue[]): Promise<void> {
 }
 
 /** Forgets the class schedule link and its classes. */
+let gradesQueue: Promise<unknown> = Promise.resolve();
+/** Changes the Grades tab's data. Edits from one page run in order, so two quick edits do not undo each other. */
+export function updateGrades(change: (g: GradesState) => GradesState): Promise<void> {
+  const run = gradesQueue.then(async () => {
+    const { grades } = await loadStore();
+    await browser.storage.local.set({ grades: change(grades) });
+  });
+  gradesQueue = run.catch(() => undefined);
+  return run;
+}
+
 export async function clearClassSchedule(): Promise<void> {
   await browser.storage.local.remove('classSchedule');
 }

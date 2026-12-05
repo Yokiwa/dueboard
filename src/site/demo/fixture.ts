@@ -122,5 +122,6 @@ export function demoStore(now: Date): StoreShape {
     },
     syllabusNav: {},
     completion: {},
+    grades: { credits: {}, overrides: {}, syllabusOffers: {}, whatIf: {} },
   };
 }

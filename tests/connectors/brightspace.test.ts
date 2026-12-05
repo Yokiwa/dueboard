@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createBrightspaceConnector } from '../../src/connectors/brightspace';
-import { attachGrades, tocItems } from '../../src/connectors/brightspace/map';
+import { attachGrades, tocItems, toGradebook } from '../../src/connectors/brightspace/map';
 import type { CompletionRecord, RawItem } from '../../src/core/types';
 import { createLimiter } from '../../src/connectors/limit';
 import { fakeFetch, type FakeRoute } from '../helpers/fakeFetch';
@@ -568,5 +568,41 @@ describe('non-homework content', () => {
       ] },
     ] }, '42', 'https://purdue.brightspace.com');
     expect(items.map(item => item.sourceItemId)).toEqual(['topic:3', 'topic:4']);
+  });
+});
+
+describe('brightspace gradebook for the Grades tab', () => {
+  it('keeps every row, marks category rows, and leaves missing values null rather than 0', () => {
+    const book = toGradebook([
+      { GradeObjectIdentifier: '1', GradeObjectName: 'HW 1', PointsNumerator: 18, PointsDenominator: 20, DisplayedGrade: '90 %', GradeObjectType: 1, WeightedNumerator: 4.5, WeightedDenominator: 5 },
+      { GradeObjectIdentifier: '2', GradeObjectName: 'Homework', PointsNumerator: null, PointsDenominator: null, DisplayedGrade: null, GradeObjectType: 9 },
+      { GradeObjectIdentifier: '3', GradeObjectName: 'Exam 2', PointsNumerator: null, PointsDenominator: 100, DisplayedGrade: null, WeightedNumerator: null },
+    ]);
+    expect(book.final).toBeNull();
+    expect(book.rows).toEqual([
+      { id: '1', name: 'HW 1', isCategory: false, earned: 18, possible: 20, weightedEarned: 4.5, weightedPossible: 5, weight: null },
+      { id: '2', name: 'Homework', isCategory: true, earned: null, possible: null, weightedEarned: null, weightedPossible: null, weight: null },
+      { id: '3', name: 'Exam 2', isCategory: false, earned: null, possible: 100, weightedEarned: null, weightedPossible: null, weight: null },
+    ]);
+  });
+
+  it('skips rows without an id and ignores non-numbers', () => {
+    const book = toGradebook([
+      { GradeObjectName: 'x' } as never,
+      { GradeObjectIdentifier: '4', GradeObjectName: 'Lab', PointsNumerator: Number.NaN, PointsDenominator: '10' as never, DisplayedGrade: null },
+    ]);
+    expect(book.rows).toEqual([{ id: '4', name: 'Lab', isCategory: false, earned: null, possible: null, weightedEarned: null, weightedPossible: null, weight: null }]);
+  });
+
+  it('returns each readable course gradebook from a sync and leaves out a course whose gradebook failed', async () => {
+    const row = { GradeObjectIdentifier: '1', GradeObjectName: 'HW 1', PointsNumerator: 9, PointsDenominator: 10, DisplayedGrade: null };
+    const { result } = await run(routes({
+      [`${LE}/101/grades/values/myGradeValues/`]: { body: [row] },
+      [`${LE}/102/grades/values/myGradeValues/`]: { status: 403, body: {} },
+    }));
+    if (!result.ok) throw new Error('expected ok');
+    expect(Object.keys(result.gradebooks ?? {})).toEqual(['101']);
+    expect(result.gradebooks?.['101']?.rows[0]).toMatchObject({ id: '1', earned: 9, possible: 10 });
+    expect(result.gradebookFailures).toEqual([{ courseId: '102', status: 403 }]);
   });
 });
