@@ -26,7 +26,7 @@ const files = walk(root);
 const rel = (p) => relative(root, p).split('\\').join('/');
 
 // 1. Every page the store listings, the sitemap and the navigation rely on.
-for (const f of ['index.html', 'install.html', 'privacy.html', 'school.html', 'demo/index.html', 'changelog/index.html', '404.html', 'robots.txt', 'sitemap.xml', 'og.png']) {
+for (const f of ['index.html', 'install.html', 'privacy.html', 'school.html', 'goodbye.html', 'demo/index.html', 'changelog/index.html', '404.html', 'robots.txt', 'sitemap.xml', 'og.png']) {
   if (!existsSync(join(root, f))) problem(`missing ${f}`);
 }
 

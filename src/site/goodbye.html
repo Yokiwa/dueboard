@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head -->
+  <title>DueBoard was removed</title>
+  <meta name="description" content="DueBoard has been removed and its data deleted from your browser. If you have a moment, tell us what didn't work.">
+  <meta name="robots" content="noindex">
+</head>
+<body class="dueboard-themed site">
+  <!-- @include theme-boot -->
+  <!-- @include header -->
+  <div class="site-wrap">
+    <main id="content" class="guide">
+      <h1>DueBoard was removed</h1>
+      <p class="lede">Its data was deleted with it, and nothing about you was ever stored anywhere else. If you have ten seconds, tell us what didn't work. It's optional, and it helps the next student.</p>
+
+      <form class="site-form" data-site-form="uninstall" data-thanks="Thank you. We read every one of these." novalidate>
+        <fieldset>
+          <legend>Why did you remove it? <span class="optional">(tick any)</span></legend>
+          <label class="check"><input type="checkbox" name="reasons" value="missing-work"> Some of my work was missing</label>
+          <label class="check"><input type="checkbox" name="reasons" value="wrong-dates"> Dates or done ticks were wrong</label>
+          <label class="check"><input type="checkbox" name="reasons" value="sign-in"> It kept asking me to sign in</label>
+          <label class="check"><input type="checkbox" name="reasons" value="too-many-permissions"> It asked for too many permissions</label>
+          <label class="check"><input type="checkbox" name="reasons" value="not-useful"> I didn't need it</label>
+          <label class="check"><input type="checkbox" name="reasons" value="school-not-supported"> My school isn't supported</label>
+          <label class="check"><input type="checkbox" name="reasons" value="other"> Something else</label>
+        </fieldset>
+        <label>
+          <span>What should we fix? <span class="optional">(optional)</span></span>
+          <textarea name="message" rows="3" maxlength="2000"></textarea>
+        </label>
+        <label>
+          <span>Email <span class="optional">(optional, only if you'd like an answer)</span></span>
+          <input name="email" type="email" maxlength="254" autocomplete="email">
+        </label>
+        <!-- Hidden from people; bots fill it in. -->
+        <label class="site-form-trap" aria-hidden="true">Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        <button class="site-btn" type="submit">Send</button>
+        <p class="site-form-status" role="status" data-form-status></p>
+      </form>
+
+      <p class="tip">Removed it by mistake? <a href="%ROOT%install.html">Install it again</a>; it reads your courses again in a minute. Is your school not supported yet? <a href="%ROOT%school.html">Tell us which one</a>. What this form sends is in the <a href="%ROOT%privacy.html#site-forms">privacy policy</a>.</p>
+    </main>
+  </div>
+  <!-- @include footer -->
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
