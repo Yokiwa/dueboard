@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
-const pages = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html'];
+const pages = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html', 'school.html'];
 
 const html = (p: string) => readFileSync(`src/site/${p}`, 'utf8');
 const doc = (p: string) => new DOMParser().parseFromString(html(p), 'text/html');
@@ -87,5 +87,23 @@ describe('home page', () => {
 
   it('invites students from other schools without a form', () => {
     expect(hrefs).toContain('https://github.com/Yokiwa/dueboard/issues');
+  });
+});
+
+describe('school request page', () => {
+  const d = doc('school.html');
+
+  it('has the form the site script wires up, with a hidden bot field', () => {
+    const form = d.querySelector('form[data-site-form="school"]');
+    expect(form).not.toBeNull();
+    expect(form?.querySelector('input[name="school"][required]')).not.toBeNull();
+    expect(form?.querySelector('.site-form-trap input[name="website"]')?.getAttribute('tabindex')).toBe('-1');
+    expect([...d.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toContain('%ROOT%privacy.html#site-forms');
+  });
+
+  it('is linked from the home page FAQ and the footer', () => {
+    expect(html('index.html')).toContain('<a href="%ROOT%school.html">tell us yours</a>');
+    expect(readFileSync('src/site/partials/footer.html', 'utf8')).toContain('<a href="%ROOT%school.html">Request your school</a>');
+    expect(html('privacy.html')).toContain('<h2 id="site-forms">');
   });
 });

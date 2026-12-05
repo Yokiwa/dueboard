@@ -79,3 +79,30 @@ describe('issueFor', () => {
     expect(body.replace(/^`{3,}text\n[^\n]*\n`{3,}$/m, '').replace(/`me@example\.com`/, '')).not.toMatch(/@octocat|<img|<!--|\]\(https/);
   });
 });
+
+describe('siteIssueFor', () => {
+  it('files a school request with the school in the title and labels for the learning system', async () => {
+    const { siteIssueFor } = await import('../../src/feedback-worker/issue');
+    const issue = siteIssueFor({ kind: 'school', school: '  Indiana\nUniversity ', lms: 'canvas', email: 'a@b.edu', message: 'We use @everyone WebAssign' });
+    expect(issue.title).toBe('[school] Indiana University (canvas)');
+    expect(issue.labels).toEqual(['school-request', 'lms-canvas']);
+    expect(issue.body).toContain('| Indiana University | canvas |');
+    expect(issue.body).toContain('```text\nWe use @everyone WebAssign\n```');
+    expect(issue.body).toContain('**Reply to:** `a@b.edu`');
+  });
+
+  it('files an uninstall note with its reasons and version', async () => {
+    const { siteIssueFor } = await import('../../src/feedback-worker/issue');
+    const issue = siteIssueFor({ kind: 'uninstall', reasons: ['sign-in', 'not-useful'], version: '1.7.6' });
+    expect(issue.title).toBe('[uninstall] sign-in, not-useful');
+    expect(issue.labels).toEqual(['uninstall', 'v1.7.6']);
+    expect(issue.body).toContain('_No message._');
+    expect(issue.body).toContain('_No email given._');
+    expect(siteIssueFor({ kind: 'uninstall', message: 'Too\nslow' }).title).toBe('[uninstall] Too slow');
+  });
+
+  it('keeps a school name from breaking the table or mentioning anyone', async () => {
+    const { siteIssueFor } = await import('../../src/feedback-worker/issue');
+    expect(siteIssueFor({ kind: 'school', school: 'A | <b>@org</b>' }).body).toContain('| A \\| &lt;b&gt;&#64;org&lt;/b&gt; | not given |');
+  });
+});

@@ -1,4 +1,5 @@
 import { hasUnknownTool, type FeedbackPayload } from '../feedback/payload';
+import type { SitePayload } from '../feedback/sitePayload';
 
 /** GitHub refuses an issue body longer than this. */
 export const GITHUB_BODY_MAX = 65_536;
@@ -56,4 +57,29 @@ export function issueFor(p: FeedbackPayload): { title: string; body: string; lab
   if (hasUnknownTool(p.report)) labels.push('unknown-platform');
   if (p.report?.items) labels.push('has-assignment-list');
   return { title, body: body.slice(0, GITHUB_BODY_MAX), labels };
+}
+
+/** The GitHub issue for one website form: a school request, or a note left after removing DueBoard. */
+export function siteIssueFor(p: SitePayload): { title: string; body: string; labels: string[] } {
+  const message = (p.message ?? '').trim();
+  const lines: string[] = [];
+  let title: string;
+  const labels: string[] = [];
+  if (p.kind === 'school') {
+    const school = (p.school ?? '').replace(/\s+/g, ' ').trim();
+    title = `[school] ${school.slice(0, TITLE_CHARS)}${p.lms ? ` (${p.lms})` : ''}`;
+    lines.push(`| School | Learning system |`, `|---|---|`, `| ${cell(school)} | ${cell(p.lms ?? 'not given')} |`, '');
+    labels.push('school-request');
+    if (p.lms) labels.push(`lms-${p.lms}`);
+  } else {
+    const reasons = p.reasons ?? [];
+    title = `[uninstall] ${reasons.length ? reasons.join(', ') : message.replace(/\s+/g, ' ').slice(0, TITLE_CHARS)}`;
+    lines.push(`**Reasons:** ${reasons.length ? reasons.map((r) => cell(r)).join(', ') : '_none ticked_'}`, '');
+    labels.push('uninstall');
+    if (p.version) labels.push(`v${p.version}`);
+  }
+  // In a code block, the visitor's text can't mention anyone, embed HTML or links, or hide the rest of the issue.
+  lines.push(message ? fenced('text', message) : '_No message._', '');
+  lines.push(p.email ? `**Reply to:** \`${p.email.replace(/`/g, '')}\`` : '_No email given._', '', `from the website${p.version ? ` · ${p.version}` : ''}`);
+  return { title, body: lines.join('\n').slice(0, GITHUB_BODY_MAX), labels };
 }
