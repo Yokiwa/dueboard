@@ -1,0 +1,145 @@
+name: Release
+
+# Publishes a new version when a release PR (the one that bumps package.json "version") is merged into main:
+#   1. checks, tests and builds dueboard-X.Y.Z-chrome.zip
+#   2. uploads it to the Chrome Web Store and submits it for review (API v2, service account)
+#   3. tags vX.Y.Z and creates the GitHub Release with the CHANGELOG section and the zip
+# A push that does not change the version does nothing.
+#
+# Run it by hand (Actions → Release → Run workflow) to retry a failed store upload, or with
+# "dry_run" to check the store credentials without uploading anything.
+#
+# Repository secrets (Settings → Secrets and variables → Actions); see docs/guide/07-auto-publish.md:
+#   CHROME_PUBLISHER_ID, CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL, CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
+# Without them the store step is skipped with a warning and only the GitHub Release is made.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only check the Chrome Web Store credentials; upload nothing, create no release
+        type: boolean
+        default: false
+      store:
+        description: Upload to the Chrome Web Store
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CHROME_EXTENSION_ID: lbmhglpjaedaijknkngdpoacagdgmoji
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Is this a new version?
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          go=true
+          if [ "$EVENT" = "push" ]; then
+            before=""
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              before=$(git show "$BEFORE:package.json" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).version)}catch{console.log('')}})")
+            fi
+            if [ "$before" = "$version" ]; then
+              echo "Version is still $version: nothing to release."
+              go=false
+            elif git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+              echo "v$version is already tagged: nothing to release."
+              go=false
+            else
+              echo "New version: ${before:-?} → $version"
+            fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.go == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.version.outputs.go == 'true'
+        run: npm ci
+
+      - name: Type check
+        if: steps.version.outputs.go == 'true'
+        run: npm run compile
+
+      - name: Tests
+        if: steps.version.outputs.go == 'true'
+        run: npm test
+
+      - name: Build the zip
+        if: steps.version.outputs.go == 'true'
+        run: |
+          npm run zip
+          zip=".output/dueboard-${{ steps.version.outputs.version }}-chrome.zip"
+          test -f "$zip" || { echo "::error::$zip was not built"; ls .output; exit 1; }
+
+      - name: Submit to the Chrome Web Store
+        if: steps.version.outputs.go == 'true' && (github.event_name == 'push' || inputs.store || inputs.dry_run)
+        env:
+          CHROME_API_VERSION: v2
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          if [ -z "$CHROME_PUBLISHER_ID" ] || [ -z "$CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL" ] || [ -z "$KEY" ]; then
+            echo "::warning::Chrome Web Store secrets are not set; skipped the store upload. See docs/guide/07-auto-publish.md."
+            exit 0
+          fi
+          # The key may be pasted as the JSON string, with literal \n instead of line breaks.
+          export CHROME_SERVICE_ACCOUNT_PRIVATE_KEY="${KEY//\\n/$'\n'}"
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          npx wxt submit "${args[@]}" \
+            --chrome-zip ".output/dueboard-${{ steps.version.outputs.version }}-chrome.zip"
+
+      - name: Create the GitHub Release
+        if: steps.version.outputs.go == 'true' && steps.version.outputs.tag_exists == 'false' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # The release text is this version's section of CHANGELOG.md.
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::warning::No '## $VERSION' section in CHANGELOG.md"
+            echo "DueBoard $VERSION" > release-notes.md
+          fi
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "DueBoard $VERSION" \
+            --notes-file release-notes.md \
+            ".output/dueboard-$VERSION-chrome.zip"

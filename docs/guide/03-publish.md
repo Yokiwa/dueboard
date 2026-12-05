@@ -41,6 +41,8 @@ When the beta is stable (see Guide 04):
 
 ## 5. Ship updates
 
+Releases are now automatic: merging a `release/X.Y.Z` PR uploads the zip to the store and creates the GitHub release. See [Guide 07](07-auto-publish.md). The manual steps below still work.
+
 1. Bump `version` in `package.json` (for example 1.0.1), update `CHANGELOG.md`, run `npm run zip`.
 2. Developer console → the item → **Package** → upload the new zip → submit for review.
 3. Users' browsers update automatically after approval.
