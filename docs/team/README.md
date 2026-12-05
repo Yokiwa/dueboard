@@ -21,10 +21,11 @@ dueboard/
 │   ├── background/ sync/ syllabus/ capture/ storage/ diagnostics/   ← background sync and more
 │   ├── feedback/            ← the feedback form's read report, payload and sending
 │   ├── feedback-worker/     ← Cloudflare Worker that files feedback as private GitHub issues (deployed separately, not in the extension)
+│   ├── site/                ← the website (yokiwa.github.io/dueboard): pages, live demo, styles
 │   └── assets/              ← icons
 ├── tests/                   ← automated tests, same layout as src/ (add tests when you change src/)
 ├── design/                  ← mockups and UI drafts not yet in the code (not built)
-├── docs/                    ← website pages, guides, design decisions
+├── docs/                    ← guides, design decisions, README screenshots
 │   ├── team/                ← team handbook (this folder)
 │   ├── guide/               ← install, publishing and other how-tos
 │   └── superpowers/         ← feature design documents and implementation plans
