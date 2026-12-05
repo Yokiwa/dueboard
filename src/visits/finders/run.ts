@@ -7,6 +7,7 @@ import { findCompletion } from './completion';
 import { findDue, pageLines } from './index';
 import { findListed } from './listed';
 import { buttonLabels, openButton, sessionStep } from './open';
+import { platformByHost } from '../../core/platformRegistry';
 
 export interface FinderWindow {
   document: Document;
@@ -47,6 +48,8 @@ export function runFinder(win: FinderWindow, send: (m: VisitMessage) => void, op
   const settleMs = opts.settleMs ?? 1_500;
   const top = win.top === win;
   const frameUrl = win.location.href;
+  // A Brightspace topic such as "PHYS 172H - HW15" may not name its vendor. Use the site actually loaded.
+  const pagePlatform = platformByHost(hostOf(frameUrl))?.id ?? win.__dueboardPlatform;
   const started = Date.now();
   send({ type: 'visitFrame', frameUrl: stripUrl(frameUrl), top });
   // A session visit only needs to know the page loaded, unless the platform needs one more step to sign in (Pearson's
@@ -128,7 +131,7 @@ export function runFinder(win: FinderWindow, send: (m: VisitMessage) => void, op
           return;
         }
       } else {
-        const found = findDue(win.document, new Date(), win.__dueboardPlatform);
+        const found = findDue(win.document, new Date(), pagePlatform);
         if (found) {
           sendListed();
           const check = readsCompletion ? findCompletion(win.document, from, new Date()) : null;

@@ -110,6 +110,17 @@ describe('WileyPLUS rendered due fields', () => {
     const d = page('<div role="heading">Physics Homework 12</div><div><div>Due Date:</div><div>11/12/2026</div><div>11:59 PM EST</div></div>');
     expect(findDueWiley(d, now)).toMatchObject({ title: 'Physics Homework 12', dueAt: '2026-11-13T04:59:00.000Z' });
   });
+  it('keeps conflicting dates in a long metadata field ambiguous through the generic fallback', () => {
+    const d = page(`<h1>PHYS 172H - FA26 - HW15</h1><section>
+      <div>Due</div><div>Sunday, Dec 6 at 11:59 PM (EST)</div>
+      <p>${'Late submissions follow the assignment policy. '.repeat(8)}</p>
+      <p>Due Monday, Dec 7 at 11:59 PM (EST)</p></section>`);
+    expect(findDue(d, new Date('2026-12-04T15:10:00-05:00'), 'wileyplus')).toBeNull();
+  });
+  it('does not borrow an adjacent assignment date for an unresolved due field', () => {
+    const d = page('<h1>Assignments</h1><ul><li>HW15<div>Due:</div><div>TBD</div></li><li>HW16<div>Sunday, Dec 6 at 11:59 PM (EST)</div></li></ul>');
+    expect(findDue(d, new Date('2026-12-04T15:10:00-05:00'), 'wileyplus')).toBeNull();
+  });
 });
 
 it('ignores a hidden panel with a split deadline', () => {

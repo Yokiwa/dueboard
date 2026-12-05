@@ -9,8 +9,8 @@ const STRENGTH: DueLabel[] = ['due', 'deadline', 'closes', 'until'];
  * Uses the strongest label present; if that label carries different dates the page is a list, so nothing is returned
  * rather than a guess.
  */
-export function findDueUniversal(doc: Document, now: Date): FoundDue | null {
-  const matches: DueMatch[] = [...pageLines(doc), ...compactBlocks(doc)].flatMap((line) => findDueMatches(line, now));
+export function findDueUniversal(doc: Document, now: Date, blocks: { maxLength?: number; oneRowOnly?: boolean } = {}): FoundDue | null {
+  const matches: DueMatch[] = [...pageLines(doc), ...compactBlocks(doc, blocks.maxLength, blocks.oneRowOnly)].flatMap((line) => findDueMatches(line, now));
   for (const label of STRENGTH) {
     const these = matches.filter((m) => m.label === label);
     if (these.length === 0) continue;

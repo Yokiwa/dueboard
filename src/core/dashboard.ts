@@ -291,11 +291,16 @@ function fillFromTitle(m: Item, now: Date): void {
  * An undated item takes a date read on a platform page: first the one stored for one of its own source keys (a
  * visit), then one stored under its title (a page the student opened). Items with any other date keep it.
  */
-function fillFromCaptured(m: Item, captured: StoreShape['captured'] | undefined): void {
+function fillFromCaptured(m: Item, captured: StoreShape['captured'] | undefined, uniqueTitle: boolean): void {
   if (!captured) return;
-  // An item with its own visit record uses only that; a title match could be another course's homework.
   const own = m.sourceKeys.map((k) => captured[k]).filter((x) => x !== undefined);
-  const c = own.length ? own.find((x) => x.dueAt) : captured[`title:${normalizeTitle(m.title)}`];
+  const byTitle = captured[`title:${normalizeTitle(m.title)}`];
+  // A newer opened page can repair an empty visit only when its title identifies this work uniquely, including
+  // hidden courses. Existing keyed dates stay authoritative, and another platform's page cannot repair this one.
+  const repair = uniqueTitle && byTitle?.via === 'opened' &&
+    Date.parse(byTitle.checkedAt) >= Math.max(0, ...own.map(c => Date.parse(c.checkedAt) || 0)) &&
+    own.every(c => c.platform === 'unknown' || c.platform === byTitle.platform);
+  const c = own.find(x => x.dueAt) ?? (!own.length || repair ? byTitle : undefined);
   if (!c?.dueAt) return;
   m.dueAt = c.dueAt;
   m.dueFrom = 'platform';
@@ -319,8 +324,13 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   const inWindow = (i: { dueAt: string | null; type: ItemType }, cid: string) => !i.dueAt || Date.parse(i.dueAt) >= windowStart(i.type, cid);
 
   const raw: Item[] = [];
+  const titleOwners = new Map<string, Set<string>>();
   for (const source of ['brightspace', 'gradescope', 'pearson'] as const) {
     for (const r of input.snapshots[source]?.items ?? []) {
+      const title = normalizeTitle(r.title);
+      const owners = titleOwners.get(title) ?? new Set<string>();
+      owners.add(`${source}:${r.sourceItemId}`);
+      titleOwners.set(title, owners);
       if (source === 'brightspace' && /^(?:topic|event):/.test(r.sourceItemId) && isNonHomeworkTitle(r.title)) continue;
       const cid = alias.get(courseId(source, r.sourceCourseId));
       if (cid && visible.has(cid) && inWindow(r, cid)) raw.push(fromRaw(r, cid));
@@ -338,7 +348,10 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   for (const m of merged) {
     m.id = m.sourceKeys[0]!;
     if (!m.dueAt) fillFromTitle(m, now);
-    if (!m.dueAt) fillFromCaptured(m, input.captured);
+    if (!m.dueAt) {
+      const owners = titleOwners.get(normalizeTitle(m.title));
+      fillFromCaptured(m, input.captured, !!owners && [...owners].every(key => m.sourceKeys.includes(key)));
+    }
     // A MyLab session expires; the Brightspace launch link always gets the student back in.
     const launch = m.sources.includes('pearson') ? pearsonLaunch.get(m.courseId) : undefined;
     if (launch) m.url = launch;

@@ -29,6 +29,23 @@ describe('runFinder', () => {
     ]);
   });
 
+  it('selects the WileyPLUS reader from the loaded host for an unbranded Physics launch', async () => {
+    vi.setSystemTime(new Date('2026-12-04T15:10:00-05:00'));
+    document.body.innerHTML = `<h1>PHYS 172H - FA26 - HW15</h1><ul><li>
+      <div>Due</div><div>Sunday, Dec 6</div><div>at 11:59 PM (EST)</div>
+      <div>0% score reduction will be applied to work submitted after due date</div>
+      <div>100% score reduction will be applied to work submitted 3 days after due date</div>
+    </li></ul>`;
+    const sent: VisitMessage[] = [];
+    const w = fakeWindow(true);
+    w.location.href = 'https://education.wiley.com/was/ui/v2/assessment-player/index.html';
+    runFinder(w, m => sent.push(m));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(answers(sent)).toMatchObject([{ type: 'visitFound', found: {
+      title: 'PHYS 172H - FA26 - HW15', dueAt: '2026-12-07T04:59:00.000Z',
+    } }]);
+  });
+
   it('the top frame reports "nothing found" at the time limit', async () => {
     const sent: VisitMessage[] = [];
     runFinder(fakeWindow(true), (m) => sent.push(m));
