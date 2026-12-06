@@ -7,11 +7,13 @@ import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
+import { ShareNudge } from '../../ui/components/ShareNudge';
 import { BRIGHTSPACE_LOGIN_URL, connectionIssues, SourceBanners } from '../../ui/components/SourceBanners';
 import { sendToBackground } from '../../ui/messaging';
 import { PlatformAccess } from '../../ui/components/PermissionBanner';
 import { SiteAccessBanner } from '../../ui/components/SiteAccessBanner';
 import { useGranted } from '../../ui/hooks/useGranted';
+import { missingRequired } from '../../core/permissions';
 import { useVisitProgress } from '../../ui/hooks/useVisitProgress';
 import { StatTiles } from '../../ui/components/StatTiles';
 import { WeekLoad } from '../../ui/components/WeekLoad';
@@ -146,6 +148,7 @@ export function App() {
         {granted && <SiteAccessBanner granted={granted} />}
         <SourceBanners store={store} now={now} busy={syncing || progress !== null} onBrightspaceSignIn={signInBrightspace} />
         {granted && <PlatformAccess store={store} granted={granted} now={now} />}
+        <ShareNudge now={now} healthy={connectionIssues(store).length === 0 && (!granted || missingRequired(granted).length === 0)} />
         <section aria-label={t('stats.label')} className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
           <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
           <StatTiles within48={counts.within48} week={counts.week} open={dueList} onOpen={openDueList} />

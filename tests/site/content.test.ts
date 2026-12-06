@@ -53,7 +53,7 @@ describe('home page', () => {
   });
 
   it('shows the current version from package.json', () => {
-    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome, Edge and Firefox · Currently for Purdue's Brightspace");
+    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome and Edge, Firefox coming soon · Currently for Purdue's Brightspace");
   });
 
   it('links to the store, the demo, install and privacy', () => {
@@ -85,8 +85,20 @@ describe('home page', () => {
     for (const el of islands) expect(el.querySelector('img[alt]')).not.toBeNull();
   });
 
-  it('invites students from other schools without a form', () => {
-    expect(hrefs).toContain('https://github.com/Yokiwa/dueboard/issues');
+  it('invites students from other schools to the school request page', () => {
+    expect(hrefs).toContain('%ROOT%school.html');
+  });
+});
+
+describe('install page', () => {
+  const d = doc('install.html');
+
+  it('explains the permission Chrome asks for at install', () => {
+    const section = d.getElementById('permissions');
+    expect(section?.querySelector('h2')?.textContent).toBe('What Chrome asks when you add it');
+    expect(section?.textContent).toContain('Read and change your data on a number of websites');
+    expect(section?.textContent).toMatch(/never sees your password/);
+    expect([...(section?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toContain('%ROOT%privacy.html');
   });
 });
 
