@@ -53,7 +53,7 @@ describe('home page', () => {
   });
 
   it('shows the current version from package.json', () => {
-    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome, Edge and Firefox · Currently for Purdue's Brightspace");
+    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome and Edge, Firefox coming soon · Currently for Purdue's Brightspace");
   });
 
   it('links to the store, the demo, install and privacy', () => {
