@@ -28,3 +28,12 @@ by a salted hash of the sender's address.
 - Only `chrome-extension://<allowed id>` and `moz-extension://…` origins (403 otherwise). An Origin header can be
   forged, so this stops casual misuse only.
 - Any GitHub error becomes 502 `unavailable`; nothing from GitHub is passed back.
+
+## Website forms (`POST /site`)
+
+The website's own forms post here: "Bring DueBoard to your school" (`src/site/school.html`) and the page that opens
+after DueBoard is removed. Only origins in `SITE_ORIGINS` (`wrangler.toml`) may post. They have their own daily total
+(`SITE_DAILY_CAP`, default 100), so a flood of website posts can't use up students' reports. Issues get the labels
+`school-request` (plus `lms-<system>`) or `uninstall`. A filled-in hidden field marks a bot: the Worker answers OK and
+files nothing. After changing the Worker, deploy it again (step 7).
+
