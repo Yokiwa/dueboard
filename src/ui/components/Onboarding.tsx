@@ -4,7 +4,8 @@ import type { SyncReport } from '../../sync/runSync';
 import { ALL_SOURCES, type SourceId } from '../../core/types';
 import { sendToBackground } from '../messaging';
 import { useT } from '../i18n';
-import { primaryBtn } from '../forms';
+import { primaryBtn, secondaryBtn } from '../forms';
+import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../config';
 import { BrandMark } from './BrandMark';
 
 const NAMES: Record<SourceId, string> = { brightspace: 'Brightspace', gradescope: 'Gradescope', pearson: 'Pearson' };
@@ -51,6 +52,8 @@ export function Onboarding() {
     void start();
   }, []);
 
+  const failed = report !== null && Object.values(report).some((r) => r === 'network' || r === 'parse_error');
+
   return (
     <div className="dashboard-onboarding flex min-h-screen justify-center bg-db-bg px-4 py-16">
       <main className="dashboard-onboarding-panel db-rise flex w-full max-w-[560px] flex-col gap-6">
@@ -73,7 +76,8 @@ export function Onboarding() {
             {ALL_SOURCES.filter((s) => report[s] && (s === 'brightspace' || report[s] === 'ok')).map((s) => {
               const r = report[s]!;
               const name = NAMES[s];
-              const text = r === 'ok' ? t('onb.ok', { name }) : r === 'not_logged_in' ? t('onb.notLoggedIn', { name }) : t('onb.failed', { name, reason: r });
+              const text =
+                r === 'ok' ? t('onb.ok', { name }) : r === 'not_logged_in' ? t('onb.notLoggedIn', { name }) : r === 'network' ? t('onb.failed.network', { name }) : t('onb.failed.parse', { name });
               const Glyph = r === 'ok' ? CheckCircle : WarningCircle;
               return (
                 <li key={s} className={`flex items-center gap-2 body-5 ${r === 'ok' ? 'text-db-ok' : 'text-db-urgent-fg'}`}>
@@ -83,6 +87,19 @@ export function Onboarding() {
               );
             })}
           </ul>
+        )}
+        {/* A sync that failed for a reason signing in won't fix: offer a retry, and a way to tell us. */}
+        {failed && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className={secondaryBtn} onClick={() => void start()} disabled={signingIn || syncing}>
+              {t('onb.retry')}
+            </button>
+            {FEEDBACK_ENDPOINT && (
+              <a href={feedbackPageUrl('dashboard')} target="_blank" rel="noopener noreferrer" className="body-5 text-db-muted underline">
+                {t('feedback.open')}
+              </a>
+            )}
+          </div>
         )}
         <p className="m-0 flex items-center gap-2 caption-5 text-db-faint">
           <LockSimple aria-hidden="true" size={14} className="shrink-0" />
