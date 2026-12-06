@@ -172,5 +172,5 @@ true of the current release. When in doubt, use the README's wording.
 - Approach B, the GitHub Actions deploy, and the alias-based demo shims.
 - English only. No analytics.
 - Old `docs/` HTML deleted only after the cutover is confirmed.
-- A "Not at Purdue?" link to GitHub issues instead of a waitlist form.
+- A "Not at Purdue?" link to GitHub issues instead of a waitlist form. (Superseded 2026-12-06: it now goes to the school request page, `school.html`, which posts through the feedback Worker.)
 - "Student-built" rather than "Built by Purdue students" until the owner confirms the wording.

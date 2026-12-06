@@ -173,3 +173,72 @@ describe('feedback worker', () => {
     expect(github).not.toHaveBeenCalled();
   });
 });
+
+describe('feedback worker: website forms (/site)', () => {
+  const SITE = 'https://yokiwa.github.io';
+  const postSite = (body: unknown, origin = SITE, ip = '198.51.100.7') =>
+    worker.fetch(
+      new Request('https://w.example/site', {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      }),
+      env,
+    );
+  const school = { kind: 'school', school: 'Indiana University', lms: 'canvas' };
+
+  it('files a school request from the website as an issue', async () => {
+    const res = await postSite(school);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe(SITE);
+    expect(await res.json()).toEqual({ ok: true, id: 17 });
+    const sent = JSON.parse(String(github.mock.calls[0]![1]!.body));
+    expect(sent.title).toBe('[school] Indiana University (canvas)');
+    expect(sent.labels).toEqual(['school-request', 'lms-canvas']);
+  });
+
+  it('answers preflight for the website origin', async () => {
+    const res = await worker.fetch(new Request('https://w.example/site', { method: 'OPTIONS', headers: { origin: SITE } }), env);
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe(SITE);
+  });
+
+  it('takes website forms only from the website, and extension reports only from the extension', async () => {
+    expect((await postSite(school, 'https://evil.example')).status).toBe(403);
+    expect((await postSite(school, CHROME)).status).toBe(403);
+    expect((await post(valid, SITE)).status).toBe(403);
+    expect(github).not.toHaveBeenCalled();
+  });
+
+  it('uses SITE_ORIGINS when set', async () => {
+    env.SITE_ORIGINS = 'http://localhost:4173, https://dueboard.example';
+    expect((await postSite(school, 'https://dueboard.example')).status).toBe(200);
+    expect((await postSite(school, SITE)).status).toBe(403);
+  });
+
+  it('rejects an invalid form with 400 and says yes to a bot without filing', async () => {
+    expect((await postSite({ kind: 'school' })).status).toBe(400);
+    expect((await postSite('{nope')).status).toBe(400);
+    const bot = await postSite({ ...school, website: 'http://spam.example' });
+    expect(bot.status).toBe(200);
+    expect(github).not.toHaveBeenCalled();
+  });
+
+  it('rejects a body over 8 KB with 413', async () => {
+    expect((await postSite({ ...school, message: 'x'.repeat(9000) })).status).toBe(413);
+  });
+
+  it('counts website forms apart from extension reports', async () => {
+    env.SITE_DAILY_CAP = '2';
+    expect((await postSite(school, SITE, '198.51.100.1')).status).toBe(200);
+    expect((await postSite(school, SITE, '198.51.100.2')).status).toBe(200);
+    expect((await postSite(school, SITE, '198.51.100.3')).status).toBe(429);
+    // The website's daily total being full doesn't stop a student's report.
+    expect((await post(valid)).status).toBe(200);
+  });
+
+  it('answers 502 when GitHub refuses', async () => {
+    github.mockImplementation(async () => new Response('{}', { status: 422 }));
+    expect((await postSite(school)).status).toBe(502);
+  });
+});

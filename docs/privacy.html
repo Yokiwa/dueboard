@@ -89,6 +89,9 @@
       <p>Before sending, DueBoard removes email addresses and your name from the report. It never sends your grades, page text, passwords or session tokens. The report goes through a small Cloudflare Worker, which files it as an issue in a private GitHub repository that only DueBoard's maintainers can read. The Worker keeps nothing else; to limit abuse it counts reports per network address for up to a day, storing only a scrambled form of the address. To have a report deleted, write to us with its report number.</p>
       <p>On Firefox, the browser also asks you to allow sending this data the first time.</p>
 
+      <h2 id="site-forms">Forms on this website</h2>
+      <p>The “Bring DueBoard to your school” form on this website sends only what you type: your school's name, the learning system you pick, an optional note and an email address only if you enter one. When you remove DueBoard, your browser opens a page on this website that asks, optionally, why; its address carries DueBoard's version number and nothing else, and its form sends only the reasons you tick, what you type, the version, and an email address only if you enter one. It goes through the same Cloudflare Worker into the same private GitHub repository, with the same counting to limit abuse. We use these to decide what to fix and which school to support next, and an email only to answer you. To have one deleted, open an issue on GitHub saying what you sent.</p>
+
       <h2>Analytics and ads</h2>
       <p>DueBoard contains no analytics, advertising or tracking code.</p>
 
