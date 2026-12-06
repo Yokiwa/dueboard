@@ -165,8 +165,33 @@ describe('dashboard App', () => {
     render(<App />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Reading your courses…' })).toBeTruthy());
     reject(new Error('boom'));
-    await waitFor(() => expect(screen.getByText('Brightspace: failed (network)')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Brightspace: couldn't connect. Check your internet connection, then try again.")).toBeTruthy());
+    expect(screen.queryByText(/failed \(/)).toBeNull();
+    // Try again runs the sync once more.
+    vi.mocked(sendToBackground).mockImplementation(async (m) => (m.type === 'sync' ? { brightspace: 'ok' } : null) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByText('Brightspace: read')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     vi.mocked(sendToBackground).mockImplementation(async () => null);
+  });
+
+  it('onboarding explains an unreadable answer in plain words and links to feedback', async () => {
+    render(<App />);
+    await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
+    vi.mocked(sendToBackground).mockResolvedValueOnce({ signedIn: true }).mockResolvedValueOnce({ brightspace: 'parse_error' });
+    fireEvent.click(screen.getByRole('button', { name: 'Log in to Brightspace' }));
+    await waitFor(() => expect(screen.getByText(/Brightspace: DueBoard couldn't understand what it sent back/)).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Send feedback' }).getAttribute('href')).toContain('feedback.html?from=dashboard');
+  });
+
+  it('onboarding offers no retry when Brightspace only needs a sign-in', async () => {
+    render(<App />);
+    await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
+    vi.mocked(sendToBackground).mockResolvedValueOnce({ signedIn: true }).mockResolvedValueOnce({ brightspace: 'not_logged_in' });
+    fireEvent.click(screen.getByRole('button', { name: 'Log in to Brightspace' }));
+    await waitFor(() => expect(screen.getByText('Brightspace: not signed in yet')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('onboarding mentions another platform only when it was found and read', async () => {
