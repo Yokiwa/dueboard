@@ -89,3 +89,15 @@ describe('home page', () => {
     expect(hrefs).toContain('https://github.com/Yokiwa/dueboard/issues');
   });
 });
+
+describe('install page', () => {
+  const d = doc('install.html');
+
+  it('explains the permission Chrome asks for at install', () => {
+    const section = d.getElementById('permissions');
+    expect(section?.querySelector('h2')?.textContent).toBe('What Chrome asks when you add it');
+    expect(section?.textContent).toContain('Read and change your data on a number of websites');
+    expect(section?.textContent).toMatch(/never sees your password/);
+    expect([...(section?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toContain('%ROOT%privacy.html');
+  });
+});
