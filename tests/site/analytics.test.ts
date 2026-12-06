@@ -37,3 +37,9 @@ describe('website visit counting', () => {
     expect(readFileSync('src/site/privacy.html', 'utf8')).toMatch(/This website \(not the extension\) counts visits with Cloudflare Web Analytics, which sets no cookies/);
   });
 });
+
+it('the extension shares the counted go/share.html link', async () => {
+  const { SHARE_URL } = await import('../../src/ui/shareLinks');
+  expect(SHARE_URL).toBe('https://yokiwa.github.io/dueboard/go/share.html');
+  expect(CHANNELS).toContain('share');
+});
