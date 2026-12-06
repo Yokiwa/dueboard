@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ArrowLeft, ArrowUpRight } from '@phosphor-icons/react';
 import { BrandMark } from '../../ui/components/BrandMark';
@@ -10,6 +10,9 @@ import { grantedPlatforms } from '../../core/permissions';
 import { useGranted } from '../../ui/hooks/useGranted';
 import { secondaryBtn } from '../../ui/forms';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
+import { SHARE_URL, STORE_REVIEWS_URL } from '../../ui/shareLinks';
+import { copyShareLink } from '../../ui/components/ShareNudge';
+import { IS_FIREFOX } from '../../core/env';
 import { field, label } from '../../ui/forms';
 import { useStore } from '../../ui/hooks/useStore';
 import { useT } from '../../ui/i18n';
@@ -28,6 +31,7 @@ const themes: { id: DashboardTheme; label: string; description: string }[] = [
 ];
 
 function Body({ store }: { store: StoreShape }) {
+  const [shared, setShared] = useState<boolean | null>(null);
   const t = useT();
   const id = useId();
   // All courses, including hidden ones, with their current colors.
@@ -145,6 +149,15 @@ function Body({ store }: { store: StoreShape }) {
               {t('settings.diagnostics')}
               <ArrowUpRight aria-hidden="true" size={14} weight="bold" />
             </a>
+            {!IS_FIREFOX && (
+              <a href={STORE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className={textLink}>
+                {t('settings.rate')}
+                <ArrowUpRight aria-hidden="true" size={14} weight="bold" />
+              </a>
+            )}
+            <button type="button" className={`${textLink} cursor-pointer border-0 bg-transparent p-0`} onClick={() => void copyShareLink().then((ok) => setShared(ok))}>
+              {shared === true ? t('share.copied') : shared === false ? t('share.copyFailed', { url: SHARE_URL }) : t('settings.share')}
+            </button>
           </div>
           <p className={hint}>{t('settings.privacy')}</p>
           <p className={hint}>{t('settings.version', { v: browser.runtime.getManifest().version })}</p>
