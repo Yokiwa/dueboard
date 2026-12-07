@@ -107,7 +107,7 @@ describe('TodoView', () => {
 
   it('empty state', () => {
     renderIn('en', <TodoView dashboard={dash({})} now={NOW} />);
-    expect(screen.getByText('Nothing to do. Enjoy the break.')).toBeTruthy();
+    expect(screen.getByText('No assignments to do.')).toBeTruthy();
   });
 
   it('Add assignment button opens the manual item form', () => {

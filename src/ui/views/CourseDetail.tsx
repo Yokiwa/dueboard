@@ -44,6 +44,7 @@ export interface CourseDetailProps {
 export function CourseDetail({ course, items, links, now, suggestions = [], syllabusUnreadable = false, onClose }: CourseDetailProps) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
+  const origin = useRef<{ x: number; y: number }>(undefined);
   const titleId = `detail-${course.id}`;
   const [adding, setAdding] = useState<'item' | 'link' | null>(null);
   const markDone = useMarkDone();
@@ -53,12 +54,22 @@ export function CourseDetail({ course, items, links, now, suggestions = [], syll
   useEffect(() => {
     const dlg = ref.current;
     if (!dlg || dlg.open) return;
+    origin.current = { x: window.scrollX, y: window.scrollY };
     try {
       dlg.showModal();
     } catch {
       dlg.setAttribute('open', '');
     }
   }, []);
+
+  const dismiss = () => {
+    if (ref.current?.open) ref.current.close?.();
+    const point = origin.current;
+    if (point && (window.scrollX !== point.x || window.scrollY !== point.y)) {
+      window.scrollTo({ left: point.x, top: point.y, behavior: 'instant' });
+    }
+    onClose();
+  };
 
   return (
     <dialog
@@ -67,13 +78,16 @@ export function CourseDetail({ course, items, links, now, suggestions = [], syll
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        dismiss();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          dismiss();
+        }
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose(); // click on the backdrop
+        if (e.target === ref.current) dismiss(); // click on the backdrop
       }}
       className="db-rise m-auto w-[min(640px,calc(100vw-32px))] max-h-[85vh] overflow-auto rounded-2xl border border-db-border bg-db-surface p-0 text-db-text shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm"
     >
@@ -82,7 +96,7 @@ export function CourseDetail({ course, items, links, now, suggestions = [], syll
           <h2 id={titleId} className="m-0 heading-6">
             {displayName(course) ? `${course.code} · ${displayName(course)}` : course.code}
           </h2>
-          <button type="button" onClick={onClose} aria-label={t('detail.close')} className={iconBtn}>
+          <button type="button" onClick={dismiss} aria-label={t('detail.close')} className={iconBtn}>
             <X aria-hidden="true" size={16} weight="bold" />
           </button>
         </div>

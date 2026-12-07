@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { dueCounts, type DueRange } from '../../core/dashboard';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { Onboarding } from '../../ui/components/Onboarding';
+import { DashboardPanel } from '../../ui/components/DashboardPanel';
 import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
@@ -70,26 +71,15 @@ export function App() {
   const now = useNow(1000);
   const [view, setView] = useView();
   // The list behind a count tile, shown in place of the current view until closed or another tab is picked.
+  const alignPanel = useRef(false);
   const [dueList, setDueList] = useState<DueRange | null>(null);
   const granted = useGranted();
   const progress = useVisitProgress();
   const selectedTheme = store?.settings.theme ?? 'automatic';
   const activeTheme = displayedTheme(selectedTheme, now);
   useEffect(() => {
-    const applyTheme = () => {
-      document.body.dataset.theme = activeTheme;
-      document.body.dataset.themeMode = selectedTheme;
-    };
-    const transitionDocument = document as Document & {
-      startViewTransition?: (update: () => void) => { finished: Promise<unknown> };
-    };
-    if (document.body.dataset.theme && document.body.dataset.theme !== activeTheme && transitionDocument.startViewTransition) {
-      document.documentElement.classList.add('theme-transitioning');
-      const transition = transitionDocument.startViewTransition(applyTheme);
-      void transition.finished.finally(() => document.documentElement.classList.remove('theme-transitioning'));
-    } else {
-      applyTheme();
-    }
+    document.body.dataset.theme = activeTheme;
+    document.body.dataset.themeMode = selectedTheme;
   }, [activeTheme, selectedTheme]);
   const onboarding = !store || Object.keys(store.snapshots).length === 0;
   // Back from signing in (?start=1) to the dashboard rather than the first-run guide: read the courses at once.
@@ -116,21 +106,16 @@ export function App() {
 
   const counts = dueCounts(dashboard.items, now);
   const nextCourse = dashboard.courses.find((c) => c.id === dashboard.nextDue?.courseId);
-  const transition = (update: () => void) => {
-    const transitionDocument = document as Document & { startViewTransition?: (update: () => void) => unknown };
-    if (transitionDocument.startViewTransition) transitionDocument.startViewTransition(update);
-    else update();
-  };
   const changeView = (next: View) => {
     if (next === view && !dueList) return;
-    transition(() => {
-      setDueList(null);
-      setView(next);
-    });
+    alignPanel.current = true;
+    setDueList(null);
+    setView(next);
   };
   const openDueList = (range: DueRange | null) => {
     if (range === dueList) return;
-    transition(() => setDueList(range));
+    alignPanel.current = true;
+    setDueList(range);
   };
   return (
     <DoneToastProvider>
@@ -162,11 +147,11 @@ export function App() {
             {dueList ? t(dueList === 'within48' ? 'soon.title48' : 'soon.titleWeek') : t(VIEW_LABEL[view])}
           </h2>
           {dueList ? (
-            <div key="due-soon" className="dashboard-view-content" data-view="due-soon">
+            <DashboardPanel key="due-soon" view="due-soon" align={alignPanel.current}>
               <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={openDueList} onBack={() => openDueList(null)} backLabel={t(VIEW_LABEL[view])} />
-            </div>
+            </DashboardPanel>
           ) : (
-            <div key={view} className="dashboard-view-content" data-view={view}>
+            <DashboardPanel key={view} view={view} align={alignPanel.current}>
               <ViewBody
                 view={view}
                 dashboard={dashboard}
@@ -175,7 +160,7 @@ export function App() {
                 syllabus={{ suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) }}
                 completed={store.settings.completed}
               />
-            </div>
+            </DashboardPanel>
           )}
         </section>
       </AppShell>

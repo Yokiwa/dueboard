@@ -44,7 +44,7 @@ describe('popup', () => {
   it('empty state still offers the full dashboard', async () => {
     render(<PopupApp />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Open full dashboard' })).toBeTruthy());
-    expect(screen.getByText('Nothing to do. Enjoy the break.')).toBeTruthy();
+    expect(screen.getByText('No assignments to do.')).toBeTruthy();
   });
 
   it('uses the saved dashboard theme', async () => {
