@@ -45,3 +45,11 @@ describe('settingsAfterUpdate', () => {
     expect(settingsAfterUpdate({ visits: 'manual', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true }, '1.3.0')).toEqual({ visits: 'auto', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true });
   });
 });
+
+describe('uninstallUrl', () => {
+  it('opens the goodbye page with the version only', async () => {
+    const { uninstallUrl } = await import('../../src/background/install');
+    expect(uninstallUrl('1.7.6')).toBe('https://yokiwa.github.io/dueboard/goodbye.html?v=1.7.6');
+    expect(uninstallUrl('dev build')).toBe('https://yokiwa.github.io/dueboard/goodbye.html');
+  });
+});
