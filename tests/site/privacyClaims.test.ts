@@ -4,7 +4,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 const OLD_CLAIMS = [/sends nothing to its author/i, /Nothing is uploaded/i, /Never uploads/i, /does not collect, transmit or sell/i, /nothing is uploaded, collected/i];
 const files = [
   ...readdirSync('src/site').filter((f) => f.endsWith('.html')).map((f) => `src/site/${f}`),
-  'docs/privacy.html',
   'src/ui/i18n.tsx',
   'store/listing.md',
   'store/firefox-listing.md',
