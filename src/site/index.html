@@ -10,71 +10,70 @@
   <!-- @include header -->
   <main id="content">
 
-    <section class="home-hero">
-      <div class="site-wrap home-hero-text">
-        <p class="site-eyebrow">For Purdue students on Brightspace</p>
-        <h1>Every deadline, one page.</h1>
-        <p class="site-lede">Brightspace, Gradescope, Pearson MyLab, WileyPLUS and the rest each keep their own list of due dates. DueBoard reads them for you and puts everything you owe on one page, with the next deadline on top.</p>
-        <div class="home-cta">
-          <a class="site-btn" href="https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji">Add to Chrome, it's free</a>
-          <a class="site-btn site-btn-secondary" href="#demo">Try the live demo</a>
-        </div>
-        <p class="home-meta">Version %DUEBOARD_VERSION% · Free · Open source · Chrome and Edge, Firefox coming soon · Currently for Purdue's Brightspace</p>
-      </div>
-      <div class="site-wrap home-hero-demo">
-        <div class="home-frame">
-          <div class="home-frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>Your dashboard, with sample courses</span></div>
-          <div data-demo="hero">
-            <img class="demo-fallback" src="./demo-fallback.png" width="1280" height="800" alt="The DueBoard dashboard: the next deadline with a live countdown, how many things are due this week, and course cards">
+    <section class="home-hero" aria-labelledby="home-heading">
+      <div class="site-wrap home-hero-layout">
+        <div class="home-hero-text">
+          <p class="site-eyebrow">For Purdue students on Brightspace</p>
+          <h1 id="home-heading">Every deadline, <span>one page.</span></h1>
+          <p class="site-lede">See what's due across Brightspace, Gradescope, Pearson MyLab and more, in the order you need to do it.</p>
+          <div class="home-cta">
+            <a class="site-btn" href="https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji">Add to Chrome <span aria-hidden="true">&#8599;</span></a>
+            <a class="home-text-link" href="#demo">Try the live demo <span aria-hidden="true">&#8595;</span></a>
           </div>
+          <p class="home-meta">Version %DUEBOARD_VERSION% · Free · Open source · Chrome and Edge, Firefox coming soon · Currently for Purdue's Brightspace</p>
+        </div>
+        <div class="home-hero-demo">
+          <div class="home-frame">
+            <div class="home-frame-bar"><span>DueBoard</span><span>Sample dashboard</span></div>
+            <div data-demo="hero">
+              <img class="demo-fallback" src="./demo-fallback.png" width="1280" height="800" alt="The DueBoard dashboard showing the next deadline, this week's work and upcoming assignments by course">
+            </div>
+          </div>
+          <a class="home-preview-note home-text-link" href="#how">From course tabs to one list <span aria-hidden="true">&#8595;</span></a>
         </div>
       </div>
     </section>
 
-    <section class="site-section home-problem reveal" aria-labelledby="problem-heading">
-      <div class="site-wrap home-split">
-        <div>
-          <p class="site-eyebrow">The problem</p>
-          <h2 id="problem-heading">Five courses. Six platforms. Six lists of due dates.</h2>
-          <p class="site-lede">Brightspace shows some deadlines. The homework lives on Gradescope, MyLab or WileyPLUS, and the exam dates are in a syllabus PDF. Checking all of them takes a dozen clicks, and the one you skip is the one that's due tonight.</p>
-        </div>
-        <div class="home-scatter" aria-hidden="true">
-          <span style="--x: 4%; --y: 6%">Brightspace</span>
-          <span style="--x: 52%; --y: 0%">Gradescope</span>
-          <span style="--x: 22%; --y: 28%">Pearson MyLab</span>
-          <span style="--x: 64%; --y: 30%">WileyPLUS</span>
-          <span style="--x: 0%; --y: 52%">Syllabus PDF</span>
-          <span style="--x: 8%; --y: 78%">Achieve</span>
-          <div class="home-scatter-card">
-            <small>Next deadline</small>
-            <strong>MA 26100 · Homework 11</strong>
-            <em>Tonight, 11:59 PM</em>
+    <section class="home-story" id="how" aria-labelledby="how-heading">
+      <div class="site-wrap home-story-heading">
+        <p class="site-eyebrow">How it works</p>
+        <h2 id="how-heading">From course tabs to one list.</h2>
+      </div>
+      <div class="site-wrap home-story-grid" data-scroll-story>
+        <div class="home-story-visual" data-story-visual aria-hidden="true">
+          <div class="home-ledger">
+            <div class="home-ledger-head"><span>DueBoard</span><span>Sample week</span></div>
+            <div class="home-ledger-field">
+              <span class="home-ledger-guide">Assignment <span>Due</span></span>
+              <div class="home-ledger-ticket" data-story-track style="--from-x: -7%; --from-y: 190%; --from-turn: -7deg; --via-x: 5%; --via-y: 20%">
+                <div><small>Brightspace</small><strong>Problem set 07</strong></div>
+                <span>Tue</span>
+              </div>
+              <div class="home-ledger-ticket" data-story-track style="--from-x: 9%; --from-y: 155%; --from-turn: 6deg; --via-x: -4%; --via-y: 5%">
+                <div><small>Gradescope</small><strong>Lab report</strong></div>
+                <span>Thu</span>
+              </div>
+              <div class="home-ledger-ticket" data-story-track style="--from-x: 6%; --from-y: -183%; --from-turn: 4deg; --via-x: 2%; --via-y: -19%">
+                <div><small>Pearson MyLab</small><strong>Calculus practice</strong></div>
+                <span>Fri</span>
+              </div>
+            </div>
+            <div class="home-ledger-foot"><span data-story-marker>Course tabs</span><span data-story-marker>Sync</span><span data-story-marker aria-current="step">Due this week</span></div>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="site-section home-how reveal" id="how" aria-labelledby="how-heading">
-      <div class="site-wrap">
-        <div class="site-section-head">
-          <p class="site-eyebrow">How it works</p>
-          <h2 id="how-heading">Set it up once. Then just look.</h2>
-        </div>
-        <ol class="home-steps">
-          <li class="site-card">
-            <span class="home-step-n">1</span>
-            <h3>Add DueBoard to your browser</h3>
-            <p>Free, for Chrome and Edge (Firefox is coming soon). There is no account to create.</p>
+        <ol class="home-story-steps">
+          <li data-story-step>
+            <h3>Due dates live in different places.</h3>
+            <p>One assignment is in Brightspace, another is in Gradescope, and exam dates might only be in a syllabus PDF.</p>
           </li>
-          <li class="site-card">
-            <span class="home-step-n">2</span>
-            <h3>Sign in to Brightspace, like always</h3>
-            <p>DueBoard uses the session already in your browser. It never sees your password.</p>
+          <li data-story-step>
+            <h3>Sign in the way you already do.</h3>
+            <p>Add DueBoard to Chrome or Edge, then sign in to Brightspace. The extension uses your browser session to read your courses. There's no DueBoard account to create.</p>
           </li>
-          <li class="site-card">
-            <span class="home-step-n">3</span>
-            <h3>See everything you owe</h3>
-            <p>Your courses, the platforms they use and every due date, kept up to date in the background every 30 minutes and when your browser opens.</p>
+          <li data-story-step>
+            <h3>See what to do next.</h3>
+            <p>DueBoard puts the next deadline at the top and checks for changes every 30 minutes and when your browser opens.</p>
+            <a class="home-text-link" href="#demo">Try it with sample courses <span aria-hidden="true">&#8595;</span></a>
           </li>
         </ol>
       </div>
@@ -84,8 +83,8 @@
       <div class="site-wrap">
         <div class="site-section-head">
           <p class="site-eyebrow">Live demo</p>
-          <h2 id="demo-heading">Try it right here.</h2>
-          <p class="site-lede">This is the real dashboard with four made-up courses. Switch to the calendar or the to-do list, tick something off, change the theme. Nothing is saved.</p>
+          <h2 id="demo-heading">Try a week in DueBoard.</h2>
+          <p class="site-lede">Open the calendar, check off an assignment, or see what you owe next. The demo uses four sample courses and resets when you reload.</p>
         </div>
         <div data-demo="section">
           <img class="demo-fallback" src="./demo-fallback.png" width="1280" height="800" loading="lazy" alt="The DueBoard dashboard with sample courses: course cards, each with what's due next">
@@ -94,11 +93,11 @@
       </div>
     </section>
 
-    <section class="site-section home-features reveal" id="features" aria-labelledby="features-heading">
+    <section class="site-section home-features" id="features" aria-labelledby="features-heading">
       <div class="site-wrap">
         <div class="site-section-head">
           <p class="site-eyebrow">What it does</p>
-          <h2 id="features-heading">Built for the week you actually have.</h2>
+          <h2 id="features-heading">What you can do with your week.</h2>
         </div>
         <div class="home-feature-grid">
           <article class="site-card">
@@ -122,8 +121,8 @@
             <p>Exams and due dates written in a syllabus show up as suggestions. Add the real ones with one click.</p>
           </article>
           <article class="site-card home-themes-card">
-            <h3>A theme for every hour</h3>
-            <p>Four study themes that follow the time of day. Pick one to try it on this page:</p>
+            <h3>Pick a study theme</h3>
+            <p>Try one here or let DueBoard switch themes with the time of day.</p>
             <div class="home-theme-picks">
               <button type="button" data-theme-pick="morning-dew" aria-pressed="false"><i style="--c: #9fd3c3"></i>Morning Dew</button>
               <button type="button" data-theme-pick="noon-cafe" aria-pressed="false"><i style="--c: #e2b58e"></i>Noon Cafe</button>
@@ -136,7 +135,7 @@
       </div>
     </section>
 
-    <section class="site-section home-platforms reveal" id="platforms" aria-labelledby="platforms-heading">
+    <section class="site-section home-platforms" id="platforms" aria-labelledby="platforms-heading">
       <div class="site-wrap">
         <div class="site-section-head">
           <p class="site-eyebrow">Platforms</p>
@@ -157,10 +156,12 @@
             <ul class="home-chips">
               <li>WileyPLUS</li><li>Macmillan Achieve</li>
             </ul>
-            <p class="home-tier-note">Same reader, tested on sample pages only so far:</p>
-            <ul class="home-chips home-chips-quiet">
-              <li>ALEKS</li><li>Norton InQuizitive &amp; Smartwork</li><li>WebAssign</li><li>McGraw-Hill Connect</li><li>Cengage MindTap &amp; OWL</li><li>zyBooks</li><li>Top Hat</li><li>Perusall</li><li>Packback</li><li>and more</li>
-            </ul>
+            <details class="home-platform-disclosure">
+              <summary>Tested on sample pages</summary>
+              <ul class="home-chips home-chips-quiet">
+                <li>ALEKS</li><li>Norton InQuizitive &amp; Smartwork</li><li>WebAssign</li><li>McGraw-Hill Connect</li><li>Cengage MindTap &amp; OWL</li><li>zyBooks</li><li>Top Hat</li><li>Perusall</li><li>Packback</li><li>and more</li>
+              </ul>
+            </details>
           </div>
           <div class="site-card">
             <h3>Shortcuts on each course</h3>
@@ -174,7 +175,7 @@
       </div>
     </section>
 
-    <section class="site-section home-trust reveal" id="trust" aria-labelledby="trust-heading">
+    <section class="site-section home-trust" id="trust" aria-labelledby="trust-heading">
       <div class="site-wrap home-trust-inner">
         <div>
           <p class="site-eyebrow">Trust</p>
@@ -195,7 +196,7 @@
       </div>
     </section>
 
-    <section class="site-section home-faq reveal" id="faq" aria-labelledby="faq-heading">
+    <section class="site-section home-faq" id="faq" aria-labelledby="faq-heading">
       <div class="site-wrap home-faq-inner">
         <div class="site-section-head">
           <p class="site-eyebrow">Questions</p>
@@ -232,13 +233,13 @@
           </details>
           <details>
             <summary>What happens when I uninstall it?</summary>
-            <p>Its data is deleted with it. Nothing is left anywhere else, because nothing was ever sent anywhere. Your browser then opens a short page that asks, if you like, what didn't work.</p>
+            <p>Uninstalling deletes DueBoard&#39;s local data. Your browser opens an optional feedback page. If you choose to send a report, it is stored separately.</p>
           </details>
         </div>
       </div>
     </section>
 
-    <section class="site-section home-final reveal" aria-labelledby="final-heading">
+    <section class="site-section home-final" aria-labelledby="final-heading">
       <div class="site-wrap">
         <div class="home-final-card">
           <h2 id="final-heading">See your whole week in one place.</h2>
