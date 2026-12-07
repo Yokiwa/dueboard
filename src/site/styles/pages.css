@@ -33,6 +33,29 @@
   margin: 48px 0 10px;
   font-size: 26px;
 }
+/* The install permission prompt, explained: a quiet card under the store button. */
+.permissions {
+  margin: 28px 0 0;
+  padding: 20px 24px 8px;
+  border: 1px solid var(--theme-line);
+  border-radius: 14px;
+}
+.permissions h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.permissions p,
+.permissions ul {
+  margin: 0 0 12px;
+}
+.permissions ul {
+  padding-left: 22px;
+  list-style: disc;
+}
+.permissions li + li {
+  margin-top: 6px;
+}
 .steps {
   margin: 24px 0 0;
   padding: 0;
@@ -247,4 +270,81 @@
 }
 .changelog-release {
   overflow-wrap: anywhere;
+}
+
+/* The website's own forms (school.html, goodbye.html). */
+.site-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 8px 0 24px;
+}
+.site-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.site-form .optional {
+  color: var(--site-muted);
+  font-weight: 400;
+}
+.site-form input[type='text'],
+.site-form input[type='email'],
+.site-form select,
+.site-form textarea {
+  width: 100%;
+  border: 1px solid var(--theme-line);
+  border-radius: 12px;
+  background: var(--theme-surface);
+  color: var(--theme-ink);
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+}
+.site-form input:focus-visible,
+.site-form select:focus-visible,
+.site-form textarea:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+}
+.site-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.site-form legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.site-form .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+.site-form .site-btn {
+  align-self: flex-start;
+}
+.site-form-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.site-form-status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--site-muted);
+}
+.site-form-done {
+  margin: 8px 0 24px;
+  padding: 18px 22px;
+  border: 1px solid var(--theme-line);
+  border-radius: 14px;
+  font-weight: 600;
 }

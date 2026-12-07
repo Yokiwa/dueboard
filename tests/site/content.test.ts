@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
-const pages = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html'];
+const pages = ['index.html', 'demo/index.html', 'install.html', 'privacy.html', 'changelog/index.html', '404.html', 'school.html', 'goodbye.html'];
 
 const html = (p: string) => readFileSync(`src/site/${p}`, 'utf8');
 const doc = (p: string) => new DOMParser().parseFromString(html(p), 'text/html');
@@ -53,7 +53,7 @@ describe('home page', () => {
   });
 
   it('shows the current version from package.json', () => {
-    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome, Edge and Firefox · Currently for Purdue's Brightspace");
+    expect(text('index.html')).toContain("Version %DUEBOARD_VERSION% · Free · Open source · Chrome and Edge, Firefox coming soon · Currently for Purdue's Brightspace");
   });
 
   it('links to the store, the demo, install and privacy', () => {
@@ -85,7 +85,55 @@ describe('home page', () => {
     for (const el of islands) expect(el.querySelector('img[alt]')).not.toBeNull();
   });
 
-  it('invites students from other schools without a form', () => {
-    expect(hrefs).toContain('https://github.com/Yokiwa/dueboard/issues');
+  it('invites students from other schools to the school request page', () => {
+    expect(hrefs).toContain('%ROOT%school.html');
+  });
+});
+
+describe('install page', () => {
+  const d = doc('install.html');
+
+  it('explains the permission Chrome asks for at install', () => {
+    const section = d.getElementById('permissions');
+    expect(section?.querySelector('h2')?.textContent).toBe('What Chrome asks when you add it');
+    expect(section?.textContent).toContain('Read and change your data on a number of websites');
+    expect(section?.textContent).toMatch(/never sees your password/);
+    expect([...(section?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toContain('%ROOT%privacy.html');
+  });
+});
+
+describe('school request page', () => {
+  const d = doc('school.html');
+
+  it('has the form the site script wires up, with a hidden bot field', () => {
+    const form = d.querySelector('form[data-site-form="school"]');
+    expect(form).not.toBeNull();
+    expect(form?.querySelector('input[name="school"][required]')).not.toBeNull();
+    expect(form?.querySelector('.site-form-trap input[name="website"]')?.getAttribute('tabindex')).toBe('-1');
+    expect([...d.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toContain('%ROOT%privacy.html#site-forms');
+  });
+
+  it('is linked from the home page FAQ and the footer', () => {
+    expect(html('index.html')).toContain('<a href="%ROOT%school.html">tell us yours</a>');
+    expect(readFileSync('src/site/partials/footer.html', 'utf8')).toContain('<a href="%ROOT%school.html">Request your school</a>');
+    expect(html('privacy.html')).toContain('<h2 id="site-forms">');
+  });
+});
+
+describe('goodbye page (after removing DueBoard)', () => {
+  const d = doc('goodbye.html');
+
+  it('has the uninstall form with every reason the Worker accepts, and is kept out of search', async () => {
+    const { UNINSTALL_REASONS } = await import('../../src/feedback/sitePayload');
+    const form = d.querySelector('form[data-site-form="uninstall"]');
+    expect([...(form?.querySelectorAll('input[name="reasons"]') ?? [])].map((i) => i.getAttribute('value'))).toEqual([...UNINSTALL_REASONS]);
+    expect(form?.querySelector('.site-form-trap input[name="website"]')).not.toBeNull();
+    expect(d.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+  });
+
+  it('is the page the extension opens on removal', async () => {
+    const { GOODBYE_PAGE } = await import('../../src/background/install');
+    expect(GOODBYE_PAGE).toBe('https://yokiwa.github.io/dueboard/goodbye.html');
+    expect(html('privacy.html')).toMatch(/When you remove DueBoard, your browser opens a page on this website/);
   });
 });

@@ -1,11 +1,12 @@
-import { CalendarBlank, ListChecks, SquaresFour, type Icon } from '@phosphor-icons/react';
+import { CalendarBlank, GraduationCap, ListChecks, SquaresFour, type Icon } from '@phosphor-icons/react';
 import { useT, type MessageKey } from '../i18n';
 
-export type View = 'courses' | 'calendar' | 'todo';
+export type View = 'courses' | 'calendar' | 'todo' | 'grades';
 const VIEWS: [View, MessageKey, Icon][] = [
   ['courses', 'tabs.courses', SquaresFour],
   ['calendar', 'tabs.calendar', CalendarBlank],
   ['todo', 'tabs.todo', ListChecks],
+  ['grades', 'tabs.grades', GraduationCap],
 ];
 
 export function ViewTabs({ view, onChange }: { view: View; onChange(v: View): void }) {

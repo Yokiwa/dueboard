@@ -4,9 +4,9 @@ import { FINDER_FILE, stripUrl, type VisitMessage } from './messages';
 import { launchTargetHost, SIGN_IN, type Landing, type VisitApi } from './runner';
 import { installOpenHere } from './frame/openHere';
 import { sessionDone } from './hosts';
+import { BRIGHTSPACE_HOST, SCHOOL } from '../schools';
 
-const BASE = 'https://purdue.brightspace.com';
-const BRIGHTSPACE_HOST = new URL(BASE).hostname;
+const BASE = SCHOOL.brightspace;
 
 /** The tab visits run in; messages from any other tab are ignored. */
 let visitTab: number | null = null;

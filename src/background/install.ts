@@ -33,3 +33,11 @@ export async function handleInstalled(reason: string, deps: InstallDeps): Promis
   if (reason === 'install') await deps.openDashboard();
   await deps.sync();
 }
+
+/** The website page that opens after DueBoard is removed: an optional, short "why?" form (src/site/goodbye.html). */
+export const GOODBYE_PAGE = 'https://yokiwa.github.io/dueboard/goodbye.html';
+
+/** The page's address for this version. It carries the version only: nothing about the student or their courses. */
+export function uninstallUrl(version: string): string {
+  return /^\d+(\.\d+){0,3}$/.test(version) ? `${GOODBYE_PAGE}?v=${version}` : GOODBYE_PAGE;
+}
