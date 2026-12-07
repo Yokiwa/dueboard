@@ -19,6 +19,10 @@ describe('Chrome Web Store host permission justification', () => {
       expect(short, host).toContain(`${host}:`);
     }
     expect(short).toContain('Optional https://*/*');
+    for (const host of ['login.purdue.edu', 'idp.purdue.edu', 'sso.purdue.edu', 'casprod.pfw.edu']) {
+      expect(origins).toContain(`https://${host}/*`);
+      expect(short).toContain(host);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BRIGHTSPACE_HOST, BRIGHTSPACE_ORIGIN, SCHOOL } from '../../src/schools';
-import { hostPermissions } from '../../src/core/platformRegistry';
+import { frameReaderOrigins, hostPermissions } from '../../src/core/platformRegistry';
 import { brightspaceSsoLaunch, brightspaceSsoProvider, isBrightspaceSsoProvider } from '../../src/core/brightspaceSso';
 import { IDENTITY_HOSTS, isSignInUrl } from '../../src/core/signIn';
 import { BS_BASE } from '../../src/core/links';
@@ -20,11 +20,17 @@ describe('school config', () => {
     expect(new URL(SCHOOL.brightspace).origin).toBe(SCHOOL.brightspace);
   });
 
-  it('asks for the same sites at install as before the school config', () => {
-    const perms = hostPermissions();
-    expect(perms[0]).toBe('https://purdue.brightspace.com/*');
-    expect(perms.at(-1)).toBe('https://timetable.mypurdue.purdue.edu/*');
-    expect(perms.filter((p) => p.includes('purdue'))).toEqual(['https://purdue.brightspace.com/*', 'https://timetable.mypurdue.purdue.edu/*']);
+  it('keeps the configured reader hosts and adds only the exact campus SSO hosts', () => {
+    const readers = frameReaderOrigins();
+    expect(readers[0]).toBe('https://purdue.brightspace.com/*');
+    expect(readers.at(-1)).toBe('https://timetable.mypurdue.purdue.edu/*');
+    expect(hostPermissions()).toEqual([
+      ...readers,
+      'https://login.purdue.edu/*',
+      'https://idp.purdue.edu/*',
+      'https://sso.purdue.edu/*',
+      'https://casprod.pfw.edu/*',
+    ]);
   });
 
   it('reads the class schedule from the school timetable host', () => {

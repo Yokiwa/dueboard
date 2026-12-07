@@ -1,7 +1,7 @@
 import { BRIGHTSPACE_HOST, SIGN_IN } from '../visits/hosts';
 import { relevantSources } from '../core/platforms';
 import type { StoreShape } from '../core/types';
-import { brightspaceLoginPage, isBrightspaceSsoProvider } from '../core/brightspaceSso';
+import { brightspaceLoginPage, brightspaceSsoProvider, isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import type { Sender } from './router';
 
 const HOME = `https://${BRIGHTSPACE_HOST}/d2l/home`;
@@ -10,6 +10,19 @@ const HOME = `https://${BRIGHTSPACE_HOST}/d2l/home`;
 export async function rememberBrightspaceSso(provider: unknown, sender: Sender | undefined, save: (patch: Partial<StoreShape>) => Promise<void>): Promise<boolean> {
   if (!isBrightspaceSsoProvider(provider) || !brightspaceLoginPage(sender?.url) || sender?.frameId !== 0 || !Number.isInteger(sender.tab?.id)) return false;
   if (sender.origin && sender.origin !== `https://${BRIGHTSPACE_HOST}`) return false;
+  await save({ brightspaceSso: provider });
+  return true;
+}
+
+/** Capture the actual public campus navigation even when the page hides its link or unloads before messaging. */
+export async function rememberBrightspaceSsoNavigation(
+  details: { url: string; frameId: number; tabId: number },
+  save: (patch: Partial<StoreShape>) => Promise<void>,
+): Promise<boolean> {
+  if (details.frameId !== 0 || !Number.isInteger(details.tabId) || details.tabId < 0) return false;
+  const provider = brightspaceSsoProvider(details.url);
+  if (!provider) return false;
+  // Persist only the provider enum, never the URL, SAML payloads, credentials, or authentication status.
   await save({ brightspaceSso: provider });
   return true;
 }
