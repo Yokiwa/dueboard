@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head -->
+  <title>Bring DueBoard to your school</title>
+  <meta name="description" content="DueBoard works with Purdue's Brightspace today. Tell us your school and its learning system, and we'll know where to go next.">
+</head>
+<body class="dueboard-themed site">
+  <!-- @include theme-boot -->
+  <!-- @include header -->
+  <div class="site-wrap">
+    <main id="content" class="guide">
+      <h1>Bring DueBoard to your school</h1>
+      <p class="lede">DueBoard reads Purdue's Brightspace today. Tell us where you study, and the schools with the most requests come next. It takes ten seconds.</p>
+
+      <form class="site-form" data-site-form="school" data-thanks="Thank you. Your school is on the list." novalidate>
+        <label>
+          <span>Your school</span>
+          <input name="school" type="text" required minlength="2" maxlength="120" autocomplete="organization" placeholder="e.g. Indiana University">
+        </label>
+        <label>
+          <span>Where your courses live <span class="optional">(if you know)</span></span>
+          <select name="lms">
+            <option value="not-sure">Not sure</option>
+            <option value="canvas">Canvas</option>
+            <option value="brightspace">Brightspace (D2L)</option>
+            <option value="blackboard">Blackboard</option>
+            <option value="moodle">Moodle</option>
+            <option value="other">Something else</option>
+          </select>
+        </label>
+        <label>
+          <span>Email <span class="optional">(optional, only to tell you when it works there)</span></span>
+          <input name="email" type="email" maxlength="254" autocomplete="email">
+        </label>
+        <label>
+          <span>Anything else <span class="optional">(optional)</span></span>
+          <textarea name="message" rows="3" maxlength="2000" placeholder="Homework platforms your courses use, for example"></textarea>
+        </label>
+        <!-- Hidden from people; bots fill it in. -->
+        <label class="site-form-trap" aria-hidden="true">Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        <button class="site-btn" type="submit">Send</button>
+        <p class="site-form-status" role="status" data-form-status></p>
+      </form>
+
+      <p class="tip">We keep only what you type here, privately, to decide which school to support next. Your email is used once, to tell you, and never shared. See the <a href="%ROOT%privacy.html#site-forms">privacy policy</a>.</p>
+    </main>
+  </div>
+  <!-- @include footer -->
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

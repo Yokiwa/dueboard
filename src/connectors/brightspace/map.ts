@@ -3,6 +3,7 @@ import { formatPoints } from '../../core/scoreText';
 import type { CourseGradebook, GradeRow } from '../../core/grades';
 import type { RawCourse, RawItem, RawLink, RawMeeting, Score } from '../../core/types';
 import type { CalendarEvent, DropboxFolder, Enrollment, GradeValue, Quiz, Toc, TocModule } from './api';
+import { SCHOOL } from '../../schools';
 
 const DAY = 86_400_000;
 
@@ -189,7 +190,7 @@ export function toEventItem(ev: CalendarEvent, base: string): RawItem | null {
   };
 }
 
-export function tocLinks(toc: Toc, ou: string, base = 'https://purdue.brightspace.com'): RawLink[] {
+export function tocLinks(toc: Toc, ou: string, base: string = SCHOOL.brightspace): RawLink[] {
   const out: RawLink[] = [];
   const walk = (m: TocModule) => {
     for (const t of m.Topics ?? []) {

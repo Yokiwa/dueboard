@@ -13,3 +13,8 @@ if (story) mountScrollStory(story);
 if (document.querySelector('[data-demo]')) {
   void import('./demo/mount').then((m) => m.mountIslands());
 }
+
+// The website's own forms (school requests, the page after removing DueBoard).
+if (document.querySelector('form[data-site-form]')) {
+  void import('./lib/siteForm').then((m) => m.initSiteForms());
+}

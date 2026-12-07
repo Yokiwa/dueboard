@@ -1,4 +1,5 @@
 import type { LinkCategory } from './types';
+import { BRIGHTSPACE_ORIGIN, SCHOOL } from '../schools';
 
 /**
  * How DueBoard gets due dates from a platform:
@@ -108,7 +109,7 @@ export function originPatterns(def: PlatformDef): string[] {
 }
 
 /** Purdue's Timetabling (MyPurdue's class schedule), read in the background for the calendar (schedule/feed.ts). */
-export const TIMETABLE_ORIGIN = 'https://timetable.mypurdue.purdue.edu/*';
+export const TIMETABLE_ORIGIN = `https://${SCHOOL.timetableHost}/*`;
 
 /** The manifest's host_permissions: the platform sites (manifestOrigins), then Purdue's Timetabling. Build-time safe. */
 export function hostPermissions(): string[] {
@@ -126,5 +127,5 @@ export function frameReaderOrigins(): string[] {
 /** Brightspace, then every site of a platform DueBoard reads (also where its page scripts run). Build-time safe. */
 export function manifestOrigins(): string[] {
   const origins = new Set(PLATFORMS.filter((x) => x.reader !== 'none').flatMap(originPatterns));
-  return ['https://purdue.brightspace.com/*', ...[...origins].sort()];
+  return [BRIGHTSPACE_ORIGIN, ...[...origins].sort()];
 }

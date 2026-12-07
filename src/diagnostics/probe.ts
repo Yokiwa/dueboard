@@ -1,6 +1,7 @@
 import { scrubHtml, scrubJson } from './scrub';
 
-export const BS_BASE = 'https://purdue.brightspace.com';
+export { BS_BASE } from '../core/links';
+import { BS_BASE } from '../core/links';
 export const GS_BASE = 'https://www.gradescope.com';
 
 export interface ProbeResult {

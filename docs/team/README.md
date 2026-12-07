@@ -18,6 +18,7 @@ dueboard/
 │   ├── entrypoints/         ← page entry points: dashboard, popup (toolbar), options (settings), feedback
 │   ├── core/                ← core logic: time, due dates, merge rules
 │   ├── connectors/          ← code that reads Brightspace / Gradescope / Pearson
+│   ├── schools/             ← per-school settings (Brightspace address, campus sign-in, class schedule site); Purdue only for now
 │   ├── background/ sync/ syllabus/ capture/ storage/ diagnostics/   ← background sync and more
 │   ├── feedback/            ← the feedback form's read report, payload and sending
 │   ├── feedback-worker/     ← Cloudflare Worker that files feedback as private GitHub issues (deployed separately, not in the extension)
