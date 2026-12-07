@@ -7,11 +7,13 @@ import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../ui/config';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
+import { ShareNudge } from '../../ui/components/ShareNudge';
 import { BRIGHTSPACE_LOGIN_URL, connectionIssues, SourceBanners } from '../../ui/components/SourceBanners';
 import { sendToBackground } from '../../ui/messaging';
 import { PlatformAccess } from '../../ui/components/PermissionBanner';
 import { SiteAccessBanner } from '../../ui/components/SiteAccessBanner';
 import { useGranted } from '../../ui/hooks/useGranted';
+import { missingRequired } from '../../core/permissions';
 import { useVisitProgress } from '../../ui/hooks/useVisitProgress';
 import { StatTiles } from '../../ui/components/StatTiles';
 import { WeekLoad } from '../../ui/components/WeekLoad';
@@ -25,6 +27,7 @@ import { CoursesView } from '../../ui/views/CoursesView';
 import { CalendarView } from '../../ui/views/CalendarView';
 import { TodoView } from '../../ui/views/TodoView';
 import { DueSoonView } from '../../ui/views/DueSoonView';
+import { GradesView } from '../../ui/views/GradesView';
 import type { Dashboard } from '../../core/dashboard';
 import { syllabusSuggestions, unreadableSyllabi } from '../../core/syllabusSuggestions';
 import type { SyllabusView } from '../../ui/components/SyllabusSuggestions';
@@ -36,6 +39,7 @@ const VIEW_LABEL: Record<View, MessageKey> = {
   courses: 'tabs.courses',
   calendar: 'tabs.calendar',
   todo: 'tabs.todo',
+  grades: 'tabs.grades',
 };
 
 /**
@@ -53,7 +57,8 @@ export function lastSynced(store: StoreShape): string | null {
   return times[0] ?? null;
 }
 
-function ViewBody({ view, dashboard, now, syllabus, completed }: { view: View; dashboard: Dashboard; now: Date; syllabus: SyllabusView; completed: CompletedPlacement }) {
+function ViewBody({ view, dashboard, store, now, syllabus, completed }: { view: View; dashboard: Dashboard; store: StoreShape; now: Date; syllabus: SyllabusView; completed: CompletedPlacement }) {
+  if (view === 'grades') return <GradesView dashboard={dashboard} store={store} now={now} />;
   if (view === 'courses') return <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={completed} />;
   if (view === 'calendar') return <CalendarView dashboard={dashboard} now={now} />;
   return <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />;
@@ -146,6 +151,7 @@ export function App() {
         {granted && <SiteAccessBanner granted={granted} />}
         <SourceBanners store={store} now={now} busy={syncing || progress !== null} onBrightspaceSignIn={signInBrightspace} />
         {granted && <PlatformAccess store={store} granted={granted} now={now} />}
+        <ShareNudge now={now} healthy={connectionIssues(store).length === 0 && (!granted || missingRequired(granted).length === 0)} />
         <section aria-label={t('stats.label')} className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
           <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
           <StatTiles within48={counts.within48} week={counts.week} open={dueList} onOpen={openDueList} />
@@ -164,6 +170,7 @@ export function App() {
               <ViewBody
                 view={view}
                 dashboard={dashboard}
+                store={store}
                 now={now}
                 syllabus={{ suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) }}
                 completed={store.settings.completed}

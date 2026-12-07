@@ -2,7 +2,7 @@ import { foldSnapshots, itemState, termStart as courseStart } from './completion
 import { platformById } from './platformRegistry';
 import { findDueMatches } from './dueText';
 import { extractCourseCode, isNonHomeworkTitle, normalizeTitle, stripDueSuffix } from './courseCode';
-import { classifyLink } from './links';
+import { BS_BASE, classifyLink } from './links';
 import { mergeMeetings, scheduleMeetings } from '../schedule/meetings';
 import type {
   Course,
@@ -100,7 +100,7 @@ function buildCourses(input: DashboardInput) {
   for (const l of snapshots.brightspace?.links ?? []) {
     const cid = alias.get(courseId('brightspace', l.sourceCourseId));
     if (cid && !pearsonLaunch.has(cid) && classifyLink(l.title, l.url)?.label === 'Pearson') {
-      pearsonLaunch.set(cid, new URL(l.url, 'https://purdue.brightspace.com').href);
+      pearsonLaunch.set(cid, new URL(l.url, BS_BASE).href);
     }
   }
   for (const c of snapshots.pearson?.courses ?? []) {
@@ -260,8 +260,8 @@ function buildLinks(input: DashboardInput, courses: Course[], alias: Map<string,
   const gsLaunch = new Map<string, string>();
   for (const r of input.snapshots.brightspace?.links ?? []) {
     const cid = alias.get(courseId('brightspace', r.sourceCourseId));
-    const url = new URL(r.url, 'https://purdue.brightspace.com');
-    if (cid && !gsLaunch.has(cid) && url.origin === 'https://purdue.brightspace.com' && classifyLink(r.title, r.url)?.label === 'Gradescope') {
+    const url = new URL(r.url, BS_BASE);
+    if (cid && !gsLaunch.has(cid) && url.origin === BS_BASE && classifyLink(r.title, r.url)?.label === 'Gradescope') {
       gsLaunch.set(cid, url.href);
     }
   }
@@ -273,7 +273,7 @@ function buildLinks(input: DashboardInput, courses: Course[], alias: Map<string,
   for (const r of input.snapshots.brightspace?.links ?? []) {
     const cid = alias.get(courseId('brightspace', r.sourceCourseId));
     const kind = classifyLink(r.title, r.url);
-    if (cid && kind) add({ courseId: cid, label: kind.label, url: new URL(r.url, 'https://purdue.brightspace.com').href, category: kind.category, source: 'brightspace' });
+    if (cid && kind) add({ courseId: cid, label: kind.label, url: new URL(r.url, BS_BASE).href, category: kind.category, source: 'brightspace' });
   }
   for (const l of input.manualLinks) add({ ...l, courseId: alias.get(l.courseId) ?? l.courseId });
   return courses.flatMap((c) => perCourse.get(c.id) ?? []);

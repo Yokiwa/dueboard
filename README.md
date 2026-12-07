@@ -47,7 +47,7 @@ At Purdue every course lives in Brightspace, but homework is spread across Grade
 - **Automatic sync** every 30 minutes and when Chrome opens, using the sessions already in your browser.
 - **Toolbar popup.** The next deadline with its countdown and the next five items, each with a checkbox to mark it done.
 - **Send feedback.** A feedback button in the dashboard, the popup and Settings opens a short form; you see everything in the report before it is sent.
-- **Chrome, Edge and Firefox** (and other Chromium browsers such as Brave, Arc and Opera).
+- **Chrome and Edge** (and other Chromium browsers such as Brave, Arc and Opera). Firefox is coming soon to Firefox Add-ons.
 
 ### Dashboard themes
 

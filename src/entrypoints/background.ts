@@ -2,7 +2,7 @@ import { assignmentLaunch } from '../core/assignmentLaunch';
 import { checkPearsonAccess } from '../background/assignmentResolution';
 import { pearsonHomeworkOverview } from '../connectors/pearson/parse';
 import { createRouter } from '../background/router';
-import { handleInstalled, settingsAfterUpdate } from '../background/install';
+import { handleInstalled, settingsAfterUpdate, uninstallUrl } from '../background/install';
 import { createBrightspaceConnector } from '../connectors/brightspace';
 import { createGradescopeConnector } from '../connectors/gradescope';
 import { collectFixtures, probe } from '../diagnostics/probe';
@@ -147,6 +147,10 @@ export default defineBackground({
   });
   const ensureAlarm = () => ensureSyncAlarm({ get: () => browser.alarms.get(ALARM), create: () => browser.alarms.create(ALARM, { periodInMinutes: 30 }) });
   void ensureAlarm().catch(() => undefined);
+  // Removing DueBoard opens a short, optional "why?" page on the website. Set at every start; the browser keeps the last one.
+  void Promise.resolve()
+    .then(() => browser.runtime.setUninstallURL(uninstallUrl(browser.runtime.getManifest().version)))
+    .catch(() => undefined);
 
   browser.runtime.onInstalled.addListener(async (details) => {
     // A new version may read pages the old one couldn't: retry homeworks the old one found nothing on.

@@ -1,4 +1,5 @@
 import type { LinkCategory } from './types';
+import { BRIGHTSPACE_ORIGIN, SCHOOL } from '../schools';
 import { PURDUE_IDENTITY_HOSTS } from './signIn';
 
 /**
@@ -109,7 +110,7 @@ export function originPatterns(def: PlatformDef): string[] {
 }
 
 /** Purdue's Timetabling (MyPurdue's class schedule), read in the background for the calendar (schedule/feed.ts). */
-export const TIMETABLE_ORIGIN = 'https://timetable.mypurdue.purdue.edu/*';
+export const TIMETABLE_ORIGIN = `https://${SCHOOL.timetableHost}/*`;
 
 /** Reader sites plus exact identity hosts, so existing SSO cookies can be sent by network redirects. */
 export function hostPermissions(): string[] {
@@ -128,5 +129,5 @@ export function frameReaderOrigins(): string[] {
 /** Brightspace, then every site of a platform DueBoard reads (also where its page scripts run). Build-time safe. */
 export function manifestOrigins(): string[] {
   const origins = new Set(PLATFORMS.filter((x) => x.reader !== 'none').flatMap(originPatterns));
-  return ['https://purdue.brightspace.com/*', ...[...origins].sort()];
+  return [BRIGHTSPACE_ORIGIN, ...[...origins].sort()];
 }

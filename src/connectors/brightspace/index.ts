@@ -17,6 +17,7 @@ import {
 } from './api';
 import { termStart } from '../../core/completion';
 import { attachGrades, folderDue, toGradebook, isCurrent, toCourse, toDropboxItem, toEventItem, toMeeting, toQuizItem, tocItems, tocLinks } from './map';
+import { SCHOOL } from '../../schools';
 
 const DAY = 86_400_000;
 /** Past-due folders asked "did I submit?" per sync beyond the usual window, most recently due first. */
@@ -31,7 +32,7 @@ export interface BrightspaceOptions {
 }
 
 export function createBrightspaceConnector(opts: BrightspaceOptions = {}): Connector {
-  const base = opts.base ?? 'https://purdue.brightspace.com';
+  const base = opts.base ?? SCHOOL.brightspace;
   const now = opts.now ?? (() => new Date());
   const limit = createLimiter(4);
   const get = <T>(url: string) => limit(() => getJson(url, opts.fetchImpl) as Promise<T>);

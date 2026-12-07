@@ -9,6 +9,7 @@ export { originAllowed };
 import type { CapturedDue, CheckAnswer, CompletionRecord, Item, RawItem, StoreShape } from '../core/types';
 import type { FoundDue } from './finders/types';
 import type { ListedTitle } from './frame/protocol';
+import { SCHOOL } from '../schools';
 
 export { applyOutcomes } from './apply';
 
@@ -145,7 +146,7 @@ function sessionTargets(store: StoreShape, now: Date, trigger: Trigger): VisitTa
     const err = meta?.lastError;
     if (err?.reason !== 'not_logged_in') continue;
     if (meta?.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) continue;
-    const url = src === 'brightspace' ? brightspaceSsoLaunch(store.brightspaceSso) ?? 'https://purdue.brightspace.com/d2l/home' : links[src] ?? seenLaunch(store, src);
+    const url = src === 'brightspace' ? brightspaceSsoLaunch(store.brightspaceSso) ?? `${SCHOOL.brightspace}/d2l/home` : links[src] ?? seenLaunch(store, src);
     if (url) out.push({ key: `${src}:session`, title: LABEL[src], courseId: '', launchUrl: url, platform: src, mode: 'session' });
   }
   return out;
