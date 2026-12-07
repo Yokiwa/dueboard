@@ -82,7 +82,7 @@ async function until(read, pass, label, timeout = 90_000) {
     await student.waitForURL(`${B}/d2l/home`);
     await until(() => local(['syncMeta', 'visitProgress']), s => s.syncMeta?.brightspace?.lastSuccess && !s.syncMeta.brightspace.lastError && !s.visitProgress, 'real login followed by verified source read');
     await student.goto(`chrome-extension://${id}/diagnostics.html`);
-    await student.getByText('Purdue (West Lafayette / Indianapolis / Northwest)', { exact: true }).waitFor();
+    await student.locator('strong').filter({ hasText: 'Purdue (West Lafayette / Indianapolis / Northwest)' }).waitFor();
     await student.goto('about:blank');
     console.log('PASS: a normal user click through the shadow campus chooser records only the public provider and completes the normal source read.');
     await worker.evaluate(() => {

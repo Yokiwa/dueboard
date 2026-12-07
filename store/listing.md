@@ -48,6 +48,9 @@ Upload in this order: store/screenshots/1-dashboard.png, 2-week-calendar.png, 3-
 Show the student's own assignments, deadlines and course resource links from Brightspace and the homework platforms its courses use, in one dashboard page.
 
 ### Permission justifications
+
+- webNavigation: observe only top-level navigation to Purdue Brightspace's public `/d2l/lp/auth/saml/initiate-login` campus entry, using an exact URL filter. Save only the selected public campus provider so a later expired Brightspace session can use the same entry. No browsing history, navigation URLs, credentials or authentication payloads are stored or sent.
+- Host permissions for login.purdue.edu, idp.purdue.edu, sso.purdue.edu and casprod.pfw.edu: let normal SSO redirects reuse the student's existing identity cookies. These exact hosts run no DueBoard content script or page-world helper, and retain their identity-page embedding protections. Required MFA remains interactive.
 - storage: keep synced assignments, the user's own entries and choices on this device.
 - alarms: re-sync assignments and deadlines in the background every 30 minutes.
 - offscreen: parse Gradescope, Pearson and syllabus pages and PDFs in the background (service workers cannot parse HTML or run the PDF reader's worker). Reason DOM_SCRAPING: the offscreen page also embeds the student's own assignment pages, reached through their Brightspace homework links, in hidden frames, to read the due date; the pages are only read, never changed, and the frames are removed afterwards.
@@ -68,14 +71,15 @@ Show the student's own assignments, deadlines and course resource links from Bri
 The dashboard has one box for all host permissions, too small for the list above. Paste this shorter version (copy from the code block so the `*` stay):
 
 ```
-purdue.brightspace.com: read the student's own courses, assignments, quizzes, calendar, content, submissions and grades.
-*.gradescope.com: read the student's own courses, assignments, due dates, submission status and scores.
-mylab.pearson.com: only if a course links to Pearson MyLab, read the assignment list, due dates and the student's scores.
-socket.pearsoned.com: only when MyLab reports the student signed out, press "Open Pearson" on Pearson's sign-in gateway in a hidden frame to sign back in. Never types.
-education.wiley.com: when the student opens a WileyPLUS assignment, read its title and due date.
-timetable.mypurdue.purdue.edu: read the student's class schedule; if signed out, press only its "Log In". Never types.
-Other homework platforms (*.aleks.com, *.webassign.net, etc.): read due dates and handed-in status on the student's own assignment pages.
-Optional https://*/*: never granted at install; asked one site at a time, on the student's click, for a platform not listed above.
+purdue.brightspace.com: read own courses, assignments, quizzes, calendar, content, submissions and grades.
+*.gradescope.com: read own courses, assignments, due dates, submission status and scores.
+mylab.pearson.com: if linked by a course, read own assignment list, due dates and scores.
+socket.pearsoned.com: renew an expired MyLab session via "Open Pearson" in a hidden frame. Never types.
+education.wiley.com: read an opened assignment's title and due date.
+timetable.mypurdue.purdue.edu: read own class schedule; renew via its "Log In". Never types.
+login.purdue.edu, idp.purdue.edu, sso.purdue.edu, casprod.pfw.edu: reuse existing SSO cookies in redirects; no page scripts or MFA automation.
+Other homework platforms (*.aleks.com, *.webassign.net, etc.): read own due dates and handed-in status.
+Optional https://*/*: never granted at install; asked one site at a time, on the student's click, for an unlisted platform.
 ```
 
 ### Remote code

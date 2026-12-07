@@ -57,7 +57,8 @@ describe('install-time access', () => {
 
 describe('missingRequired', () => {
   it('lists required sites the browser has not granted', () => {
-    const all = [...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*'];
+    const all = [...manifestOrigins(), 'https://timetable.mypurdue.purdue.edu/*',
+      'https://login.purdue.edu/*', 'https://idp.purdue.edu/*', 'https://sso.purdue.edu/*', 'https://casprod.pfw.edu/*'];
     expect(REQUIRED_ORIGINS).toEqual(all);
     expect(missingRequired(['https://purdue.brightspace.com/*'])).toEqual(all.slice(1));
     expect(missingRequired(REQUIRED_ORIGINS)).toEqual([]);
