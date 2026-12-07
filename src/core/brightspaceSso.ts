@@ -1,15 +1,13 @@
+import { SCHOOL } from '../schools';
 import { BS_BASE } from './links';
 
-/** Public entries published in Purdue's campus chooser; these are not user credentials. */
-const ENTITIES = {
-  purdue: 'https://idp.purdue.edu/idp/shibboleth',
-  pfw: 'https://casprod.pfw.edu/idp/shibboleth',
-} as const;
+/** The school's campus sign-in choices (schools/), id → SAML entity id. */
+const ENTITIES = SCHOOL.sso;
 export type BrightspaceSsoProvider = keyof typeof ENTITIES;
 const PATH = '/d2l/lp/auth/saml/initiate-login';
 
 export function isBrightspaceSsoProvider(value: unknown): value is BrightspaceSsoProvider {
-  return value === 'purdue' || value === 'pfw';
+  return typeof value === 'string' && Object.hasOwn(ENTITIES, value);
 }
 
 export function brightspaceLoginPage(raw: string | undefined): boolean {
