@@ -57,10 +57,14 @@ for (const f of html) {
   const h1s = (src.match(/<h1[\s>]/g) ?? []).length;
   if (h1s !== 1) problem(`${name}: ${h1s} <h1> elements (want 1)`);
   if (!/<title>[^<]+<\/title>/.test(src)) problem(`${name}: empty or missing <title>`);
-  if (/%[A-Z_]+%|<!-- @(include|changelog)/.test(src)) problem(`${name}: an unfilled placeholder is left in the page`);
+  if (/%[A-Z_]+%|<!-- @(include|changelog|analytics)/.test(src)) problem(`${name}: an unfilled placeholder is left in the page`);
 
   // 3. Nothing loads from another origin.
-  for (const m of src.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) if (/^(https?:)?\/\//.test(m[1])) problem(`${name}: script from another origin: ${m[1]}`);
+  // The one exception: Cloudflare's cookie-free visit counter (src/site/analytics.ts), when a token is set.
+  for (const m of src.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
+    if (m[1] === 'https://static.cloudflareinsights.com/beacon.min.js') continue;
+    if (/^(https?:)?\/\//.test(m[1])) problem(`${name}: script from another origin: ${m[1]}`);
+  }
   for (const m of src.matchAll(/<link[^>]*\shref="([^"]+)"[^>]*>/g)) {
     if (/rel="canonical"/.test(m[0])) continue;
     if (/^(https?:)?\/\//.test(m[1])) problem(`${name}: <link> to another origin: ${m[1]}`);
