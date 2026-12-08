@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.7 — 2026-12
+
+- The dashboard and toolbar popup share the same workspace design, with compact panels and more room for long assignment names.
+- MyPurdue class schedules sync when you return to the Scheduling Assistant. If Purdue needs a new sign-in, Settings offers the official shortcut immediately.
+- Macmillan Achieve homework opens directly through Brightspace. DueBoard can recognize closed homework with all questions completed when you open it.
+- Assignments with a date inferred from their title show an unconfirmed time when the title gives no time.
+
 ## 1.7.6 — 2026-12
 
 - **WileyPLUS homework that showed no due date gets it back** (#116): on some WileyPLUS assignments (Physics HW15, for example) the deadline is split across the page and sits in a long block beside the late-penalty text, so DueBoard found no date. It now reads that whole line, and if a background read came back empty, the date read when you opened the assignment yourself fills it in
