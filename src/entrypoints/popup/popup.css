@@ -35,10 +35,10 @@
   min-height: 0;
   gap: 14px;
   padding: 13px !important;
-  border: 1px solid var(--theme-line);
-  border-left: 3px solid var(--course-color, var(--theme-accent));
-  border-radius: 7px;
-  background: var(--theme-surface);
+  border: 1px solid var(--theme-line) !important;
+  border-left: 3px solid var(--course-color, var(--theme-accent)) !important;
+  border-radius: 7px !important;
+  background: var(--theme-surface) !important;
   box-shadow: none;
 }
 
