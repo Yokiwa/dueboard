@@ -317,7 +317,6 @@
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 1.4s ease, color 1.4s ease, border-color 1.4s ease;
 }
 
 .dashboard-theme-switcher:hover {
@@ -980,7 +979,6 @@
   padding: 16px !important;
   border-top: 2px solid color-mix(in srgb, var(--course-color, var(--theme-accent)) 58%, var(--theme-muted)) !important;
   overflow: visible;
-  transition: border-color 160ms ease !important;
 }
 
 .dashboard-course:hover {
@@ -1012,6 +1010,18 @@
 .dashboard-shell .animate-ping,
 .dashboard-shell .animate-pulse {
   animation: none;
+}
+
+/* Keep the selected theme readable immediately and let long assignment names wrap. */
+.dashboard-shell .db-press {
+  transition-property: box-shadow, transform;
+}
+
+.dashboard-course [data-title] {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-shell .dashboard-sync [role='status'] > span.animate-pulse {

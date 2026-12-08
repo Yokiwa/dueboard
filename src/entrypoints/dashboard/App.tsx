@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { dueCounts, type DueRange } from '../../core/dashboard';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
@@ -77,7 +77,7 @@ export function App() {
   const progress = useVisitProgress();
   const selectedTheme = store?.settings.theme ?? 'automatic';
   const activeTheme = displayedTheme(selectedTheme, now);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.dataset.theme = activeTheme;
     document.body.dataset.themeMode = selectedTheme;
   }, [activeTheme, selectedTheme]);
