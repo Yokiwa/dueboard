@@ -13,16 +13,12 @@
 
 > DueBoard is a student-built, open-source project and is **not affiliated with Purdue University, D2L Brightspace, Gradescope, Pearson, Wiley or any other platform it reads**.
 
-## What's new in 1.7
+## What's new in 1.7.7
 
-- **A new dashboard.** The next deadline is a large tile with its countdown as the biggest text on the page, next to *due in 48 h* and *due this week* tiles (click one to see the homework behind the number) and a *Next 7 days* strip. Course cards are tiles in each course's color.
-- **Your real class schedule.** DueBoard reads your own lecture, recitation and lab times, rooms and instructors from MyPurdue and shows them in the calendar's week view, even for courses that post nothing in Brightspace. It is read again every day, so next term's classes appear once you are registered. When MyPurdue signs you out, DueBoard signs you back in in the background (1.7.3–1.7.5).
-- **Only Brightspace asks you to sign in.** Gradescope, Pearson and the other homework sites are read through Brightspace; when the Brightspace session ends there is one *Reconnect Brightspace* button.
-- **One course's work at a time in the week view** (1.7.2). What's due shows as small colored dots above your classes; click a course, or one of its classes, to open just that course's work.
-- **Tick work off from the toolbar popup** (1.7.2), with Undo.
-- **Send feedback** from the dashboard, the popup or Settings, optionally with a read report you can check before it is sent.
-- **Syncs when Chrome opens** if the last sync is more than 30 minutes old, and tries again shortly when a site could not be reached.
-- **New site access:** `timetable.mypurdue.purdue.edu` (your class schedule). Chrome asks you to approve it when DueBoard updates.
+- **A shared design for the dashboard and toolbar popup.** Long assignment names have more room, and you can tick off work from either view.
+- **Recover your class schedule.** If MyPurdue signs you out, open the Scheduling Assistant from Settings. Returning to that tab also checks for your schedule.
+- **Open Macmillan Achieve homework directly.** The original Brightspace link launches the assignment. DueBoard can recognize a closed assignment with all questions completed when you open it.
+- **Dates from assignment titles.** If an instructor gives only a date, DueBoard shows it without an exact time.
 
 Full list in the [changelog](CHANGELOG.md); downloads on the [releases page](https://github.com/Yokiwa/dueboard/releases).
 
@@ -32,12 +28,12 @@ At Purdue every course lives in Brightspace, but homework is spread across Grade
 
 ## What it does
 
-- **One sign-in.** Start with Brightspace; it is the only site DueBoard ever asks you to sign in to. DueBoard reads your courses and discovers their platforms, and reaches Gradescope, Pearson and the others through your Brightspace links. Automatic sync never navigates the dashboard or creates a tab or window. Vendor-required authentication or consent can still need your interaction.
+- **Start with Brightspace.** DueBoard reads your courses and reaches Gradescope, Pearson and other homework platforms through your Brightspace links. Automatic sync keeps the dashboard open. MyPurdue or a homework platform may ask you to sign in again.
 - **Course cards.** Upcoming work per course with countdowns, plus one-click shortcuts to each course's platforms.
 - **Next deadline.** The nearest deadline is the largest tile at the top, with a live countdown, an *Open* button and a *Done* button. Beside it, *due in 48 h* and *due this week* open the list behind each number, and *Next 7 days* shows how the week fills up.
 - **Calendar and to-do views.** Animated switching between course cards, week and month calendars, and a to-do list you can tick off, grouped into Overdue, Today, This week and Later with a count on each group. The week view lists what's due each day on top and your class meetings below in a time grid; classes appear only there, never among your work. In a week with classes, the work is folded into colored dots, and clicking a course (or one of its classes) opens just that course's work.
 - **Your class schedule from MyPurdue.** Lecture, recitation and lab times, rooms and instructors, read from your own MyPurdue schedule once a day, so a new term's classes appear as soon as you are registered. It can be turned off in Settings.
-- **Finished work ticks itself off, with its score.** Brightspace (your submission or gradebook grade), Gradescope, Pearson MyLab and other homework pages say whether you handed the work in and what you scored. Homework is ticked off for you only at 100% (or full points); any other score stays visible on the item, and you tick it yourself. Untick something DueBoard ticked and it stays unticked.
+- **Finished work ticks itself off, with its score.** DueBoard checks for full credit, or for Achieve homework that the platform confirms is closed with all questions completed. Other scores stay visible. Untick an item to override automatic completion.
 - **Overdue for the whole term.** Every past-due assignment, quiz and homework since the course started, not only last week's. Work no source has said anything about moves into a collapsed **Not sure if handed in** section of the to-do list until one does, or until you tick it.
 - **Study themes.** Switch between Nightowl, Morning Dew, Noon Cafe and Dusk Lullaby, or let Automatic choose for the time of day. Theme changes fade smoothly without interrupting your work.
 - **Focused settings flow.** Settings open in the current DueBoard tab, with a back button that returns to the dashboard.
@@ -104,7 +100,7 @@ DueBoard currently supports `purdue.brightspace.com`.
 - Background reading creates no tabs or windows. Hidden pages use your Brightspace links and existing sessions; readers may follow assignment launch links, but never type answers or submit work. A failed read preserves previously saved dates.
 - Timed or proctored exam tools (ExamSoft, Respondus LockDown Browser, Honorlock, Examity) are never opened automatically, so DueBoard never starts an exam attempt.
 - Hidden frames can't open tabs or windows. While reading, DueBoard removes the "do not embed" headers only from its own hidden frame requests on homework sites; your own tabs are never affected.
-- Your class schedule is read from your own MyPurdue schedule about once a day (every 30 minutes while MyPurdue has signed you out, until it can read it again) and stored only in your browser. To sign back in, a hidden page presses Timetabling's *Log In* button and nothing else; it never types a password, and if Purdue still needs your password or Duo after 2 days, Settings asks you. It can be turned off in Settings.
+- Your MyPurdue class schedule is read about once a day and stored in your browser. Settings offers the official Scheduling Assistant if the last read needs a new sign-in. Only you can enter your password or approve Duo. You can turn off class schedule sync in Settings.
 - Uninstalling removes all data.
 - Details: [privacy policy](https://yokiwa.github.io/dueboard/privacy.html).
 
