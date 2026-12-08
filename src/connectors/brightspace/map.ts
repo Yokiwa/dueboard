@@ -1,5 +1,6 @@
 import { extractCourseCode, isNonHomeworkTitle, normalizeTitle } from '../../core/courseCode';
 import { formatPoints } from '../../core/scoreText';
+import { platformByTitle } from '../../core/platformRegistry';
 import type { CourseGradebook, GradeRow } from '../../core/grades';
 import type { RawCourse, RawItem, RawLink, RawMeeting, Score } from '../../core/types';
 import type { CalendarEvent, DropboxFolder, Enrollment, GradeValue, Quiz, Toc, TocModule } from './api';
@@ -225,8 +226,9 @@ const LAUNCH = /\/lti\/|quickLink.*[?&]type=lti/i;
  */
 export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
   const out: RawItem[] = [];
-  const walk = (m: TocModule, inWorkModule: boolean) => {
+  const walk = (m: TocModule, inWorkModule: boolean, inAchieveModule: boolean) => {
     const workHere = inWorkModule || WORK_MODULE.test(m.Title ?? '');
+    const achieveHere = inAchieveModule || platformByTitle(m.Title ?? '')?.id === 'achieve';
     for (const t of m.Topics ?? []) {
       if (t.TopicId === undefined || !t.Url || !LAUNCH.test(t.Url)) continue;
       if (NOT_WORK.test(t.Title) || isNonHomeworkTitle(t.Title)) continue;
@@ -243,11 +245,12 @@ export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
         url: `${base}/d2l/le/content/${ou}/viewContent/${t.TopicId}/View`,
         submitted: false,
         launchUrl: new URL(t.Url, base).href,
+        ...(achieveHere && { nativeLaunch: true }),
       });
     }
-    for (const child of m.Modules ?? []) walk(child, workHere);
+    for (const child of m.Modules ?? []) walk(child, workHere, achieveHere);
   };
-  for (const m of toc.Modules ?? []) walk(m, false);
+  for (const m of toc.Modules ?? []) walk(m, false, false);
   return out;
 }
 

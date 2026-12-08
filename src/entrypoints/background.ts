@@ -1,5 +1,5 @@
 import { assignmentLaunch } from '../core/assignmentLaunch';
-import { checkPearsonAccess } from '../background/assignmentResolution';
+import { checkPearsonAccess, resolveAssignmentTab } from '../background/assignmentResolution';
 import { pearsonHomeworkOverview } from '../connectors/pearson/parse';
 import { createRouter } from '../background/router';
 import { handleInstalled, settingsAfterUpdate, uninstallUrl } from '../background/install';
@@ -234,24 +234,25 @@ export default defineBackground({
             return true;
           }
         }
-        await frameApi.begin();
-        try {
-          const visit = (url: string, quick = false) => frameApi.visit({
-            token: crypto.randomUUID(), mode: 'launch', url, readMs: quick ? 4_000 : 15_000, helloMs: quick ? 3_000 : 10_000,
-            launch: { title: item.title, pearsonId: launch.pearsonId },
-          });
-          let result = launch.fastUrl && launch.fastUrl !== launch.url ? await visit(launch.fastUrl, true) : undefined;
-          // Replay through Content only if the direct placement never reached a usable launcher.
-          if (!result || (result.status !== 'assignment' && result.status !== 'assignment_closed' && result.clicked.length === 0)) {
-            result = await visit(launch.url);
+        const destination = await resolveAssignmentTab(launch, async () => {
+          await frameApi.begin();
+          try {
+            const visit = (url: string, quick = false) => frameApi.visit({
+              token: crypto.randomUUID(), mode: 'launch', url, readMs: quick ? 4_000 : 15_000, helloMs: quick ? 3_000 : 10_000,
+              launch: { title: item.title, pearsonId: launch.pearsonId },
+            });
+            const result = launch.fastUrl && launch.fastUrl !== launch.url ? await visit(launch.fastUrl, true) : undefined;
+            if (result && (result.status === 'assignment' || result.status === 'assignment_closed' || result.clicked.length > 0)) {
+              return result;
+            }
+            return await visit(launch.url);
+          } finally {
+            await frameApi.end().catch(() => undefined);
           }
-          if (result.status === 'assignment_closed') return 'closed';
-          if (result.status !== 'assignment' || !result.assignmentUrl) return false;
-          await browser.tabs.create({ url: result.assignmentUrl });
-          return true;
-        } finally {
-          await frameApi.end().catch(() => undefined);
-        }
+        });
+        if (!destination || destination === 'closed') return destination;
+        await browser.tabs.create({ url: destination });
+        return true;
       };
       return withKeepAlive(open(), () => browser.runtime.getPlatformInfo()).catch(() => false);
     },
