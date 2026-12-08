@@ -132,27 +132,27 @@ describe('Settings: class schedule', () => {
     await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'refreshSchedule' }));
   });
 
-  it('signed out of MyPurdue for less than 2 days: says DueBoard signs back in on its own, with nothing to click', async () => {
+  it('offers the Scheduling Assistant immediately after a sign-in error', async () => {
     await patchStore({ classSchedule: { url: FEED, readAt: '', events: [], error: { at: new Date().toISOString(), reason: 'signed_out', since: new Date(Date.now() - 3600_000).toISOString() } } });
     render(<Settings />);
-    expect(await screen.findByText(/DueBoard signs you back in on its own/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Open Scheduling Assistant' })).toBeNull();
+    expect(await screen.findByText(/switch back to that tab to sync/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Scheduling Assistant' })).toBeTruthy();
   });
 
   it('keeps the classes calm while it signs back in: no "Last update failed"', async () => {
     await patchStore({ classSchedule: { url: FEED, readAt: new Date(Date.now() - 26 * 3600_000).toISOString(), events: [ev], error: { at: new Date().toISOString(), reason: 'signed_out', since: new Date(Date.now() - 2 * 3600_000).toISOString() } } });
     render(<Settings />);
     expect(await screen.findByText(/1 class · Sep 1/)).toBeTruthy();
-    expect(screen.getByText(/DueBoard signs you back in on its own/)).toBeTruthy();
+    expect(screen.getByText(/switch back to that tab to sync/)).toBeTruthy();
     expect(screen.queryByText(/Last update failed/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open Scheduling Assistant' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open Scheduling Assistant' })).toBeTruthy();
   });
 
   it('still signed out after 2 days: offers to open the Scheduling Assistant', async () => {
     await patchStore({ classSchedule: { url: FEED, readAt: '', events: [], error: { at: new Date().toISOString(), reason: 'signed_out', since: new Date(Date.now() - 49 * 3600_000).toISOString() } } });
     const create = vi.spyOn(browser.tabs, 'create').mockResolvedValue({} as never);
     render(<Settings />);
-    expect(await screen.findByText(/MyPurdue still needs you to sign in/)).toBeTruthy();
+    expect(await screen.findByText(/switch back to that tab to sync/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open Scheduling Assistant' }));
     expect(create).toHaveBeenCalledWith({ url: 'https://timetable.mypurdue.purdue.edu/Timetabling/sectioning' });
   });

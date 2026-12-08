@@ -8,12 +8,9 @@ import { useT } from '../i18n';
 import { sendToBackground } from '../messaging';
 import { SCHEDULE_ERROR, termRange } from '../scheduleText';
 
-/** Signed out of MyPurdue this long, the background sign-in isn't working on its own: offer the Scheduling Assistant. */
-const SIGN_IN_HELP_MS = 48 * 3600_000;
-
 /**
  * Settings: the class schedule DueBoard reads from MyPurdue in the background (on by default). Shows what was read,
- * why the last read failed, and, only when signing back in on its own hasn't worked for 2 days, the one thing to do.
+ * why the last read failed, and how to sign in again.
  */
 export function ClassScheduleSettings({ store, className }: { store: StoreShape; className: string }) {
   const t = useT();
@@ -25,8 +22,7 @@ export function ClassScheduleSettings({ store, className }: { store: StoreShape;
   const failed = schedule?.error && (!read || Date.parse(schedule.error.at) > Date.parse(schedule.readAt)) ? schedule.error : undefined;
   const ago = (iso: string) => t('ago', { now: new Date(), iso });
   const signedOut = failed?.reason === 'signed_out';
-  const needsHelp = signedOut && Date.now() - Date.parse(failed!.since ?? failed!.at) >= SIGN_IN_HELP_MS;
-  const failText = failed && t(needsHelp ? 'schedule.error.signed_out_long' : SCHEDULE_ERROR[failed.reason]);
+  const failText = failed && t(SCHEDULE_ERROR[failed.reason]);
 
   async function update() {
     setBusy(true);
@@ -63,12 +59,12 @@ export function ClassScheduleSettings({ store, className }: { store: StoreShape;
                     : t('schedule.none', { ago: ago(schedule.readAt) })
                   : failText}
             </span>
-            {read && failed && (signedOut && !needsHelp
+            {read && failed && (signedOut
               ? <span className="caption-3 text-db-muted">{failText}</span>
               : <span className="caption-3 text-db-urgent-fg">{t('schedule.stale', { reason: failText! })}</span>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            {needsHelp && (
+            {signedOut && (
               <button type="button" className={secondaryBtn} onClick={() => void browser.tabs.create({ url: SCHEDULING_ASSISTANT_URL })}>
                 {t('schedule.signIn')}
               </button>

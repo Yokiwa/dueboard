@@ -9,6 +9,7 @@ import { collectFixtures, probe } from '../diagnostics/probe';
 import { gradesCheck } from '../diagnostics/gradesCheck';
 import { appendVisitLog, getLoginTab, getVisitLog, getVisitWindow, loadStore, patchStore, saveCaptured, setLoginTab, setVisitProgress } from '../storage/store';
 import { acceptCapture } from '../capture/accept';
+import { achievedItem } from '../capture/achieve';
 import { isStale, runSync } from '../sync/runSync';
 import { parsers } from '../sync/parsers';
 import { refreshSyllabi } from '../syllabus/refresh';
@@ -211,9 +212,15 @@ export default defineBackground({
       dashboardUrl: browser.runtime.getURL('/dashboard.html') + '?start=1',
     }).catch(() => undefined);
   });
-  // The student is on Purdue's Timetabling (signed in for sure): a good moment to read the class schedule.
+  const refreshOnTimetable = (url: string | undefined) => {
+    if (isTimetablePage(url)) return refreshSchedule(scheduleDeps, 'visit');
+  };
+  // A student can return to a signed-in tab without another page load.
   browser.tabs.onUpdated.addListener((_tabId, info, tab) => {
-    if (info.status === 'complete' && isTimetablePage(tab.url)) void refreshSchedule(scheduleDeps, 'visit').catch(() => undefined);
+    if (info.status === 'complete') void Promise.resolve(refreshOnTimetable(tab.url)).catch(() => undefined);
+  });
+  browser.tabs.onActivated.addListener(({ tabId }) => {
+    void browser.tabs.get(tabId).then((tab) => refreshOnTimetable(tab.url)).catch(() => undefined);
   });
   browser.tabs.onRemoved.addListener((tabId) => {
     void getLoginTab().then((t) => (t?.id === tabId ? setLoginTab(null) : undefined)).catch(() => undefined);
@@ -316,6 +323,23 @@ export default defineBackground({
     brightspaceSsoSelected: (msg, sender) => rememberBrightspaceSso(msg.provider, sender, patchStore),
     collectFixtures: () => collectFixtures(),
     gradesCheck: () => gradesCheck(),
+    captureAchieveCompletion: async (msg, sender) => {
+      const { snapshots, completion } = await loadStore();
+      const item = achievedItem(msg.title, sender?.url, snapshots.brightspace?.items ?? []);
+      if (!item) return false;
+      const key = `brightspace:${item.sourceItemId}`;
+      const previous = completion[key];
+      if (!previous?.achieveConfirmed) {
+        await patchStore({ completion: {
+          ...completion,
+          [key]: {
+            ...previous, state: 'done', by: 'submitted', source: 'Achieve',
+            achieveConfirmed: true, checkedAt: new Date().toISOString(),
+          },
+        } });
+      }
+      return true;
+    },
     captureDue: async (msg, sender) => {
       const c = acceptCapture(msg, sender?.url, new Date(), { fromVisit: isVisitTab(sender?.tab?.id) });
       if (c) await saveCaptured([c]);

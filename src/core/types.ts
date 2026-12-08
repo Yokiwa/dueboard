@@ -64,6 +64,8 @@ export type CheckAnswer =
 /** What DueBoard has learned about one item's completion, kept across syncs (StoreShape.completion). */
 export interface CompletionRecord {
   state: 'done' | 'not_done' | 'unknown';
+  /** Achieve confirmed the closed assignment has no incomplete questions. */
+  achieveConfirmed?: true;
   by?: 'submitted' | 'score';
   /** 'Brightspace', 'Gradescope', 'Pearson' or a platform label. */
   source?: string;
@@ -223,6 +225,8 @@ export interface Item {
   doneByUser: boolean;
   /** Where a date came from when not from a source's own field: a platform page, or the item's title ("_due_Nov 11"). */
   dueFrom?: 'platform' | 'title';
+  /** Only the date was written; the stored time is for grouping and sorting. */
+  dueDateOnly?: true;
   /** The platform's name, for "Read from ALEKS". */
   duePlatform?: string;
   /** "Read from ALEKS: 'Due: 11/10/2026 11:59 PM'" */
