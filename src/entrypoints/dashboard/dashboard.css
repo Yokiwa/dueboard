@@ -739,6 +739,7 @@
 /* Workspace: one navigation rail, one date band, one reading surface. */
 .dashboard-shell {
   --workspace-rail: #202a31;
+  --workspace-rail-width: 164px;
   --workspace-rail-ink: #e9efee;
   --workspace-mark: #a5d9c6;
   --workspace-paper: color-mix(in srgb, var(--theme-surface) 78%, var(--theme-page));
@@ -747,13 +748,14 @@
   --color-db-faint: color-mix(in srgb, var(--theme-faint) 53%, var(--theme-ink));
   --workspace-scroll-margin: 22px;
   display: grid;
-  grid-template-columns: 164px minmax(0, 1fr);
+  grid-template-columns: var(--workspace-rail-width) minmax(0, 1fr);
   max-width: 1680px;
   min-height: 680px;
   overflow: visible;
   border: 1px solid var(--workspace-rule);
   border-radius: 9px;
-  background: var(--workspace-paper);
+  /* The shell paints the full column while the navigation stays sticky. */
+  background: linear-gradient(to right, var(--workspace-rail) var(--workspace-rail-width), var(--workspace-paper) var(--workspace-rail-width));
   box-shadow: none;
   transition: none;
 }
@@ -1076,6 +1078,7 @@
   .dashboard-shell {
     --workspace-scroll-margin: 67px;
     display: block;
+    background: var(--workspace-paper);
   }
 
   .dashboard-shell > .dashboard-rail {

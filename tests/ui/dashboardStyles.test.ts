@@ -9,6 +9,13 @@ const rules = (source: string, selector: string) =>
   [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.trim() === selector).map((m) => m[2]!);
 
 describe('dashboard styles', () => {
+  it('paints the desktop rail on the full shell and uses a single surface on mobile', () => {
+    const [workspace] = rules(css, '.dashboard-shell').filter((body) => body.includes('--workspace-rail-width'));
+    expect(workspace).toContain('grid-template-columns: var(--workspace-rail-width) minmax(0, 1fr)');
+    expect(workspace).toContain('var(--workspace-rail) var(--workspace-rail-width), var(--workspace-paper) var(--workspace-rail-width)');
+    expect(rules(css, '.dashboard-shell').some((body) => /display: block;\s*background: var\(--workspace-paper\)/.test(body))).toBe(true);
+  });
+
   it('no dashboard rule paints a color over the sidebar logo', () => {
     for (const sel of ['.dashboard-brand', '.dashboard-brand svg']) {
       for (const body of rules(css, sel)) expect(body, sel).not.toMatch(/(^|[;\s])color\s*:/);
