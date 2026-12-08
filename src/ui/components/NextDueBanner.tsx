@@ -40,10 +40,10 @@ export function NextDueBanner({ item, course, now }: NextDueBannerProps) {
         </span>
         <span className="caption-2 text-db-banner-sub">{`${sourceLabel(item, t)} · ${formatDueAt(due, now, item.dueDateOnly)}`}</span>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="next-due-controls flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         {item.dueDateOnly ? <span className="caption-2 text-db-banner-sub">{t('item.timeUnknown')}</span> :
           <span className="next-due-countdown text-db-countdown tabular-nums" role="timer">{formatCountdown(due, now)}</span>}
-        <div className="flex gap-2">
+        <div className="next-due-actions flex gap-2">
           <AssignmentLink item={item} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
             {t('banner.submit')}
             <ArrowUpRight aria-hidden="true" size={16} weight="bold" />

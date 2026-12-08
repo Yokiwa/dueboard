@@ -26,7 +26,7 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
   const markDone = useMarkDone();
   const upcoming = dashboard.items.filter((i) => !i.doneByUser && !i.submitted && i.dueAt && i.id !== next?.id && Date.parse(i.dueAt) > now.getTime()).slice(0, LIMIT);
   return (
-    <div className="popup-shell flex flex-col gap-3">
+    <div className="popup-shell flex flex-col">
       <header className="popup-header flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 title-4">
           <BrandMark className="size-5" />
@@ -43,33 +43,37 @@ function Body({ dashboard, now, store }: { dashboard: Dashboard; now: Date; stor
           </button>
         </span>
       </header>
-      {progress && <p className="m-0 caption-3 text-db-muted" role="status">{progressLabel(progress, t)}</p>}
-      <NextDueBanner item={next} course={dashboard.courses.find((c) => c.id === next?.courseId)} now={now} />
-      {upcoming.length > 0 ? (
-        <ul className="popup-upcoming m-0 list-none rounded-lg border border-db-border bg-db-surface px-3">
-          {upcoming.map((i) => (
-            <li key={i.id} data-testid="popup-item" className="flex items-start gap-2.5 border-t border-db-border-soft py-2.5 first:border-t-0">
-              <input
-                type="checkbox"
-                aria-label={t('done.mark', { title: i.title })}
-                checked={false}
-                onChange={() => void markDone(i)}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer"
-              />
-              <div className="min-w-0 grow">
-                <ItemRow item={i} now={now} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        !next && <p className="m-0 rounded-lg border border-db-border bg-db-surface px-4 py-6 text-center body-6 text-db-muted">{t('todo.empty')}</p>
-      )}
-      <button type="button" className={`${primaryBtn} popup-dashboard-button`} onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') })}>
-        {t('popup.open')}
-        <ArrowRight aria-hidden="true" size={16} weight="bold" />
-      </button>
-      <DevTools store={store} />
+      <main className="popup-content flex flex-col gap-3">
+        {progress && <p className="m-0 caption-3 text-db-muted" role="status">{progressLabel(progress, t)}</p>}
+        <NextDueBanner item={next} course={dashboard.courses.find((c) => c.id === next?.courseId)} now={now} />
+        {upcoming.length > 0 ? (
+          <ul className="popup-upcoming m-0 list-none rounded-lg border border-db-border bg-db-surface px-3">
+            {upcoming.map((i) => (
+              <li key={i.id} data-testid="popup-item" className="flex items-start gap-2.5 border-t border-db-border-soft py-2.5 first:border-t-0">
+                <input
+                  type="checkbox"
+                  aria-label={t('done.mark', { title: i.title })}
+                  checked={false}
+                  onChange={() => void markDone(i)}
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer"
+                />
+                <div className="min-w-0 grow">
+                  <ItemRow item={i} now={now} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !next && <p className="m-0 rounded-lg border border-db-border bg-db-surface px-4 py-6 text-center body-6 text-db-muted">{t('todo.empty')}</p>
+        )}
+        <DevTools store={store} />
+      </main>
+      <footer className="popup-footer">
+        <button type="button" className={`${primaryBtn} popup-dashboard-button`} onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') })}>
+          {t('popup.open')}
+          <ArrowRight aria-hidden="true" size={16} weight="bold" />
+        </button>
+      </footer>
     </div>
   );
 }

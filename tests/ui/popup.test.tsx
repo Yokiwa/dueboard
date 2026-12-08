@@ -30,7 +30,10 @@ describe('popup', () => {
     render(<PopupApp />);
     await waitFor(() => expect(screen.getByText('CS 18000 · HW 0')).toBeTruthy());
     expect(screen.getAllByTestId('popup-item').map((el) => el.querySelector('[data-title]')?.textContent)).toEqual(['HW 1', 'HW 2', 'HW 3', 'HW 4', 'HW 5']);
-    fireEvent.click(screen.getByRole('button', { name: 'Open full dashboard' }));
+    const open = screen.getByRole('button', { name: 'Open full dashboard' });
+    expect(screen.getByRole('main').contains(screen.getAllByTestId('popup-item')[4]!)).toBe(true);
+    expect(screen.getByRole('main').contains(open)).toBe(false);
+    fireEvent.click(open);
     expect(create).toHaveBeenCalledWith({ url: browser.runtime.getURL('/dashboard.html') });
   });
 
