@@ -981,6 +981,7 @@
   padding: 16px !important;
   border-top: 2px solid color-mix(in srgb, var(--course-color, var(--theme-accent)) 58%, var(--theme-muted)) !important;
   overflow: visible;
+  container-type: inline-size;
 }
 
 .dashboard-course:hover {
@@ -1023,7 +1024,29 @@
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+@container (max-width: 315px) {
+  .dashboard-course [data-assignment-row] {
+    align-items: flex-start;
+  }
+
+  .dashboard-course [data-assignment-row] > input {
+    margin-top: 3px;
+  }
+
+  .dashboard-course .assignment-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    column-gap: 8px;
+    row-gap: 5px;
+  }
+
+  .dashboard-course .assignment-copy {
+    flex-basis: 100%;
+  }
 }
 
 .dashboard-shell .dashboard-sync [role='status'] > span.animate-pulse {

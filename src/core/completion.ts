@@ -49,6 +49,7 @@ export function foldAnswer(prev: CompletionRecord | undefined, answer: CheckAnsw
   const source = answer.score || !(prev?.state === 'done' && prev.score) ? answer.source : prev.source;
   const evidence = answer.score || !(prev?.state === 'done' && prev.score) ? answer.evidence : prev.evidence;
   const r: CompletionRecord = { state: 'done', by, source, score, evidence, checkedAt: at };
+  if (prev?.achieveConfirmed) r.achieveConfirmed = true;
   return clean(r);
 }
 
@@ -70,6 +71,7 @@ export function itemState(
   const records = keys.map((k) => completion[k]).filter((r): r is CompletionRecord => r !== undefined);
   const reportedDone = records.filter((r) => r.state === 'done');
   const done = opts.requireFullCredit ? reportedDone.filter((r) => {
+    if (r.achieveConfirmed) return true;
     if (!r.score) return false;
     const credit = readCredit(r.score);
     return credit !== null && credit.earned === credit.total;

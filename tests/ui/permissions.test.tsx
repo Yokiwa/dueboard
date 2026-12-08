@@ -149,12 +149,14 @@ describe('date origin: title', () => {
     const { TodoView } = await import('../../src/ui/views/TodoView');
     const item: Item = {
       id: 'brightspace:topic:7', courseId: 'brightspace:7', title: 'HW11 (10.3, 12.1)_due_Nov 11', type: 'assignment', dueAt: '2026-11-12T04:59:00.000Z', url: 'u',
-      sources: ['brightspace'], sourceKeys: ['brightspace:topic:7'], submitted: false, doneByUser: false, dueFrom: 'title',
+      sources: ['brightspace'], sourceKeys: ['brightspace:topic:7'], submitted: false, doneByUser: false, dueFrom: 'title', dueDateOnly: true,
     };
     const course = { id: 'brightspace:7', code: 'CHM 11510', name: 'CHM 11510', sources: {}, color: '#000', hidden: false, url: '', partial: false, isCourse: true };
     render(<TodoView dashboard={{ courses: [course], items: [item], links: [], nextDue: null, meetings: [] }} now={now} />);
     expect(screen.getByText('CHM 11510').getAttribute('title')).toBe('Date from title');
     render(<ItemRow item={item} now={now} />);
-    expect(screen.getByText(/^Date from title · /)).toBeTruthy();
+    const caption = screen.getByText(/^Date from title · /);
+    expect(caption.textContent).not.toContain('11:59');
+    expect(caption.getAttribute('title')).toBe('Time unconfirmed');
   });
 });

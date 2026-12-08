@@ -16,7 +16,7 @@ function Chip({ item, course, now, showCourse = true }: { item: Item; course: Co
   const t = useT();
   const done = item.doneByUser || item.submitted;
   const overdue = !done && Date.parse(item.dueAt!) <= now.getTime();
-  const time = format(new Date(item.dueAt!), 'h:mm a');
+  const time = item.dueDateOnly ? t('item.timeUnknown') : format(new Date(item.dueAt!), 'h:mm a');
   return (
     <AssignmentLink
       item={item}
@@ -36,7 +36,7 @@ function Chip({ item, course, now, showCourse = true }: { item: Item; course: Co
       </span>
       <span className="flex min-w-0 items-center justify-between gap-2 pl-4 text-db-faint">
         {showCourse ? <span data-testid="chip-course" className="min-w-0 truncate caption-5 no-underline">{course?.code ?? t('cal.noCourse')}</span> : <span />}
-        <span className="shrink-0 font-mono caption-5 tabular-nums no-underline">{time}</span>
+        <span className="min-w-0 truncate font-mono caption-5 tabular-nums no-underline" title={item.dueDateOnly ? time : undefined}>{time}</span>
       </span>
     </AssignmentLink>
   );

@@ -287,6 +287,7 @@ function fillFromTitle(m: Item, now: Date): void {
   if (!match) return;
   m.dueAt = match.dueAt;
   m.dueFrom = 'title';
+  if (!match.hasTime) m.dueDateOnly = true;
 }
 
 /**

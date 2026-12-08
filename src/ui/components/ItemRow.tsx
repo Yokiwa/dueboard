@@ -9,10 +9,10 @@ import { NotSure } from './NotSure';
 /** Title + "source · due time" on the left, countdown badge on the right. The title links to the item. */
 export function ItemRow({ item, now }: { item: Item; now: Date }) {
   const t = useT();
-  const when = item.dueAt ? formatDueAt(new Date(item.dueAt), now) : t('badge.noDue');
+  const when = item.dueAt ? formatDueAt(new Date(item.dueAt), now, item.dueDateOnly) : t('badge.noDue');
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <div className="assignment-summary flex items-center justify-between gap-3">
+      <div className="assignment-copy flex min-w-0 flex-col gap-0.5">
         <AssignmentLink
           item={item}
           target="_blank"
@@ -25,7 +25,7 @@ export function ItemRow({ item, now }: { item: Item; now: Date }) {
         {item.dueFrom === 'platform' ? (
           <span className="caption-5 text-db-faint" title={item.dueEvidence}>{`${t('item.readFrom', { platform: item.duePlatform ?? '' })} · ${when}`}</span>
         ) : item.dueFrom === 'title' ? (
-          <span className="caption-5 text-db-faint">{`${t('item.fromTitle')} · ${when}`}</span>
+          <span className="caption-5 text-db-faint" title={item.dueDateOnly ? t('item.timeUnknown') : undefined}>{`${t('item.fromTitle')} · ${when}`}</span>
         ) : (
           <span className="caption-5 text-db-faint">{`${sourceLabel(item, t)} · ${when}`}</span>
         )}
