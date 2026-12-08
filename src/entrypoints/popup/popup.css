@@ -1,5 +1,6 @@
 .dueboard-popup {
-  width: min(380px, 100vw);
+  /* The browser sizes the toolbar popup from this document's intrinsic width. */
+  width: 380px;
   min-height: 0;
   margin: 0;
   background: var(--theme-page);
@@ -8,11 +9,11 @@
 
 .popup-shell {
   background: var(--theme-page);
-  padding: 0 12px 12px;
+  max-height: 420px;
 }
 
 .popup-header {
-  margin-inline: -12px;
+  flex: none;
   padding: 9px 12px;
   background: #202a31;
   color: #e9efee;
@@ -29,6 +30,25 @@
 
 .popup-header button:hover {
   background: #34454c;
+}
+
+.popup-content {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px 8px 8px 12px;
+}
+
+.popup-content > * {
+  flex-shrink: 0;
+}
+
+.popup-footer {
+  flex: none;
+  border-top: 1px solid var(--theme-line);
+  padding: 8px 12px 10px;
 }
 
 .popup-shell .next-due-banner {
@@ -60,6 +80,22 @@
   font-size: 1.65rem;
   letter-spacing: -0.035em;
   color: var(--theme-ink);
+  white-space: nowrap;
+}
+
+.popup-shell .next-due-controls {
+  align-items: center;
+  gap: 10px;
+}
+
+.popup-shell .next-due-actions {
+  flex: none;
+  white-space: nowrap;
+}
+
+.popup-shell .next-due-actions > * {
+  gap: 5px;
+  padding-inline: 9px;
 }
 
 .popup-shell .next-due-banner .bg-db-ink {
@@ -88,11 +124,12 @@
 }
 
 .popup-shell .popup-dashboard-button {
+  width: 100%;
   min-height: 36px;
   border-radius: 7px;
   justify-content: space-between;
 }
 
-.popup-shell > details {
+.popup-content > details {
   border-radius: 7px;
 }
