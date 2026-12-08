@@ -28,7 +28,6 @@ import { CoursesView } from '../../ui/views/CoursesView';
 import { CalendarView } from '../../ui/views/CalendarView';
 import { TodoView } from '../../ui/views/TodoView';
 import { DueSoonView } from '../../ui/views/DueSoonView';
-import { GradesView } from '../../ui/views/GradesView';
 import type { Dashboard } from '../../core/dashboard';
 import { syllabusSuggestions, unreadableSyllabi } from '../../core/syllabusSuggestions';
 import type { SyllabusView } from '../../ui/components/SyllabusSuggestions';
@@ -40,7 +39,6 @@ const VIEW_LABEL: Record<View, MessageKey> = {
   courses: 'tabs.courses',
   calendar: 'tabs.calendar',
   todo: 'tabs.todo',
-  grades: 'tabs.grades',
 };
 
 /**
@@ -58,8 +56,7 @@ export function lastSynced(store: StoreShape): string | null {
   return times[0] ?? null;
 }
 
-function ViewBody({ view, dashboard, store, now, syllabus, completed }: { view: View; dashboard: Dashboard; store: StoreShape; now: Date; syllabus: SyllabusView; completed: CompletedPlacement }) {
-  if (view === 'grades') return <GradesView dashboard={dashboard} store={store} now={now} />;
+function ViewBody({ view, dashboard, now, syllabus, completed }: { view: View; dashboard: Dashboard; now: Date; syllabus: SyllabusView; completed: CompletedPlacement }) {
   if (view === 'courses') return <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={completed} />;
   if (view === 'calendar') return <CalendarView dashboard={dashboard} now={now} />;
   return <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />;
@@ -155,7 +152,6 @@ export function App() {
               <ViewBody
                 view={view}
                 dashboard={dashboard}
-                store={store}
                 now={now}
                 syllabus={{ suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) }}
                 completed={store.settings.completed}

@@ -1,4 +1,3 @@
-import type { CourseGradebook, GradeRow } from '../../core/grades';
 import { DEFAULT_SETTINGS, type RawCourse, type RawItem, type RawLink, type RawMeeting, type StoreShape } from '../../core/types';
 
 /*
@@ -9,17 +8,6 @@ import { DEFAULT_SETTINGS, type RawCourse, type RawItem, type RawLink, type RawM
 
 const HOUR = 3_600_000;
 const BS = 'https://purdue.brightspace.com';
-
-/** A demo gradebook row: points, and Brightspace's weighted share of the course when `w` is given. */
-const gr = (id: string, name: string, earned: number | null, possible: number, w?: number): GradeRow => ({
-  id, name, isCategory: false, earned, possible,
-  weightedEarned: w !== undefined && earned !== null ? (earned / possible) * w : null, weightedPossible: w !== undefined && earned !== null ? w : null, weight: null,
-});
-const GRADEBOOKS: Record<string, CourseGradebook> = {
-  '1801': { rows: [gr('c1', 'Project 1', 96, 100, 10), gr('c2', 'Project 2', 88, 100, 10), gr('c3', 'Exam 1', 86, 100, 20), gr('c4', 'Exam 2', null, 100)], final: null },
-  '2611': { rows: [gr('m1', 'Quiz 1', 9, 10), gr('m2', 'Quiz 2', 8, 10), gr('m3', 'Midterm 1', 81, 100), gr('m4', 'Final exam', null, 150)], final: null },
-  '1721': { rows: [gr('p1', 'Lab 1', 20, 20), gr('p2', 'Lab 2', 18, 20), gr('p3', 'Exam 1', 74, 100)], final: null },
-};
 
 const COURSES = [
   { ou: '1801', code: 'CS 18000', name: 'CS 18000 Problem Solving and Object-Oriented Programming' },
@@ -112,7 +100,7 @@ export function demoStore(now: Date): StoreShape {
   return {
     schemaVersion: 1,
     snapshots: {
-      brightspace: { syncedAt: synced, courses: bsCourses, items: bsItems, links, partial: [], meetings: meetings(now), gradebooks: GRADEBOOKS },
+      brightspace: { syncedAt: synced, courses: bsCourses, items: bsItems, links, partial: [], meetings: meetings(now) },
       gradescope: { syncedAt: synced, courses: [{ source: 'gradescope', sourceCourseId: '1801', name: 'CS 18000', code: 'CS 18000', url: 'https://www.gradescope.com/courses/1801' }], items: gsItems, links: [], partial: [] },
       pearson: { syncedAt: synced, courses: [{ source: 'pearson', sourceCourseId: 'mylab-261', name: 'MyLab Math for MA 26100', code: null, url: 'https://mylab.pearson.com/' }], items: pearsonItems, links: [], partial: [] },
     },
@@ -134,6 +122,6 @@ export function demoStore(now: Date): StoreShape {
     },
     syllabusNav: {},
     completion: {},
-    grades: { credits: { '1801': 4, '2611': 4, '1721': 4, '1061': 3 }, overrides: {}, syllabusOffers: {}, whatIf: {} },
+    grades: { credits: {}, overrides: {}, syllabusOffers: {}, whatIf: {} },
   };
 }
