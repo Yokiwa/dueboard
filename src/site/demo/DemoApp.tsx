@@ -3,6 +3,7 @@ import { buildDashboard, dueCounts, type DueRange } from '../../core/dashboard';
 import { syllabusSuggestions, unreadableSyllabi } from '../../core/syllabusSuggestions';
 import { displayedTheme } from '../../core/theme';
 import type { DashboardTheme } from '../../core/types';
+import { DashboardPanel } from '../../ui/components/DashboardPanel';
 import { AppShell } from '../../ui/components/AppShell';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
@@ -68,6 +69,11 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
   const dashboard = useMemo(() => (store ? buildDashboard(store, new Date(minute * 60_000)) : null), [store, minute]);
   const [view, setView] = useState<View>('courses');
   const [dueList, setDueList] = useState<DueRange | null>(null);
+  const alignPanel = useRef(false);
+  const openDueList = (range: DueRange | null) => {
+    alignPanel.current = true;
+    setDueList(range);
+  };
   const [note, setNote] = useState(false);
   const noteTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
@@ -89,18 +95,18 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
   const bento = (
     <section aria-label="This week at a glance" className="dashboard-bento" data-has-deadline={Boolean(dashboard.nextDue?.dueAt)}>
       <NextDueBanner item={dashboard.nextDue} course={nextCourse} now={now} />
-      <StatTiles within48={counts.within48} week={counts.week} {...(variant === 'hero' ? {} : { open: dueList, onOpen: setDueList })} />
+      <StatTiles within48={counts.within48} week={counts.week} {...(variant === 'hero' ? {} : { open: dueList, onOpen: openDueList })} />
       <WeekLoad items={dashboard.items} now={now} />
     </section>
   );
   const syllabus = { suggestions: syllabusSuggestions(store, dashboard, now), unreadable: unreadableSyllabi(store, dashboard) };
   const pickView = (v: View) => {
-    setDueList(null);
+    openDueList(null);
     setView(v);
   };
   const viewName = translate(({ courses: 'tabs.courses', calendar: 'tabs.calendar', todo: 'tabs.todo' } as const)[view]);
   const body = dueList ? (
-    <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={setDueList} onBack={() => setDueList(null)} backLabel={viewName} />
+    <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={openDueList} onBack={() => openDueList(null)} backLabel={viewName} />
   ) : view === 'courses' ? (
       <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={store.settings.completed} />
     ) : view === 'calendar' ? (
@@ -109,9 +115,9 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
       <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />
     );
   const views = (
-    <div key={dueList ? 'due-soon' : view} className="dashboard-view-content" data-view={dueList ? 'due-soon' : view}>
+    <DashboardPanel key={dueList ? 'due-soon' : view} view={dueList ? 'due-soon' : view} align={alignPanel.current}>
       {body}
-    </div>
+    </DashboardPanel>
   );
 
   let content: ReactNode;
@@ -129,7 +135,9 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
     content = (
       <AppShell nav={<ViewTabs view={view} onChange={pickView} />}>
         <div className="demo-header">
-          <span className="demo-chip">Sample data</span>
+          <h2 className="demo-workspace-heading">
+            {dueList ? translate(dueList === 'within48' ? 'soon.title48' : 'soon.titleWeek') : viewName}
+          </h2>
           <ThemeSwitcher theme={theme} onChange={onThemeChange} />
         </div>
         {bento}

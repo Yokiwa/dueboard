@@ -1,5 +1,5 @@
 import { AssignmentLink } from '../components/AssignmentLink';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
 import type { Course, Item } from '../../core/types';
@@ -8,6 +8,7 @@ import { useT, type MessageKey } from '../i18n';
 import { DueBadge } from '../components/DueBadge';
 import { ManualItemForm } from '../components/ManualItemForm';
 import { CaretRight, CheckCircle, Plus, X } from '@phosphor-icons/react';
+import { clearMotion, settle } from '../dashboardMotion';
 import { secondaryBtn } from '../forms';
 import { SyllabusSuggestions, type SyllabusView } from '../components/SyllabusSuggestions';
 
@@ -159,14 +160,26 @@ export function TodoView({ dashboard, now, syllabus }: { dashboard: Dashboard; n
 
 /** A collapsed list under one line ("Completed (3)"), with an optional note shown when it is opened. */
 function Collapsed({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  const tween = useRef<ReturnType<typeof settle>>(undefined);
+  useLayoutEffect(() => {
+    const panel = content.current;
+    return () => { if (panel) clearMotion(panel, tween.current); };
+  }, []);
   return (
-    <details className="group rounded-lg">
+    <details className="dashboard-folder group" onToggle={(event) => {
+      if (!content.current) return;
+      clearMotion(content.current, tween.current);
+      tween.current = event.currentTarget.open ? settle(content.current, -5, 0.18) : undefined;
+    }}>
       <summary className="db-press flex cursor-pointer list-none items-center gap-2 rounded-sm caption-3 text-db-muted hover:text-db-text [&::-webkit-details-marker]:hidden">
         <CaretRight aria-hidden="true" size={12} weight="bold" className="transition-transform duration-300 ease-db group-open:rotate-90" />
         {label}
       </summary>
-      {hint && <p className="m-0 mt-2 caption-4 text-db-faint">{hint}</p>}
-      <ul className="m-0 mt-2 list-none p-0">{children}</ul>
+      <div ref={content} className="dashboard-folder-content">
+        {hint && <p className="m-0 mt-2 caption-4 text-db-faint">{hint}</p>}
+        <ul className="m-0 mt-2 list-none p-0">{children}</ul>
+      </div>
     </details>
   );
 }

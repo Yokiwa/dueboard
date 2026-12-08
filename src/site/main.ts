@@ -18,3 +18,32 @@ if (document.querySelector('[data-demo]')) {
 if (document.querySelector('form[data-site-form]')) {
   void import('./lib/siteForm').then((m) => m.initSiteForms());
 }
+
+const sculpture = document.querySelector<HTMLElement>('[data-demo-sculpture]');
+const dataSaver = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+if (sculpture && 'WebGL2RenderingContext' in window && 'IntersectionObserver' in window && 'ResizeObserver' in window &&
+    !dataSaver.connection?.saveData && (dataSaver.deviceMemory ?? 8) >= 4 &&
+    (navigator.hardwareConcurrency || 8) >= 6) {
+  const enhanced = matchMedia('(min-width: 761px) and (prefers-reduced-motion: no-preference)');
+  const reducedData = matchMedia('(prefers-reduced-data: reduce)');
+  let dispose: (() => void) | undefined;
+  let generation = 0;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return;
+    observer.unobserve(sculpture);
+    const active = generation;
+    void import('./demo/sculpture').then(({ mountDemoSculpture }) => {
+      if (generation === active && enhanced.matches && !reducedData.matches) dispose = mountDemoSculpture(sculpture);
+    }).catch(() => { /* Static decoration remains visible. */ });
+  });
+  const sync = () => {
+    generation += 1;
+    observer.disconnect();
+    dispose?.();
+    dispose = undefined;
+    if (enhanced.matches && !reducedData.matches) observer.observe(sculpture);
+  };
+  enhanced.addEventListener('change', sync);
+  reducedData.addEventListener('change', sync);
+  sync();
+}

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { displayName } from '../../core/courseName';
 import { cardView, nextWeeks } from '../../core/courseWeek';
 import type { Course, CourseLink, Item } from '../../core/types';
@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { ItemRow } from '../components/ItemRow';
 import { LinkPill } from '../components/LinkPill';
 import { toggleDone } from '../../storage/store';
+import { clearMotion, settle } from '../dashboardMotion';
 import { CaretRight, WarningCircle } from '@phosphor-icons/react';
 
 const textBtn = 'db-press mt-1 cursor-pointer self-start rounded-sm border-0 bg-transparent p-0 body-5 text-db-accent hover:underline hover:underline-offset-4';
@@ -27,8 +28,31 @@ export function CourseCard({ course, items, links, now, showDone = true, onOpen 
   // is only counted here and listed in the course detail; undated work lives in the detail only.
   const [weeks, setWeeks] = useState(1);
   const view = cardView(items, now, weeks, showDone);
+  const cardRef = useRef<HTMLElement>(null);
+  const previous = useRef<{ width: number; rows: Map<string, number> }>(undefined);
+  const order = JSON.stringify([view.pending.map((item) => item.id), view.done.map((item) => item.id)]);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const bounds = card.getBoundingClientRect();
+    const rows = [...card.querySelectorAll<HTMLElement>('[data-assignment-row]')];
+    const positions = rows.map((row) => [row.dataset.assignmentRow!, row.getBoundingClientRect().top - bounds.top] as const);
+    const last = previous.current;
+    previous.current = { width: bounds.width, rows: new Map(positions) };
+    if (!last || last.width !== bounds.width) return;
+
+    const active: [HTMLElement, ReturnType<typeof settle>][] = [];
+    for (const [index, [id, top]] of positions.entries()) {
+      const old = last.rows.get(id);
+      if (old === undefined || Math.abs(old - top) < 1 || Math.abs(old - top) > 220) continue;
+      const row = rows[index]!;
+      active.push([row, settle(row, old - top)]);
+    }
+    return () => { for (const [row, tween] of active) clearMotion(row, tween); };
+  }, [order]);
+
   const row = (i: Item) => (
-    <li key={i.id} className="flex items-center gap-3 border-t border-db-border-soft py-3">
+    <li key={i.id} data-assignment-row={i.id} className="flex items-center gap-3 border-t border-db-border-soft py-3">
       <input
         type="checkbox"
         aria-label={t('done.mark', { title: i.title })}
@@ -47,10 +71,9 @@ export function CourseCard({ course, items, links, now, showDone = true, onOpen 
   const shortcuts = links.filter((l) => l.category !== 'website' || l.source === 'manual');
   return (
     <article
+      ref={cardRef}
       aria-label={course.code}
       style={{ '--course-color': course.color } as CSSProperties}
-      // Bento: a course with three or more rows of work this week takes a taller cell.
-      data-size={view.pending.length + view.done.length >= 3 ? 'tall' : undefined}
       className="dashboard-course db-rise flex flex-col gap-4 rounded-2xl border border-db-border bg-db-surface p-6"
     >
       <button

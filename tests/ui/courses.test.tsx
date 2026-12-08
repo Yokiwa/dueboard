@@ -143,7 +143,7 @@ describe('CoursesView', () => {
 
   it('empty dashboard shows a hint', () => {
     renderIn('en', <CoursesView dashboard={dash({})} now={NOW} />);
-    expect(screen.getByText('No courses yet. They will appear here after the first sync.')).toBeTruthy();
+    expect(screen.getByText('No courses yet. Refresh after signing in to Brightspace.')).toBeTruthy();
   });
 
   it('detail has Add assignment and Add link buttons that open forms for this course', () => {

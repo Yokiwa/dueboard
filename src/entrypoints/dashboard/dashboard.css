@@ -317,7 +317,6 @@
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 1.4s ease, color 1.4s ease, border-color 1.4s ease;
 }
 
 .dashboard-theme-switcher:hover {
@@ -363,14 +362,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-
-.dashboard-bento > * {
-  animation: bento-in 620ms var(--ease-db) both;
-}
-
-.dashboard-bento > :nth-child(2) { animation-delay: 70ms; }
-.dashboard-bento > :nth-child(3) { animation-delay: 140ms; }
-.dashboard-bento > :nth-child(4) { animation-delay: 210ms; }
 
 .dashboard-bento > .next-due-banner {
   grid-column: span 2;
@@ -546,7 +537,6 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--theme-accent) 45%, var(--theme-subtle));
   transform-origin: bottom;
-  animation: bar-grow 700ms var(--ease-db) both 260ms;
 }
 
 .bento-week-days li[data-empty] .bento-week-bar {
@@ -599,47 +589,6 @@
 .dashboard-view-content {
   position: relative;
   min-width: 0;
-  view-transition-name: dashboard-content;
-  animation: dashboard-view-enter 380ms cubic-bezier(.2,.75,.25,1) both;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
-:root.theme-transitioning::view-transition-old(root) {
-  animation: theme-fade-out 900ms ease-in-out both;
-}
-
-:root.theme-transitioning::view-transition-new(root) {
-  animation: theme-fade-in 900ms ease-in-out both;
-}
-
-::view-transition-old(dashboard-content) {
-  opacity: 0;
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-new(dashboard-content) {
-  animation: dashboard-view-new 240ms cubic-bezier(.2,.75,.25,1) both;
-  mix-blend-mode: normal;
-}
-
-@supports (view-transition-name: dashboard-content) {
-  .dashboard-view-content {
-    animation: none;
-  }
-}
-
-/* Course tiles: a course with more work this week gets a taller cell, and the grid packs the gaps. */
-.dashboard-courses {
-  grid-auto-flow: dense;
-}
-
-.dashboard-course[data-size='tall'] {
-  grid-row: span 2;
 }
 
 /* Each tile takes its course color as a faint wash at the top, and as its border on hover. */
@@ -689,52 +638,6 @@
   background: var(--theme-surface);
   padding: clamp(28px, 5vw, 56px);
   box-shadow: inset 0 1px 0 var(--theme-highlight), 0 22px 60px var(--theme-shadow);
-}
-
-@keyframes bento-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes bar-grow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: none;
-  }
-}
-
-@keyframes dashboard-view-enter {
-  from {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes theme-fade-out {
-  to { opacity: 0; }
-}
-
-@keyframes theme-fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes dashboard-view-new {
-  from {
-    clip-path: inset(0 7% 0 0);
-  }
-  to { clip-path: inset(0); }
 }
 
 @media (max-width: 1100px) {
@@ -819,23 +722,418 @@
     padding: 22px !important;
   }
 
-  .dashboard-course[data-size='tall'] {
-    grid-row: auto;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard-bento > *,
   .bento-week-bar,
   .dashboard-view-content,
-  :root.theme-transitioning::view-transition-old(root),
-  :root.theme-transitioning::view-transition-new(root),
-  ::view-transition-old(dashboard-content),
-  ::view-transition-new(dashboard-content) {
+  .dashboard-folder-content {
     animation: none;
   }
 
   .dashboard-course:hover {
     transform: none;
+  }
+}
+/* Workspace: one navigation rail, one date band, one reading surface. */
+.dashboard-shell {
+  --workspace-rail: #202a31;
+  --workspace-rail-width: 164px;
+  --workspace-rail-ink: #e9efee;
+  --workspace-mark: #a5d9c6;
+  --workspace-paper: color-mix(in srgb, var(--theme-surface) 78%, var(--theme-page));
+  --workspace-rule: color-mix(in srgb, var(--theme-line) 85%, var(--theme-ink));
+  --workspace-muted: color-mix(in srgb, var(--theme-muted) 73%, var(--theme-ink));
+  --color-db-faint: color-mix(in srgb, var(--theme-faint) 53%, var(--theme-ink));
+  --workspace-scroll-margin: 22px;
+  display: grid;
+  grid-template-columns: var(--workspace-rail-width) minmax(0, 1fr);
+  max-width: 1680px;
+  min-height: 680px;
+  overflow: visible;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 9px;
+  /* The shell paints the full column while the navigation stays sticky. */
+  background: linear-gradient(to right, var(--workspace-rail) var(--workspace-rail-width), var(--workspace-paper) var(--workspace-rail-width));
+  box-shadow: none;
+  transition: none;
+}
+
+.dueboard-dashboard.dueboard-themed {
+  background: var(--theme-page);
+  transition: none;
+}
+
+.dashboard-shell > .dashboard-rail {
+  position: sticky;
+  inset: 18px auto auto;
+  align-self: start;
+  align-items: stretch;
+  width: auto;
+  min-height: min(680px, calc(100svh - 36px));
+  padding: 19px 11px;
+  border: 0;
+  border-radius: 8px 0 0 0;
+  background: var(--workspace-rail);
+  color: var(--workspace-rail-ink);
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-brand {
+  justify-content: flex-start;
+  gap: 9px;
+  padding-inline: 7px;
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-brand span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  font-size: 1.03rem;
+  font-weight: 650;
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-tabs {
+  gap: 4px;
+  padding-top: 9px;
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-tab {
+  position: relative;
+  justify-content: flex-start;
+  min-height: 44px;
+  flex-direction: row;
+  gap: 9px;
+  padding-inline: 10px;
+  border-radius: 4px;
+  color: #b8c6c7;
+  font-size: .8125rem;
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-tab:hover,
+.dashboard-shell > .dashboard-rail .dashboard-tab[aria-selected='true'] {
+  background: #35444d;
+  color: var(--workspace-rail-ink);
+  box-shadow: none;
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-tab[aria-selected='true']::before {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  background: var(--workspace-mark);
+  content: '';
+}
+
+.dashboard-shell > .dashboard-rail .dashboard-tab[aria-selected='true'] svg {
+  color: var(--workspace-mark);
+}
+
+.dashboard-shell > .dashboard-main {
+  margin: 0;
+  padding: clamp(16px, 2.5vw, 38px);
+  gap: 22px;
+}
+
+.dashboard-shell .dashboard-header {
+  gap: 16px;
+  padding: 0 0 17px;
+  border-bottom: 1px solid var(--workspace-rule);
+}
+
+.dashboard-shell .dashboard-header h1 {
+  font-size: clamp(1.45rem, 2.5vw, 2.15rem);
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+
+.dashboard-shell .dashboard-date {
+  font-family: var(--font-mono);
+  color: var(--workspace-muted);
+  letter-spacing: .02em;
+}
+
+.dashboard-shell .dashboard-bento {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1.45fr) minmax(95px, .64fr) minmax(0, 1.15fr);
+  grid-template-rows: repeat(2, minmax(76px, auto));
+  gap: 0;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 7px;
+  background: var(--theme-surface);
+}
+
+.dashboard-shell .dashboard-bento > .next-due-banner {
+  grid-area: 1 / 1 / 3 / 2;
+  min-height: 0;
+  border: 0 !important;
+  border-inline-end: 1px solid var(--workspace-rule) !important;
+  border-radius: 6px 0 0 6px !important;
+  background: var(--theme-subtle) !important;
+  padding: 16px 19px !important;
+}
+
+.dashboard-shell .dashboard-bento .bento-stat {
+  min-height: 76px;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dashboard-shell .dashboard-bento .bento-stat + .bento-stat {
+  border-top: 1px solid var(--theme-line);
+}
+
+.dashboard-shell .dashboard-bento .bento-stat[aria-pressed='true'] {
+  background: var(--theme-accent-soft);
+  box-shadow: inset 2px 0 var(--theme-accent);
+}
+
+.dashboard-shell .dashboard-bento .bento-week {
+  grid-area: 1 / 3 / 3 / 4;
+  min-width: 0;
+  padding: 14px;
+  border: 0;
+  border-inline-start: 1px solid var(--workspace-rule);
+  border-radius: 0 6px 6px 0;
+  box-shadow: none;
+}
+
+.dashboard-shell .dashboard-bento[data-has-deadline='false'] .bento-stat {
+  grid-column: 1 / 3;
+}
+
+.dashboard-shell .bento-stat-icon {
+  inset: 12px 13px auto auto;
+  width: 16px;
+  height: 16px;
+}
+
+.dashboard-shell .bento-stat-number {
+  font-size: 1.65rem;
+}
+
+.dashboard-shell .bento-week-bar {
+  border-radius: 2px;
+}
+
+.dashboard-shell .bento-week-day,
+.dashboard-shell .bento-stat-label {
+  color: var(--workspace-muted);
+}
+
+.dashboard-shell .next-due-countdown {
+  font-family: var(--font-mono);
+  font-size: clamp(1.75rem, 3vw, 2.65rem);
+  line-height: 1.1;
+  letter-spacing: -.065em;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-shell .next-due-title {
+  font-size: clamp(1rem, 1.55vw, 1.4rem);
+}
+
+.dashboard-shell .next-due-banner .bg-db-ink {
+  background: var(--theme-ink);
+  color: var(--theme-surface);
+}
+
+.dashboard-shell .dashboard-bento,
+.dashboard-view,
+.dashboard-view-content {
+  scroll-margin-top: var(--workspace-scroll-margin, 85px);
+}
+
+.dashboard-shell .dashboard-view {
+  gap: 10px;
+  padding-top: 0;
+}
+
+.dashboard-shell .dashboard-view-heading {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--workspace-rule);
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+}
+
+.dashboard-shell .dashboard-view-heading::after {
+  content: none;
+}
+
+.dashboard-courses {
+  grid-template-columns: repeat(auto-fit, minmax(min(268px, 100%), 1fr));
+  grid-auto-flow: row;
+  align-items: start;
+}
+
+.dashboard-course,
+.dashboard-view-content > section {
+  border-radius: 7px !important;
+  background: var(--theme-surface) !important;
+  box-shadow: none !important;
+}
+
+.dashboard-course {
+  padding: 16px !important;
+  border-top: 2px solid color-mix(in srgb, var(--course-color, var(--theme-accent)) 58%, var(--theme-muted)) !important;
+  overflow: visible;
+}
+
+.dashboard-course:hover {
+  transform: none;
+  box-shadow: none !important;
+}
+
+.dashboard-view-content :where([role='grid'], [data-testid='grades'], dialog) {
+  border-radius: 7px;
+}
+
+.dashboard-view-content .dashboard-folder {
+  border-top: 1px solid var(--theme-line);
+  padding-top: 9px;
+}
+
+.dashboard-folder summary {
+  min-height: 34px;
+}
+
+.dashboard-folder-content {
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--theme-line);
+}
+
+.dashboard-shell .db-rise,
+.dashboard-view-content .db-rise,
+.dashboard-shell .db-flame,
+.dashboard-shell .animate-ping,
+.dashboard-shell .animate-pulse {
+  animation: none;
+}
+
+/* Keep the selected theme readable immediately and let long assignment names wrap. */
+.dashboard-shell .db-press {
+  transition-property: box-shadow, transform;
+}
+
+.dashboard-course [data-title] {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-shell .dashboard-sync [role='status'] > span.animate-pulse {
+  border: 2px solid var(--theme-accent);
+  background: transparent;
+}
+
+.site .demo-root[data-variant='full'] {
+  --workspace-scroll-margin: 82px;
+}
+
+.site .demo-root[data-variant='full'] .dashboard-shell {
+  --workspace-scroll-margin: 84px;
+}
+
+.site .demo-root[data-variant='full'] .dashboard-rail {
+  top: 74px;
+}
+
+@media (max-width: 940px) {
+  .dashboard-shell .dashboard-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .dashboard-shell .dashboard-bento > .next-due-banner,
+  .dashboard-shell .dashboard-bento .bento-week {
+    grid-area: auto / 1 / auto / -1;
+    border-inline: 0 !important;
+  }
+
+  .dashboard-shell .dashboard-bento > .next-due-banner {
+    border-bottom: 1px solid var(--workspace-rule) !important;
+  }
+
+  .dashboard-shell .dashboard-bento .bento-week {
+    border-top: 1px solid var(--workspace-rule);
+  }
+
+  .dashboard-shell .dashboard-bento .bento-stat,
+  .dashboard-shell .dashboard-bento[data-has-deadline='false'] .bento-stat {
+    grid-column: auto;
+  }
+
+  .dashboard-shell .dashboard-bento .bento-stat + .bento-stat {
+    border-top: 0;
+    border-inline-start: 1px solid var(--theme-line);
+  }
+}
+
+@media (max-width: 720px) {
+  .dashboard-shell {
+    --workspace-scroll-margin: 67px;
+    display: block;
+    background: var(--workspace-paper);
+  }
+
+  .dashboard-shell > .dashboard-rail {
+    inset: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 7px 7px 0 0;
+    background: #202a31;
+    backdrop-filter: none;
+  }
+
+  .site .demo-root[data-variant='full'] .dashboard-shell {
+    --workspace-scroll-margin: 125px;
+  }
+
+  .site .demo-root[data-variant='full'] .dashboard-rail {
+    top: 64px;
+  }
+
+  .dashboard-shell > .dashboard-rail .dashboard-brand {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .dashboard-shell > .dashboard-rail .dashboard-brand > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip: rect(0 0 0 0);
+  }
+
+  .dashboard-shell > .dashboard-rail .dashboard-tabs {
+    gap: 2px;
+    padding: 0;
+  }
+
+  .dashboard-shell > .dashboard-rail .dashboard-tab {
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 2px;
+    font-size: clamp(.65rem, 2.8vw, .78rem);
+  }
+
+  .dashboard-shell > .dashboard-rail .dashboard-tab svg {
+    width: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell *,
+  .dashboard-folder summary svg {
+    transition-duration: 0s !important;
   }
 }
