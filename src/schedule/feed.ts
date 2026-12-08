@@ -89,6 +89,8 @@ export function refreshDue(s: ClassSchedule | undefined, now: Date, when: 'auto'
   const failed = s.error ? Date.parse(s.error.at) : -Infinity;
   if (failed > read) {
     const signedOut = s.error!.reason === 'signed_out';
+    // Signing in changes the session immediately, even when a previous retry just failed.
+    if (when === 'visit' && signedOut) return true;
     const wait = when === 'visit' ? ON_VISIT_RETRY_MS : !signedOut ? RETRY_MS : when === 'signin' ? SIGN_IN_RETRY_MS : SIGNED_OUT_RETRY_MS;
     return t - failed >= wait;
   }

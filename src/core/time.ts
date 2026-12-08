@@ -34,12 +34,13 @@ export function relativeLate(dueAt: Date, now: Date): string {
 }
 
 /** Absolute due time: "Today 11:59 PM", "Tomorrow 11:59 PM", "Nov 7, 11:59 PM" (year added when it differs). */
-export function formatDueAt(dueAt: Date, now: Date): string {
+export function formatDueAt(dueAt: Date, now: Date, dateOnly = false): string {
   const days = differenceInCalendarDays(dueAt, now);
   const time = format(dueAt, 'h:mm a');
-  if (days === 0) return `Today ${time}`;
-  if (days === 1) return `Tomorrow ${time}`;
-  return `${format(dueAt, isSameYear(dueAt, now) ? 'MMM d' : 'MMM d, yyyy')}, ${time}`;
+  if (days === 0) return dateOnly ? 'Today' : `Today ${time}`;
+  if (days === 1) return dateOnly ? 'Tomorrow' : `Tomorrow ${time}`;
+  const date = format(dueAt, isSameYear(dueAt, now) ? 'MMM d' : 'MMM d, yyyy');
+  return dateOnly ? date : `${date}, ${time}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

@@ -115,8 +115,10 @@ describe('refreshDue', () => {
     expect(refreshDue(s(), at('2026-08-31T00:30:00Z'), 'visit')).toBe(false);
     expect(refreshDue(s(), at('2026-08-31T01:00:00Z'), 'visit')).toBe(true);
     const failed = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'signed_out' } });
-    expect(refreshDue(failed, at('2026-09-01T01:02:00Z'), 'visit')).toBe(false);
+    expect(refreshDue(failed, at('2026-09-01T01:02:00Z'), 'visit')).toBe(true);
     expect(refreshDue(failed, at('2026-09-01T01:05:00Z'), 'visit')).toBe(true);
+    const offline = s({ error: { at: '2026-09-01T01:00:00Z', reason: 'network' } });
+    expect(refreshDue(offline, at('2026-09-01T01:02:00Z'), 'visit')).toBe(false);
   });
 });
 
