@@ -942,6 +942,7 @@
   color: var(--theme-surface);
 }
 
+.dashboard-shell .dashboard-bento,
 .dashboard-view,
 .dashboard-view-content {
   scroll-margin-top: var(--workspace-scroll-margin, 85px);
