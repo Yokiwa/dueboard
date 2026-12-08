@@ -6,6 +6,7 @@ export async function resolveAssignmentTab(
   launch: NonNullable<ReturnType<typeof assignmentLaunch>>,
   read: () => Promise<Pick<FrameResult, 'status' | 'assignmentUrl'>>,
 ): Promise<string | false | 'closed'> {
+  if (launch.topic && launch.nativeLaunch) return launch.url;
   const result = await read().catch(() => undefined);
   if (result?.status === 'assignment_closed') return 'closed';
   if (result?.status === 'assignment' && result.assignmentUrl) return result.assignmentUrl;

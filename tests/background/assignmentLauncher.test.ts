@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assignmentButton, pearsonHomework, pearsonHomeworkAccess } from '../../src/background/assignmentControls';
 import { connectAssignmentLink, directLaunchControl, exactAssignmentLink, recognizesAssignment } from '../../src/visits/frame/assignment';
 import { assignmentLaunch } from '../../src/core/assignmentLaunch';
@@ -14,6 +14,14 @@ afterEach(() => { document.body.innerHTML = ''; });
 describe('assignment tab handoff', () => {
   const homework = { url: topic, title: 'Chapter 6 Homework', type: 'assignment' as const, sourceKeys: ['brightspace:topic:15'] };
   const launch = assignmentLaunch(homework)!;
+
+  it('skips the hidden frame for known Achieve homework but still excludes assessments', async () => {
+    const read = vi.fn(async () => ({ status: 'none' as const }));
+    const achieve = assignmentLaunch({ ...homework, nativeLaunch: true })!;
+    await expect(resolveAssignmentTab(achieve, read)).resolves.toBe(topic);
+    expect(read).not.toHaveBeenCalled();
+    expect(assignmentLaunch({ ...homework, nativeLaunch: true, title: 'Chapter 6 Quiz' })).toBeUndefined();
+  });
 
   it('opens the original Brightspace topic when the frame cannot resolve an Achieve destination', async () => {
     await expect(resolveAssignmentTab(launch, async () => ({ status: 'none' }))).resolves.toBe(topic);

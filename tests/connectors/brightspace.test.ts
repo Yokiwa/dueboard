@@ -554,6 +554,19 @@ describe('brightspace submissions for the whole term', () => {
 
 
 describe('non-homework content', () => {
+  it('marks only the Achieve module and its descendants for native launch', () => {
+    const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
+    const items = tocItems({ Modules: [
+      { Title: 'Homework (Achieve)', Topics: [], Modules: [
+        { Title: 'Chapter 6', Modules: [], Topics: [{ TopicId: 1, Title: 'HW 6', Url }] },
+      ] },
+      { Title: 'Homework (WileyPLUS)', Modules: [], Topics: [{ TopicId: 2, Title: 'HW 6', Url }] },
+    ] }, '42', 'https://purdue.brightspace.com');
+    expect(items.map(item => [item.sourceItemId, item.nativeLaunch])).toEqual([
+      ['topic:1', true], ['topic:2', undefined],
+    ]);
+  });
+
   it('excludes recitation meetings and announcements while keeping assigned recitation work and dated publisher topics', () => {
     const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
     const due = '2026-11-14T23:59:00Z';

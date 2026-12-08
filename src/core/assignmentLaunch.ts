@@ -22,7 +22,7 @@ function isTopic(url: URL): boolean {
   return url.hostname === BRIGHTSPACE_HOST && /^\/d2l\/le\/content\/\d+\/viewContent\/\d+\/View\/?$/i.test(url.pathname);
 }
 
-export function assignmentLaunch(item: Pick<Item, 'url' | 'launchUrl' | 'sourceKeys' | 'type' | 'title'>) {
+export function assignmentLaunch(item: Pick<Item, 'url' | 'launchUrl' | 'nativeLaunch' | 'sourceKeys' | 'type' | 'title'>) {
   if (item.type !== 'assignment' || /\b(quiz(?:zes)?|exams?|midterms?|tests?|timed|proctored)\b/i.test(item.title)) return;
   if (!URL.canParse(item.url)) return;
   const url = new URL(item.url);
@@ -39,6 +39,11 @@ export function assignmentLaunch(item: Pick<Item, 'url' | 'launchUrl' | 'sourceK
       (/^\/d2l\/(?:lti|le\/lti)\//i.test(raw.pathname) ||
         (/^\/d2l\/common\/dialogs\/quicklink\/quicklink\.d2l$/i.test(raw.pathname) && raw.searchParams.get('type') === 'lti'))
       ? raw.href : undefined;
-    return { url: url.href, topic: true, fastUrl };
+    return {
+      url: url.href,
+      topic: true,
+      fastUrl,
+      nativeLaunch: item.nativeLaunch === true || platformByTitle(item.title)?.id === 'achieve',
+    };
   }
 }

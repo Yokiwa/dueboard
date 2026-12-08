@@ -48,6 +48,8 @@ export interface RawItem {
   submitted: boolean;
   /** Absolute Brightspace launch URL (a content topic's Url), used to visit the platform. */
   launchUrl?: string;
+  /** The publisher needs Brightspace to launch the assignment in a normal tab. */
+  nativeLaunch?: true;
   /** The latest score the platform shows; the work may still be in progress. */
   score?: Score;
   /** The source answered "submitted or not" for this item (`submitted` is then an answer, not a default). */
@@ -213,6 +215,7 @@ export interface Item {
   url: string;
   /** Brightspace's assignment-specific launch, when a Content topic supplies one. */
   launchUrl?: string;
+  nativeLaunch?: true;
   sources: (SourceId | 'manual')[];
   /** "<source>:<sourceItemId>" for every merged source; keys of UserState.done */
   sourceKeys: string[];
