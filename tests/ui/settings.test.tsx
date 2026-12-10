@@ -31,6 +31,12 @@ describe('Settings', () => {
     await seed();
   });
 
+  it('Help offers Run setup again', async () => {
+    render(<Settings />);
+    const link = await screen.findByRole('link', { name: 'Run setup again' });
+    expect(link.getAttribute('href')).toMatch(/\/dashboard\.html\?setup=again$/);
+  });
+
   it('hide course toggles userState.hidden', async () => {
     render(<Settings />);
     await waitFor(() => row('CS 18000'));

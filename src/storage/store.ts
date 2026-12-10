@@ -2,9 +2,9 @@ import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
 import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_CUTOFFS, type CourseOverride, type Cutoffs, type ExtraRow } from '../core/grades';
-import { DEFAULT_SETTINGS, TIME_THEMES, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
+import { DEFAULT_SETTINGS, TIME_THEMES, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SetupState, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
 
-const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades', 'keepRunning'] as const;
+const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades', 'keepRunning', 'setup'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -127,6 +127,15 @@ function migrateWhatIf(v: unknown): WhatIf | null {
   return Object.keys(predictions).length || extra.length ? { predictions, extra } : null;
 }
 
+/** A stored record is kept (strings, once each). Without one, a student who already has data has done Connect. */
+function migrateSetup(v: unknown, hasSnapshots: boolean): SetupState {
+  if (v && typeof v === 'object' && Array.isArray((v as { completed?: unknown }).completed)) {
+    const ids = arr<unknown>((v as { completed: unknown[] }).completed).filter((id): id is string => typeof id === 'string');
+    return { completed: [...new Set(ids)] };
+  }
+  return { completed: hasSnapshots ? ['connect_v1'] : [] };
+}
+
 /** The Grades tab's data; anything unreadable is dropped, never guessed. */
 function migrateGrades(v: unknown): GradesState {
   const r = obj(v);
@@ -202,6 +211,7 @@ export function migrate(raw: unknown): StoreShape {
     ...(classSchedule && { classSchedule }),
     ...(typeof windowlessAt === 'string' && { keepRunning: { windowlessAt } }),
     grades: migrateGrades(r.grades),
+    setup: migrateSetup(r.setup, Object.keys(obj(r.snapshots)).length > 0),
   };
 }
 
@@ -321,6 +331,22 @@ export async function saveCaptured(entries: CapturedDue[]): Promise<void> {
   const next = { ...captured };
   for (const c of entries) next[capturedKey(c)] = c;
   await patchStore({ captured: next });
+}
+
+let setupQueue: Promise<unknown> = Promise.resolve();
+/**
+ * Records a setup step as done. Writes run in order, so two steps left quickly are both kept. A failed write is
+ * logged and does not stop the setup: the step just shows again next time.
+ */
+export function markSetupStep(id: string): Promise<void> {
+  const run = setupQueue.then(async () => {
+    const { setup } = await loadStore();
+    const completed = setup?.completed ?? [];
+    if (completed.includes(id)) return;
+    await browser.storage.local.set({ setup: { completed: [...completed, id] } });
+  }).catch((e: unknown) => console.warn('DueBoard: could not save setup progress', e));
+  setupQueue = run;
+  return run;
 }
 
 /** Forgets the class schedule link and its classes. */

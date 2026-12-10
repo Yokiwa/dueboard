@@ -270,6 +270,9 @@ export interface UserState {
   syllabusHidden: Record<string, true>;
 }
 export type VisitMode = 'auto' | 'manual' | 'off';
+export interface SetupState {
+  completed: string[];
+}
 export type DashboardTheme = 'nightowl' | 'morning-dew' | 'noon-cafe' | 'dusk-lullaby' | 'automatic';
 /** A palette Automatic can show: every theme except Automatic itself. */
 export type TimeTheme = Exclude<DashboardTheme, 'automatic'>;
@@ -351,6 +354,8 @@ export interface StoreShape {
   schemaVersion: 1;
   /** Last automatic sync that ran with no Chrome window open: proof Chrome stays running in the background (Windows). */
   keepRunning?: { windowlessAt: string };
+  /** Which first-run setup steps the student has done (ids like connect_v1). Always set by migrate. */
+  setup?: SetupState;
   /** Last public campus SSO entry selected by the student. A routing preference, never proof of authentication. */
   brightspaceSso?: BrightspaceSsoProvider;
   snapshots: Partial<Record<SourceId, Snapshot>>;

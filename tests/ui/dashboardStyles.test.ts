@@ -161,3 +161,30 @@ describe('toolbar popup', () => {
     expect(rules(bento, '.popup-upcoming').join(';')).toMatch(/border-radius:\s*16px/);
   });
 });
+
+describe('first-run setup', () => {
+  it('stops every setup animation under reduced motion', () => {
+    const animated = [...css.matchAll(/(\.setup-[\w-]+)\s*\{[^}]*animation(?:-name)?:/g)].map((m) => m[1]!);
+    expect(animated.length).toBeGreaterThan(0);
+    const reduced = /prefers-reduced-motion: reduce\)\s*\{\s*([^{]*)\{\s*animation:\s*none/g;
+    const stopped = [...css.matchAll(reduced)].flatMap((m) => m[1]!.split(',').map((x) => x.trim()));
+    for (const sel of new Set(animated.filter((s) => s !== '.setup-content'))) expect(stopped, sel).toContain(sel);
+    expect(stopped).toContain('.setup-content');
+  });
+
+  it('puts the finish hero above the done toast (z-50)', () => {
+    const z = Number(/\.setup-done\s*\{[^}]*z-index:\s*(\d+)/.exec(css)?.[1]);
+    expect(z).toBeGreaterThan(50);
+  });
+
+  it('fills the window past the page padding, and keeps the footer in view while a step scrolls', () => {
+    expect(css).toMatch(/\.setup-page\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0/);
+    // Taller than the window: centred only while it fits, so the top is never scrolled out of reach.
+    expect(css).toMatch(/\.setup-page\s*\{[^}]*justify-content:\s*safe center/);
+    expect(css).toMatch(/\.setup-body\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
+  });
+
+  it('drops the art and uses one column on a phone', () => {
+    expect(css).toMatch(/max-width: 720px\)\s*\{[\s\S]*?\.setup-card\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[\s\S]*?\.setup-art\s*\{\s*display:\s*none/);
+  });
+});

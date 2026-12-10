@@ -13,7 +13,7 @@ vi.mock('../../src/ui/messaging', () => ({ sendToBackground: vi.fn(async () => n
 import { App } from '../../src/entrypoints/dashboard/App';
 import { PopupApp } from '../../src/entrypoints/popup/App';
 import { Settings } from '../../src/entrypoints/options/Settings';
-import { saveSnapshot } from '../../src/storage/store';
+import { patchStore, saveSnapshot } from '../../src/storage/store';
 
 describe('Feedback entry points', () => {
   beforeEach(async () => {
@@ -23,6 +23,7 @@ describe('Feedback entry points', () => {
     vi.spyOn(browser.runtime, 'getManifest').mockReturnValue({ version: '1.7.0' } as never);
     vi.spyOn(browser.tabs, 'create').mockResolvedValue({} as never);
     await saveSnapshot('brightspace', { syncedAt: new Date().toISOString(), courses: [], items: [], links: [], partial: [] });
+    await patchStore({ setup: { completed: ['connect_v1', 'keep_running_v1', 'appearance_v1'] } });
   });
 
   it('dashboard header shows Feedback and opens the page with from=dashboard', async () => {

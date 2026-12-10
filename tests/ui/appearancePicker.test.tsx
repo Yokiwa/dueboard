@@ -67,6 +67,11 @@ describe('AppearancePicker', () => {
     expect(screen.queryByRole('group', { name: 'Automatic uses' })).toBeNull();
   });
 
+  it('can leave out the Automatic list', () => {
+    render(<AppearancePicker value={start} now={NOW} onChange={vi.fn().mockResolvedValue(undefined)} automatic={false} />);
+    expect(screen.queryByRole('group', { name: 'Automatic uses' })).toBeNull();
+  });
+
   it('the last ticked palette cannot be unticked', () => {
     setup({ ...start, automaticThemes: ['nightowl'] });
     const last = within(screen.getByRole('group', { name: 'Automatic uses' })).getByRole('checkbox', { name: 'Nightowl' }) as HTMLInputElement;

@@ -113,7 +113,7 @@ describe('newtab: marking the next deadline done moves the banner on', () => {
 
   it('shows the following deadline after ✓ Done', async () => {
     const at = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
-    await patchStore({ syncMeta: { brightspace: { lastSuccess: new Date().toISOString() }, gradescope: { lastSuccess: new Date().toISOString() } } });
+    await patchStore({ syncMeta: { brightspace: { lastSuccess: new Date().toISOString() }, gradescope: { lastSuccess: new Date().toISOString() } }, setup: { completed: ['connect_v1', 'keep_running_v1', 'appearance_v1'] } });
     await saveSnapshot('brightspace', {
       syncedAt: new Date().toISOString(), partial: [], links: [],
       courses: [{ source: 'brightspace', sourceCourseId: '1', name: 'CS 18000', code: 'CS 18000', url: 'u' }],

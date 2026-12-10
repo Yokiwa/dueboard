@@ -137,6 +137,9 @@ function Body({ store }: { store: StoreShape }) {
                 <ArrowUpRight aria-hidden="true" size={14} weight="bold" />
               </a>
             )}
+            <a href={browser.runtime.getURL('/dashboard.html?setup=again')} className={textLink}>
+              {t('settings.runSetup')}
+            </a>
             <button type="button" className={`${textLink} cursor-pointer border-0 bg-transparent p-0`} onClick={() => void copyShareLink().then((ok) => setShared(ok))}>
               {shared === true ? t('share.copied') : shared === false ? t('share.copyFailed', { url: SHARE_URL }) : t('settings.share')}
             </button>

@@ -14,6 +14,7 @@ import {
   setCourseVisible,
   saveCaptured,
   saveSettings,
+  markSetupStep,
   patchVisitState,
   removeManualItem,
   addManualLink,
@@ -173,6 +174,28 @@ describe('store', () => {
     expect(migrate({ settings: { automaticThemes: [] } }).settings.automaticThemes).toEqual(all);
     expect(migrate({ settings: { automaticThemes: 'nightowl' } }).settings.automaticThemes).toEqual(all);
     expect(migrate({ settings: {} }).settings.automaticThemes).toEqual(all);
+  });
+
+  it('an existing student has Connect done; a new one has nothing done', () => {
+    const snap = { syncedAt: 'x', courses: [], items: [], links: [], partial: [] };
+    expect(migrate({ snapshots: { brightspace: snap } }).setup).toEqual({ completed: ['connect_v1'] });
+    expect(migrate({}).setup).toEqual({ completed: [] });
+    expect(migrate({ setup: { completed: ['appearance_v1', 3, 'appearance_v1'] }, snapshots: { brightspace: snap } }).setup).toEqual({ completed: ['appearance_v1'] });
+  });
+
+  it('markSetupStep stores back-to-back steps without losing one', async () => {
+    await Promise.all([markSetupStep('connect_v1'), markSetupStep('appearance_v1')]);
+    expect((await loadStore()).setup!.completed).toEqual(['connect_v1', 'appearance_v1']);
+    await markSetupStep('connect_v1');
+    expect((await loadStore()).setup!.completed).toEqual(['connect_v1', 'appearance_v1']);
+  });
+
+  it('a failed setup write is logged and does not throw', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(browser.storage.local, 'set').mockRejectedValueOnce(new Error('QUOTA_BYTES quota exceeded'));
+    await expect(markSetupStep('x')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('finished work shows in the course cards unless set to its own section', () => {
