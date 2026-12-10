@@ -96,3 +96,31 @@ describe('alert banners in every dashboard theme', () => {
     }
   }
 });
+
+describe('layouts', () => {
+  const WORKSPACE = ":where(:root:not([data-layout='bento'])) {";
+  const BENTO = ":where(:root[data-layout='bento']) {";
+
+  it('scopes every Workspace rule away from Bento', () => {
+    const at = css.indexOf(WORKSPACE);
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(0, at)).not.toContain('--workspace-');
+  });
+
+  it('restores the Bento grid: dense packing and tall cells for busy courses, one row on phones', () => {
+    expect(css.indexOf(BENTO)).toBeGreaterThan(-1);
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(rules(bento, '.dashboard-courses').join(';')).toMatch(/grid-auto-flow:\s*dense/);
+    expect(rules(bento, ".dashboard-course[data-size='tall']").join(';')).toMatch(/grid-row:\s*span 2/);
+    expect(bento).toMatch(/max-width: 680px\)\s*\{[\s\S]*?\.dashboard-course\[data-size='tall'\]\s*\{\s*grid-row:\s*auto/);
+  });
+
+  it('Bento tiles enter once and stay still under reduced motion', () => {
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(rules(bento, '.dashboard-bento > *').join(';')).toMatch(/animation:\s*bento-in/);
+    expect(rules(bento, '.bento-week-bar').join(';')).toMatch(/animation:\s*bar-grow/);
+    expect(bento).toMatch(/prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.dashboard-bento > \*,\s*\.bento-week-bar\s*\{\s*animation:\s*none/);
+    expect(css).toMatch(/@keyframes bento-in/);
+    expect(css).toMatch(/@keyframes bar-grow/);
+  });
+});

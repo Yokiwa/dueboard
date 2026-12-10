@@ -49,6 +49,12 @@ describe('CoursesView', () => {
     ]);
   });
 
+  it('marks a course with three or more rows this week as tall', () => {
+    renderIn('en', <CoursesView dashboard={d} now={NOW} />);
+    expect(card('CS 18000').getAttribute('data-size')).toBe('tall');
+    expect(card('MA 26100').hasAttribute('data-size')).toBe(false);
+  });
+
   it('card with nothing in the next 7 days says so', () => {
     renderIn('en', <CoursesView dashboard={d} now={NOW} />);
     expect(within(card('COM 11400')).getByText('Nothing due through Nov 11')).toBeTruthy();

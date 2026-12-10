@@ -78,7 +78,7 @@ export function PopupApp() {
   const { dashboard, store } = useDashboard();
   const now = useNow(1000);
   const selectedTheme = store?.settings.theme ?? 'automatic';
-  const activeTheme = displayedTheme(selectedTheme, now);
+  const activeTheme = displayedTheme(selectedTheme, now, store?.settings.automaticThemes);
   useEffect(() => {
     document.body.dataset.theme = activeTheme;
     document.body.dataset.themeMode = selectedTheme;
