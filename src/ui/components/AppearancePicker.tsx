@@ -27,7 +27,13 @@ export function LayoutSketch({ layout, palette, style }: { layout: DashboardLayo
  * Layout and palette, chosen separately, plus the palettes Automatic rotates through. A choice shows at once and is
  * saved at once; if the save fails the choice stays on screen and the student is told it will not survive a reload.
  */
-export function AppearancePicker({ value, now, onChange }: { value: Appearance; now: Date; onChange(patch: Partial<Appearance>): Promise<void> }) {
+export function AppearancePicker({ value, now, onChange, automatic = true }: {
+  value: Appearance;
+  now: Date;
+  onChange(patch: Partial<Appearance>): Promise<void>;
+  /** Show the "Automatic uses" checkboxes when Automatic is chosen (left out in the first-run setup). */
+  automatic?: boolean;
+}) {
   const t = useT();
   const id = useId();
   const [shown, setShown] = useState(value);
@@ -94,7 +100,7 @@ export function AppearancePicker({ value, now, onChange }: { value: Appearance; 
         </div>
       </div>
 
-      {shown.theme === 'automatic' && (
+      {automatic && shown.theme === 'automatic' && (
         <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-2 border-0 p-0">
           <legend className="mb-2 p-0 body-6 text-db-faint">{t('appearance.automaticUses')}</legend>
           {TIME_THEMES.map((p) => {

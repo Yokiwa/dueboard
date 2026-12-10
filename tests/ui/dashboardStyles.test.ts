@@ -172,6 +172,11 @@ describe('first-run setup', () => {
     expect(stopped).toContain('.setup-content');
   });
 
+  it('puts the finish hero above the done toast (z-50)', () => {
+    const z = Number(/\.setup-done\s*\{[^}]*z-index:\s*(\d+)/.exec(css)?.[1]);
+    expect(z).toBeGreaterThan(50);
+  });
+
   it('drops the art and uses one column on a phone', () => {
     expect(css).toMatch(/max-width: 720px\)\s*\{[\s\S]*?\.setup-card\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[\s\S]*?\.setup-art\s*\{\s*display:\s*none/);
   });
