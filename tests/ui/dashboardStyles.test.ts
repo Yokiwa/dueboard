@@ -179,6 +179,8 @@ describe('first-run setup', () => {
 
   it('fills the window past the page padding, and keeps the footer in view while a step scrolls', () => {
     expect(css).toMatch(/\.setup-page\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0/);
+    // Taller than the window: centred only while it fits, so the top is never scrolled out of reach.
+    expect(css).toMatch(/\.setup-page\s*\{[^}]*justify-content:\s*safe center/);
     expect(css).toMatch(/\.setup-body\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
   });
 

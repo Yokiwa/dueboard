@@ -127,7 +127,6 @@ function migrateWhatIf(v: unknown): WhatIf | null {
   return Object.keys(predictions).length || extra.length ? { predictions, extra } : null;
 }
 
-/** The Grades tab's data; anything unreadable is dropped, never guessed. */
 /** A stored record is kept (strings, once each). Without one, a student who already has data has done Connect. */
 function migrateSetup(v: unknown, hasSnapshots: boolean): SetupState {
   if (v && typeof v === 'object' && Array.isArray((v as { completed?: unknown }).completed)) {
@@ -137,6 +136,7 @@ function migrateSetup(v: unknown, hasSnapshots: boolean): SetupState {
   return { completed: hasSnapshots ? ['connect_v1'] : [] };
 }
 
+/** The Grades tab's data; anything unreadable is dropped, never guessed. */
 function migrateGrades(v: unknown): GradesState {
   const r = obj(v);
   const out: GradesState = {
@@ -333,9 +333,6 @@ export async function saveCaptured(entries: CapturedDue[]): Promise<void> {
   await patchStore({ captured: next });
 }
 
-/** Forgets the class schedule link and its classes. */
-let gradesQueue: Promise<unknown> = Promise.resolve();
-/** Changes the Grades tab's data. Edits from one page run in order, so two quick edits do not undo each other. */
 let setupQueue: Promise<unknown> = Promise.resolve();
 /**
  * Records a setup step as done. Writes run in order, so two steps left quickly are both kept. A failed write is
@@ -352,6 +349,9 @@ export function markSetupStep(id: string): Promise<void> {
   return run;
 }
 
+/** Forgets the class schedule link and its classes. */
+let gradesQueue: Promise<unknown> = Promise.resolve();
+/** Changes the Grades tab's data. Edits from one page run in order, so two quick edits do not undo each other. */
 export function updateGrades(change: (g: GradesState) => GradesState): Promise<void> {
   const run = gradesQueue.then(async () => {
     const { grades } = await loadStore();

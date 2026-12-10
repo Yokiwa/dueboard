@@ -1438,7 +1438,8 @@
   box-sizing: border-box;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* safe: content taller than the window starts at the top instead of being cut off above it. */
+  justify-content: safe center;
   gap: 20px;
   overflow-x: hidden;
   overflow-y: auto;

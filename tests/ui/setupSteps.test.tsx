@@ -43,6 +43,25 @@ describe('Connect step', () => {
     await waitFor(() => expect(api.next).toHaveBeenCalledTimes(1));
   });
 
+  it('signed out of Brightspace since the last sync: offers the sign-in again, and stays ready', () => {
+    const store = migrate({
+      snapshots: { brightspace: snap },
+      syncMeta: { brightspace: { lastSuccess: '2026-12-01T10:00:00Z', lastError: { at: '2026-12-09T10:00:00Z', reason: 'not_logged_in' } } },
+    });
+    const api = stepApi(store);
+    render(<InStep api={api}><ConnectStep /></InStep>);
+    expect(screen.queryByText('Connected to Brightspace')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log in to Brightspace' })).toBeTruthy();
+    expect(api.setReady).toHaveBeenLastCalledWith(true);
+  });
+
+  it('only another platform has synced: offers the Brightspace sign-in', () => {
+    const api = stepApi(migrate({ snapshots: { gradescope: snap } }));
+    render(<InStep api={api}><ConnectStep /></InStep>);
+    expect(screen.queryByText('Connected to Brightspace')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log in to Brightspace' })).toBeTruthy();
+  });
+
   it('already connected: says so and is ready', () => {
     const api = stepApi(connected());
     render(<InStep api={api}><ConnectStep /></InStep>);

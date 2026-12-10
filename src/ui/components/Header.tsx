@@ -55,7 +55,7 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
     <header className="dashboard-header db-rise flex flex-wrap items-end justify-between gap-6">
       <div className="flex min-w-0 max-w-[680px] flex-col gap-3">
         <time dateTime={format(now, 'yyyy-MM-dd')} className="dashboard-date body-5 text-db-muted">{date}</time>
-        <h1 className="m-0 heading-4 tracking-tight sm:heading-3">
+        <h1 tabIndex={-1} className="m-0 heading-4 tracking-tight sm:heading-3">
           <span className="hero-text">{title}</span>
         </h1>
         {children}

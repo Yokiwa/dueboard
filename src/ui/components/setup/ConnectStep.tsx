@@ -6,6 +6,7 @@ import { sendToBackground } from '../../messaging';
 import { useT } from '../../i18n';
 import { primaryBtn, secondaryBtn } from '../../forms';
 import { FEEDBACK_ENDPOINT, feedbackPageUrl } from '../../config';
+import { failingSources } from '../SourceBanners';
 import { useSetupStep } from './StepApi';
 
 const NAMES: Record<SourceId, string> = { brightspace: 'Brightspace', gradescope: 'Gradescope', pearson: 'Pearson' };
@@ -21,6 +22,9 @@ export function ConnectStep() {
   const [syncing, setSyncing] = useState(false);
   const [report, setReport] = useState<SyncReport | null>(null);
   const connected = Object.keys(store.snapshots).length > 0;
+  // Said only when it is true: a Brightspace sync, and no sign-out since. Old data alone keeps the step ready (the
+  // dashboard is never empty) but still offers the sign-in, for a student rerunning setup because it stopped working.
+  const signedIn = Boolean(store.snapshots.brightspace) && !failingSources(store).some((f) => f.signedOut);
 
   const wasConnected = useRef(connected);
   useEffect(() => {
@@ -69,7 +73,7 @@ export function ConnectStep() {
 
   return (
     <>
-      {connected ? (
+      {signedIn ? (
         <p className="m-0 flex items-center gap-2 body-4 text-db-ok">
           <CheckCircle aria-hidden="true" size={20} weight="fill" className="shrink-0" />
           {t('setup.connect.connected')}

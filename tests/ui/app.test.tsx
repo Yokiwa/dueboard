@@ -238,9 +238,14 @@ describe('dashboard App', () => {
     await screen.findByRole('heading', { name: 'Pick how DueBoard looks' });
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await screen.findByRole('dialog', { name: "You're all set" });
+    // The dashboard behind the hero cannot be reached by Tab while it shows.
+    expect(document.querySelector('.dashboard-shell')?.hasAttribute('inert')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Open DueBoard' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('tab', { name: 'Courses' })).toBeTruthy();
+    expect(document.querySelector('.dashboard-shell')?.hasAttribute('inert')).toBe(false);
+    // Focus lands on the dashboard's heading, not on the page body.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
     await waitFor(async () => expect((await loadStore()).setup?.completed).toEqual(['connect_v1', 'appearance_v1']));
     vi.mocked(sendToBackground).mockImplementation(async () => null);
   });

@@ -113,6 +113,15 @@ export function App() {
     setCelebrate(showed);
   }, []);
   const closeHero = useCallback(() => setCelebrate(false), []);
+  // Once the hero closes, focus goes to the dashboard's heading rather than falling back to the page body.
+  const heroShown = useRef(false);
+  useEffect(() => {
+    if (celebrate) heroShown.current = true;
+    else if (heroShown.current) {
+      heroShown.current = false;
+      document.querySelector<HTMLElement>('#main h1')?.focus();
+    }
+  }, [celebrate]);
   // Back from signing in (?start=1) to the dashboard rather than the setup: read the courses at once.
   useEffect(() => {
     if (inSetup) return;
@@ -148,7 +157,7 @@ export function App() {
   };
   return (
     <DoneToastProvider>
-      <AppShell nav={<ViewTabs view={view} onChange={changeView} />}>
+      <AppShell nav={<ViewTabs view={view} onChange={changeView} />} inert={celebrate}>
         <Header
           now={now}
           pendingWeek={counts.week}
