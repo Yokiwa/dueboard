@@ -16,6 +16,7 @@ import { refreshSyllabi } from '../syllabus/refresh';
 import { createPearsonConnector } from '../connectors/pearson';
 import { ensureSyncAlarm, onBackgroundStart } from '../background/start';
 import { retryAttempt, scheduleRetry, syncOnStartup } from '../background/autoSync';
+import { recordWindowlessSync } from '../background/windowless';
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
@@ -180,6 +181,11 @@ export default defineBackground({
   // An automatic sync that could not reach a site (e.g. just after waking, before Wi-Fi is back) is retried soon.
   const autoSync = (attempt = 0) =>
     syncNow('auto')
+      .then((report) => {
+        // Proof for setup and Settings that Chrome kept running with every window closed (Windows). Never throws.
+        void recordWindowlessSync({ windowCount: () => browser.windows.getAll().then((w) => w.length), now: () => new Date(), save: patchStore });
+        return report;
+      })
       .then((report) =>
         scheduleRetry(report, attempt, {
           names: async () => (await browser.alarms.getAll()).map((a) => a.name),
