@@ -67,6 +67,10 @@ describe('CalendarView', () => {
     const cell = screen.getByRole('gridcell', { name: 'Nov 20' });
     expect(within(cell).getAllByRole('link')).toHaveLength(3);
     expect(within(cell).getByText('+2 more')).toBeTruthy();
+    // "+2 more" opens that day's week, where every item is listed.
+    fireEvent.click(within(cell).getByRole('button', { name: '+2 more' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Nov 15 – Nov 21');
+    expect(within(screen.getByRole('gridcell', { name: 'Nov 20' })).getAllByRole('link')).toHaveLength(5);
   });
 
   it('english labels', () => {
@@ -166,13 +170,19 @@ describe('CalendarView: one course\'s work at a time', () => {
   const dueRow = () => screen.getByRole('row', { name: 'Due' });
   const bar = () => screen.getByRole('group', { name: 'Courses this week' });
 
-  it('with classes in the grid, the Due row hides the work: one small dot per item, named on hover', () => {
+  it('with classes in the grid, the Due row still shows every course\'s work, each card naming its course', () => {
     renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
     const thu = within(dueRow()).getByRole('gridcell', { name: 'Nov 5' });
-    expect(within(thu).queryByText(/^Work \d$/)).toBeNull();
-    const dots = within(thu).getAllByTestId('due-dot');
-    expect(dots).toHaveLength(3);
-    expect(dots[0]!.getAttribute('title')).toBe('MA 26100 · Work 1');
+    expect(within(thu).getAllByText(/^Work \d$/)).toHaveLength(3);
+    expect(within(thu).getAllByTestId('chip-course').map((x) => x.textContent)).toEqual(['MA 26100', 'MA 26100', 'MA 26100']);
+    expect(within(dueRow()).getByText('Project 3')).toBeTruthy();
+    expect(within(dueRow()).queryAllByTestId('due-dot')).toHaveLength(0);
+  });
+
+  it('every hour of the class grid is labeled, the first one included', () => {
+    renderIn('en', <CalendarView dashboard={busy} now={NOW} />);
+    const axis = within(screen.getByRole('row', { name: 'Classes' })).getByText('8 AM');
+    expect(axis).toBeTruthy();
   });
 
   it('the course bar lists the week\'s courses with what is due; choosing one shows its work, one course at a time', () => {
@@ -184,15 +194,18 @@ describe('CalendarView: one course\'s work at a time', () => {
     expect(maBtn.getAttribute('aria-pressed')).toBe('true');
     expect(within(dueRow()).getAllByText(/^Work \d$/)).toHaveLength(3);
     expect(within(dueRow()).queryByText('Project 3')).toBeNull();
+    // The other courses' work steps back to a dot, named on hover.
+    expect(within(dueRow()).getAllByTestId('due-dot').map((x) => x.getAttribute('title'))).toEqual(['CS 18000 · Project 3']);
     // The open course is already named in the bar: its cards show only the time.
     expect(within(dueRow()).queryAllByTestId('chip-course')).toHaveLength(0);
     fireEvent.click(csBtn);
     expect(maBtn.getAttribute('aria-pressed')).toBe('false');
     expect(within(dueRow()).queryByText(/^Work \d$/)).toBeNull();
     expect(within(dueRow()).getByText('Project 3')).toBeTruthy();
-    // Choosing the open course again closes it.
+    // Choosing the open course again shows every course's work again.
     fireEvent.click(csBtn);
-    expect(within(dueRow()).queryByText('Project 3')).toBeNull();
+    expect(within(dueRow()).getByText('Project 3')).toBeTruthy();
+    expect(within(dueRow()).getAllByText(/^Work \d$/)).toHaveLength(3);
   });
 
   it('clicking a class block opens that course\'s work, and the open course links to its course page', () => {
