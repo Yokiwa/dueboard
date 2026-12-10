@@ -55,6 +55,12 @@ function migrateVisitState(v: unknown): VisitState {
     if ((src === 'brightspace' || src === 'gradescope' || src === 'pearson') && typeof o.at === 'string' && typeof o.failures === 'number') sessions[src] = o.frame === 'failed' ? { at: o.at, failures: o.failures, frame: 'failed' } : { at: o.at, failures: o.failures };
   }
   if (Object.keys(sessions).length) out.sessions = sessions;
+  const checkFailures: NonNullable<VisitState['checkFailures']> = {};
+  for (const [key, v] of Object.entries(obj(r.checkFailures))) {
+    const o = obj(v);
+    if (typeof o.at === 'string' && typeof o.n === 'number') checkFailures[key] = { at: o.at, n: o.n };
+  }
+  if (Object.keys(checkFailures).length) out.checkFailures = checkFailures;
   return out;
 }
 

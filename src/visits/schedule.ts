@@ -81,7 +81,14 @@ function rank(c: CapturedDue | undefined, now: number, trigger: Trigger, granted
  * work is read daily, and after 3 reads with no answer only on Refresh; known work due in the last 14 days daily
  * (regrades, late hand-ins); older known work never.
  */
-function checkRank(rec: CompletionRecord | undefined, dueMs: number, now: number, trigger: Trigger): number | null {
+function checkRank(rec: CompletionRecord | undefined, dueMs: number, now: number, trigger: Trigger, failed?: { at: string; n: number }): number | null {
+  // Launches that never reached a page back off like due-date visits: after 6 h, and after 3 failures only on Refresh.
+  if (failed) {
+    const since = now - (Date.parse(failed.at) || 0);
+    if (failed.n >= 3) {
+      if (!(trigger === 'manual' && since > H)) return null;
+    } else if (since <= 6 * H) return null;
+  }
   if (!rec) return 0;
   const age = now - (Date.parse(rec.checkedAt) || 0);
   const stamp = Date.parse(rec.checkedAt) || 0;
@@ -116,7 +123,7 @@ function checkTargets(dash: { items: Item[] }, raw: Map<string, RawItem>, store:
     const rec = store.completion[key];
     // Done through another source (Brightspace's dropbox or gradebook, a merged platform): nothing to read here.
     if (item.submitted && rec?.state !== 'done') continue;
-    const n = checkRank(rec, due, nowMs, trigger);
+    const n = checkRank(rec, due, nowMs, trigger, store.visitState.checkFailures?.[key]);
     if (n === null) continue;
     const target: VisitTarget = { key, title: r.title, courseId: item.courseId, launchUrl: r.launchUrl!, mode: 'check' };
     if (platform) target.platform = platform.id;

@@ -408,6 +408,15 @@ describe('dueVisits: check targets (whether past-due work was handed in)', () =>
     expect(all.filter((t) => t.mode === 'check').map((t) => t.key)).toEqual(Array.from({ length: 15 }, (_, i) => `brightspace:topic:${200 + i}`));
   });
 
+  it('a launch that failed waits 6 h, and after 3 failures runs only on Refresh', () => {
+    const failed = (n: number, hoursAgo: number) => ({ visitState: { needsPermission: [], snoozed: {}, frame: {}, checkFailures: { 'brightspace:topic:1': { at: ago(hoursAgo), n } } } });
+    const item = [topic(1, 'HW 1', { dueAt: past(3) })];
+    expect(checks(store(item, {}, failed(1, 2)))).toEqual([]);
+    expect(checks(store(item, {}, failed(1, 7)))).toEqual(['brightspace:topic:1']);
+    expect(checks(store(item, {}, failed(3, 30)), 'auto')).toEqual([]);
+    expect(checks(store(item, {}, failed(3, 30)), 'manual')).toEqual(['brightspace:topic:1']);
+  });
+
   it('no check targets when visits are off', () => {
     const s = store([topic(1, 'HW 1', { dueAt: past(3) })], {}, { settings: { visits: 'off', syllabus: true } });
     expect(checks(s)).toEqual([]);

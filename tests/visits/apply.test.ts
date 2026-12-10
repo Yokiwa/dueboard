@@ -167,10 +167,18 @@ describe('applyOutcomes: check visits', () => {
     expect(first.completion['brightspace:topic:1']).toMatchObject({ state: 'unknown', tries: 1 });
   });
 
-  it('a failed check visit records nothing (the page was not read)', () => {
-    const r = apply([{ key: 'brightspace:topic:1', status: 'failed', reason: 'timeout' }]);
+  it('a failed check visit records nothing in completion (the page was not read), but counts the failure', () => {
+    const r = apply([{ key: 'brightspace:topic:1', status: 'failed', reason: 'frame' }]);
     expect(r.completion['brightspace:topic:1']).toBeUndefined();
     expect(r.captured['brightspace:topic:1']).toBeUndefined();
+    expect(r.visitState.checkFailures).toEqual({ 'brightspace:topic:1': { at: now.toISOString(), n: 1 } });
+    const again = apply([{ key: 'brightspace:topic:1', status: 'failed', reason: 'frame' }], { visitState: { needsPermission: [], snoozed: {}, frame: {}, checkFailures: { 'brightspace:topic:1': { at: 'old', n: 2 } } } });
+    expect(again.visitState.checkFailures?.['brightspace:topic:1']).toEqual({ at: now.toISOString(), n: 3 });
+  });
+
+  it('a page read in full clears the failure count', () => {
+    const r = apply([{ key: 'brightspace:topic:1', status: 'checked', host: 'www.aleks.com', check: null }], { visitState: { needsPermission: [], snoozed: {}, frame: {}, checkFailures: { 'brightspace:topic:1': { at: 'old', n: 2 } } } });
+    expect(r.visitState.checkFailures).toBeUndefined();
   });
 
   it('a check visit without access asks for the site once', () => {
