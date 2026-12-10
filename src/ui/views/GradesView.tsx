@@ -101,7 +101,8 @@ export function GradesView({ dashboard, store, now }: { dashboard: Dashboard; st
         </div>
       </div>
 
-      {showSetup && <CreditsSetup lines={overview.courses} store={store} onDone={() => setSetupOpen(false)} />}
+      {/* Keyed on masking: an open form starts over when grades are shown or hidden, so it never shows a hidden value and never saves one it did not show. */}
+      {showSetup && <CreditsSetup key={String(masked)} lines={overview.courses} store={store} masked={masked} onDone={() => setSetupOpen(false)} />}
 
       {overview.courses.length === 0 ? (
         <Empty text={t('grades.noCourses')} />
@@ -134,7 +135,7 @@ export function GradesView({ dashboard, store, now }: { dashboard: Dashboard; st
                   </button>
                 </div>
                 {editing === line.ou && (
-                  <EditCourse line={line} override={store.grades.overrides[line.ou]} masked={masked} onDone={() => setEditing(null)} />
+                  <EditCourse key={String(masked)} line={line} override={store.grades.overrides[line.ou]} masked={masked} onDone={() => setEditing(null)} />
                 )}
               </li>
             ))}
@@ -157,19 +158,21 @@ function Empty({ text }: { text: string }) {
 }
 
 /** Credit hours per course (prefilled 3) and the GPA and credits from before this semester. */
-function CreditsSetup({ lines, store, onDone }: { lines: CourseGradeLine[]; store: StoreShape; onDone(): void }) {
+function CreditsSetup({ lines, store, masked, onDone }: { lines: CourseGradeLine[]; store: StoreShape; masked: boolean; onDone(): void }) {
   const t = useT();
   const [credits, setCredits] = useState<Record<string, string>>(() =>
     Object.fromEntries(lines.map((l) => [l.ou, String(l.credits ?? DEFAULT_CREDITS)])),
   );
-  const [gpa, setGpa] = useState(shown(store.grades.prior?.gpa));
+  const hiddenGpa = masked && store.grades.prior !== undefined;
+  const [gpa, setGpa] = useState(hiddenGpa ? '' : shown(store.grades.prior?.gpa));
   const [priorCredits, setPriorCredits] = useState(shown(store.grades.prior?.credits));
   const [invalid, setInvalid] = useState(false);
 
   const save = (e: FormEvent) => {
     e.preventDefault();
     const read = lines.map((l) => [l.ou, readNumber(credits[l.ou] ?? '', 0, 30)] as const);
-    const g = readNumber(gpa, 0, 4);
+    // A hidden past GPA was not shown in the field, so an empty field then keeps it.
+    const g = hiddenGpa && gpa.trim() === '' ? store.grades.prior!.gpa : readNumber(gpa, 0, 4);
     const c = readNumber(priorCredits, 0, 400);
     if (read.some(([, n]) => n === null || n === '') || g === null || c === null || (g === '') !== (c === '')) {
       setInvalid(true);
@@ -203,7 +206,7 @@ function CreditsSetup({ lines, store, onDone }: { lines: CourseGradeLine[]; stor
       <div className="flex flex-wrap gap-3">
         <label className={label}>
           {t('grades.priorGpa')}
-          <input className={field} inputMode="decimal" value={gpa} onChange={(e) => setGpa(e.target.value)} />
+          <input className={field} inputMode="decimal" value={gpa} placeholder={hiddenGpa ? MASK : ''} onChange={(e) => setGpa(e.target.value)} />
         </label>
         <label className={label}>
           {t('grades.priorCredits')}
@@ -233,6 +236,7 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
     Object.fromEntries(LETTERS.map((l) => [l, shown(override?.cutoffs?.[l])])),
   );
   const [invalid, setInvalid] = useState<MessageKey | null>(null);
+  const [cutoffsOpen, setCutoffsOpen] = useState(() => override?.cutoffs !== undefined);
   const read = CATEGORIES.map((c) => [c, readNumber(weights[c] ?? '', 0, 100)] as const);
   const total = read.reduce((a, [, n]) => a + (typeof n === 'number' ? n : 0), 0);
 
@@ -246,6 +250,7 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
     const typed = readCutoffs(cutoffs);
     if (!typed) {
       setInvalid('grades.invalidCutoffs');
+      setCutoffsOpen(true);
       return;
     }
     const w = Object.fromEntries(read.filter(([, n]) => typeof n === 'number' && n > 0)) as Record<string, number>;
@@ -293,7 +298,7 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
           {total > 0 ? t('grades.weightsSum', { n: Math.round(total * 10) / 10 }) : t('grades.weightsHint')}
         </p>
       </fieldset>
-      <details className="group" open={Object.values(cutoffs).some((v) => v !== '') || invalid === 'grades.invalidCutoffs'}>
+      <details className="group" open={cutoffsOpen} onToggle={(e) => setCutoffsOpen(e.currentTarget.open)}>
         <summary className="cursor-pointer caption-3 text-db-muted">{t('grades.cutoffs')}</summary>
         <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-3">
           {LETTERS.map((l) => (

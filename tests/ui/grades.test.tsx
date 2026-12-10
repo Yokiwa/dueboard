@@ -123,6 +123,52 @@ describe('GradesView', () => {
     expect((await loadStore()).grades.overrides['1']).toBeUndefined();
   });
 
+  it('keeps a typed grade when Show grades is pressed while Edit is open', async () => {
+    const s = store({ ...setUp, overrides: { '1': { percent: 95 } } });
+    renderIn('en', <GradesView dashboard={d} store={s} now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CS 18000' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show grades' }));
+    expect((screen.getByLabelText('Your grade (%)') as HTMLInputElement).value).toBe('95');
+    fireEvent.change(screen.getByLabelText('Exams'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await loadStore()).grades.overrides['1']).toEqual({ percent: 95, weights: { exam: 50 } }));
+  });
+
+  it('hides the typed grade in an open Edit form when grades are hidden', () => {
+    const s = store({ ...setUp, overrides: { '1': { percent: 95 } } });
+    renderIn('en', <GradesView dashboard={d} store={s} now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show grades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CS 18000' }));
+    expect((screen.getByLabelText('Your grade (%)') as HTMLInputElement).value).toBe('95');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide grades' }));
+    expect(document.body.textContent).not.toContain('95');
+    for (const input of document.querySelectorAll('input')) expect(input.value).not.toBe('95');
+  });
+
+  it('does not show the past GPA while grades are hidden, and keeps it when saved hidden', async () => {
+    const prior = { gpa: 3.52, credits: 45, from: 'typed' as const, at: 'x' };
+    const s = store({ credits: { '1': 4 }, prior });
+    renderIn('en', <GradesView dashboard={d} store={s} now={NOW} />);
+    const gpa = screen.getByLabelText('Past GPA') as HTMLInputElement;
+    expect(gpa.value).toBe('');
+    expect(gpa.placeholder).toBe('•••');
+    fireEvent.change(screen.getByLabelText('Credits for MA 26100'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await loadStore()).grades.credits).toEqual({ '1': 4, '2': 3 }));
+    expect((await loadStore()).grades.prior).toMatchObject({ gpa: 3.52, credits: 45 });
+  });
+
+  it('keeps Letter cutoffs open while the student clears what they typed', () => {
+    renderIn('en', <GradesView dashboard={d} store={store(setUp)} now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CS 18000' }));
+    const details = screen.getByText('Letter cutoffs (%)').closest('details')!;
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    fireEvent.change(screen.getByLabelText('A−'), { target: { value: '9' } });
+    fireEvent.change(screen.getByLabelText('A−'), { target: { value: '' } });
+    expect(details.open).toBe(true);
+  });
+
   it('says so when no course has a grade yet', () => {
     const s = store(setUp);
     s.snapshots.brightspace!.gradebooks = {};
