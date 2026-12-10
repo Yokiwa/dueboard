@@ -18,6 +18,7 @@ import { CalendarView } from '../../ui/views/CalendarView';
 import { CoursesView } from '../../ui/views/CoursesView';
 import { TodoView } from '../../ui/views/TodoView';
 import { DueSoonView } from '../../ui/views/DueSoonView';
+import { GradesView } from '../../ui/views/GradesView';
 
 export const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
 const FALLBACK_SRC = `${import.meta.env.BASE_URL}demo-fallback.png`;
@@ -104,13 +105,15 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
     openDueList(null);
     setView(v);
   };
-  const viewName = translate(({ courses: 'tabs.courses', calendar: 'tabs.calendar', todo: 'tabs.todo' } as const)[view]);
+  const viewName = translate(({ courses: 'tabs.courses', calendar: 'tabs.calendar', todo: 'tabs.todo', grades: 'tabs.grades' } as const)[view]);
   const body = dueList ? (
     <DueSoonView dashboard={dashboard} now={now} range={dueList} onRange={openDueList} onBack={() => openDueList(null)} backLabel={viewName} />
   ) : view === 'courses' ? (
       <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={store.settings.completed} />
     ) : view === 'calendar' ? (
       <CalendarView dashboard={dashboard} now={now} />
+    ) : view === 'grades' ? (
+      <GradesView dashboard={dashboard} store={store} now={now} />
     ) : (
       <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />
     );
