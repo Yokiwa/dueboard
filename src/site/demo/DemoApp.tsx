@@ -9,7 +9,7 @@ import { DoneToastProvider } from '../../ui/components/DoneToast';
 import { NextDueBanner } from '../../ui/components/NextDueBanner';
 import { StatTiles } from '../../ui/components/StatTiles';
 import { ThemeSwitcher } from '../../ui/components/ThemeSwitcher';
-import { ViewTabs, type View } from '../../ui/components/ViewTabs';
+import { ViewTabs, availableViews, type View } from '../../ui/components/ViewTabs';
 import { WeekLoad } from '../../ui/components/WeekLoad';
 import { useNow } from '../../ui/hooks/useNow';
 import { useStore } from '../../ui/hooks/useStore';
@@ -18,7 +18,9 @@ import { CalendarView } from '../../ui/views/CalendarView';
 import { CoursesView } from '../../ui/views/CoursesView';
 import { TodoView } from '../../ui/views/TodoView';
 import { DueSoonView } from '../../ui/views/DueSoonView';
-import { GradesView } from '../../ui/views/GradesView';
+
+/** The demo has no Grades tab: Grades needs a password lock the demo cannot show. */
+const DEMO_VIEWS = availableViews(false);
 
 export const STORE_URL = 'https://chromewebstore.google.com/detail/lbmhglpjaedaijknkngdpoacagdgmoji';
 const FALLBACK_SRC = `${import.meta.env.BASE_URL}demo-fallback.png`;
@@ -112,8 +114,6 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
       <CoursesView dashboard={dashboard} now={now} syllabus={syllabus} completed={store.settings.completed} />
     ) : view === 'calendar' ? (
       <CalendarView dashboard={dashboard} now={now} />
-    ) : view === 'grades' ? (
-      <GradesView dashboard={dashboard} store={store} now={now} />
     ) : (
       <TodoView dashboard={dashboard} now={now} syllabus={syllabus} />
     );
@@ -130,13 +130,13 @@ function Dashboard({ variant, theme, onThemeChange }: DemoAppProps) {
     content = (
       <>
         {bento}
-        <ViewTabs view={view} onChange={pickView} />
+        <ViewTabs view={view} views={DEMO_VIEWS} onChange={pickView} />
         {views}
       </>
     );
   } else {
     content = (
-      <AppShell nav={<ViewTabs view={view} onChange={pickView} />}>
+      <AppShell nav={<ViewTabs view={view} views={DEMO_VIEWS} onChange={pickView} />}>
         <div className="demo-header">
           <h2 className="demo-workspace-heading">
             {dueList ? translate(dueList === 'within48' ? 'soon.title48' : 'soon.titleWeek') : viewName}

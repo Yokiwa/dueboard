@@ -158,7 +158,14 @@ describe('store', () => {
   });
 
   it('migrate keeps valid settings', () => {
-    expect(migrate({ settings: { visits: 'manual', syllabus: false, completed: 'section' } }).settings).toEqual({ visits: 'manual', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] });
+    expect(migrate({ settings: { visits: 'manual', syllabus: false, completed: 'section' } }).settings).toEqual({ visits: 'manual', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'], grades: { enabled: false } });
+  });
+
+  it('keeps Grades off unless it was turned on with a real boolean', () => {
+    expect(migrate({ settings: {} }).settings.grades).toEqual({ enabled: false });
+    expect(migrate({ settings: { grades: { enabled: true } } }).settings.grades).toEqual({ enabled: true });
+    expect(migrate({ settings: { grades: { enabled: 'yes' } } }).settings.grades).toEqual({ enabled: false });
+    expect(migrate({ settings: { grades: null } }).settings.grades).toEqual({ enabled: false });
   });
 
   it('keeps a valid layout and moves anything else to Workspace', () => {
@@ -230,7 +237,7 @@ describe('store', () => {
 
   it('saveSettings merges into the current settings', async () => {
     await saveSettings({ visits: 'off' });
-    expect((await loadStore()).settings).toEqual({ visits: 'off', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] });
+    expect((await loadStore()).settings).toEqual({ visits: 'off', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'], grades: { enabled: false } });
   });
 
   it('patchVisitState merges into the current visit state', async () => {

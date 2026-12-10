@@ -9,11 +9,16 @@ const VIEWS: [View, MessageKey, Icon][] = [
   ['grades', 'tabs.grades', GraduationCap],
 ];
 
-export function ViewTabs({ view, onChange }: { view: View; onChange(v: View): void }) {
+/** The views a student can open: Grades only once they turned it on. */
+export function availableViews(grades: boolean): View[] {
+  return VIEWS.map(([v]) => v).filter((v) => grades || v !== 'grades');
+}
+
+export function ViewTabs({ view, views, onChange }: { view: View; views: readonly View[]; onChange(v: View): void }) {
   const t = useT();
   return (
     <div role="tablist" aria-label={t('tabs.label')} className="dashboard-tabs">
-      {VIEWS.map(([v, key, Glyph]) => {
+      {VIEWS.filter(([v]) => views.includes(v)).map(([v, key, Glyph]) => {
         const active = v === view;
         return (
           <button

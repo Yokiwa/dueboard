@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { dueCounts, type DueRange } from '../../core/dashboard';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
@@ -23,7 +23,7 @@ import { useVisitProgress } from '../../ui/hooks/useVisitProgress';
 import { StatTiles } from '../../ui/components/StatTiles';
 import { WeekLoad } from '../../ui/components/WeekLoad';
 import { ThemeSwitcher } from '../../ui/components/ThemeSwitcher';
-import { ViewTabs, type View } from '../../ui/components/ViewTabs';
+import { ViewTabs, availableViews, type View } from '../../ui/components/ViewTabs';
 import { useDashboard } from '../../ui/hooks/useDashboard';
 import { useNow } from '../../ui/hooks/useNow';
 import { useView } from '../../ui/hooks/useView';
@@ -73,7 +73,9 @@ export function App() {
   const t = useT();
   const { dashboard, store, syncing, refresh } = useDashboard();
   const now = useNow(1000);
-  const [view, setView] = useView();
+  const gradesOn = store?.settings.grades.enabled === true;
+  const views = useMemo(() => availableViews(gradesOn), [gradesOn]);
+  const [view, setView] = useView(views);
   // The list behind a count tile, shown in place of the current view until closed or another tab is picked.
   const alignPanel = useRef(false);
   const [dueList, setDueList] = useState<DueRange | null>(null);
@@ -160,7 +162,7 @@ export function App() {
   };
   return (
     <DoneToastProvider>
-      <AppShell nav={<ViewTabs view={view} onChange={changeView} />} inert={celebrate}>
+      <AppShell nav={<ViewTabs view={view} views={views} onChange={changeView} />} inert={celebrate}>
         <Header
           now={now}
           pendingWeek={counts.week}

@@ -133,10 +133,11 @@ describe('WeekLoad', () => {
 describe('ViewTabs', () => {
   it('marks the current view and reports changes', () => {
     const onChange = vi.fn();
-    renderIn('en', <ViewTabs view="courses" onChange={onChange} />);
+    renderIn('en', <ViewTabs view="courses" views={['courses', 'calendar', 'todo']} onChange={onChange} />);
     expect(screen.getByRole('tab', { name: 'Courses' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }));
     expect(onChange).toHaveBeenCalledWith('calendar');
+    expect(screen.queryByRole('tab', { name: 'Grades' })).toBeNull();
   });
 });
 

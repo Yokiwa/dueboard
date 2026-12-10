@@ -2,14 +2,17 @@ import { useState } from 'react';
 import type { View } from '../components/ViewTabs';
 
 const KEY = 'dueboard.view';
-const VIEWS: View[] = ['courses', 'calendar', 'todo', 'grades'];
+const ALL_VIEWS: View[] = ['courses', 'calendar', 'todo', 'grades'];
 
-/** Current dashboard view, remembered per browser (best effort: storage may be unavailable). */
-export function useView(): [View, (v: View) => void] {
+/**
+ * Current dashboard view, remembered per browser (best effort: storage may be unavailable). A remembered view that is
+ * not in `views` (Grades while it is off) shows Courses, but stays remembered for when it is available again.
+ */
+export function useView(views: readonly View[]): [View, (v: View) => void] {
   const [view, setView] = useState<View>(() => {
     try {
       const saved = localStorage.getItem(KEY) as View | null;
-      return saved && VIEWS.includes(saved) ? saved : 'courses';
+      return saved && ALL_VIEWS.includes(saved) ? saved : 'courses';
     } catch {
       return 'courses';
     }
@@ -22,5 +25,5 @@ export function useView(): [View, (v: View) => void] {
       // ignore: the view simply won't be remembered
     }
   };
-  return [view, update];
+  return [views.includes(view) ? view : 'courses', update];
 }

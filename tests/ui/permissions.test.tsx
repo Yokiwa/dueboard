@@ -108,7 +108,7 @@ describe('Settings: reading platforms', () => {
   });
 
   it('turns syllabus suggestions off', async () => {
-    await patchStore({ settings: { visits: 'auto', syllabus: true, completed: 'card', windowFallback: true, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] } });
+    await patchStore({ settings: { visits: 'auto', syllabus: true, completed: 'card', windowFallback: true, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'], grades: { enabled: false } } });
     render(<Settings />);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Syllabus suggestions' }));
     await waitFor(async () => expect((await loadStore()).settings.syllabus).toBe(false));

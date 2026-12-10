@@ -34,6 +34,7 @@ function migrateSettings(v: unknown): Settings {
     schedule: typeof r.schedule === 'boolean' ? r.schedule : DEFAULT_SETTINGS.schedule,
     layout: r.layout === 'bento' ? 'bento' : 'workspace',
     automaticThemes: automatic.length ? automatic : [...TIME_THEMES],
+    grades: { enabled: obj(r.grades).enabled === true },
   };
 }
 

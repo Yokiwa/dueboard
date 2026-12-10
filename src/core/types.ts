@@ -297,9 +297,11 @@ export interface Settings {
   layout: DashboardLayout;
   /** Read the class schedule from MyPurdue and show it in the calendar. */
   schedule: boolean;
+  /** The Grades tab is shown only when the student turned it on. */
+  grades: { enabled: boolean };
 }
 export type CompletedPlacement = 'card' | 'section';
-export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: [...TIME_THEMES] };
+export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: [...TIME_THEMES], grades: { enabled: false } };
 export interface VisitState {
   /** The minimized window of a run in progress, so a restart can close it. */
   windowId?: number;

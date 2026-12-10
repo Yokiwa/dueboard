@@ -131,6 +131,34 @@ describe('dashboard App', () => {
     expect(screen.getByRole('tab', { name: 'Calendar' }).getAttribute('aria-selected')).toBe('true');
   });
 
+  it('hides the Grades tab while Grades is off', async () => {
+    await seed();
+    render(<App />);
+    await waitFor(() => screen.getByRole('tab', { name: 'Calendar' }));
+    expect(screen.queryByRole('tab', { name: /grades/i })).toBeNull();
+  });
+
+  it('opens Courses when the remembered view is Grades but Grades is off', async () => {
+    await seed();
+    localStorage.setItem('dueboard.view', 'grades');
+    render(<App />);
+    await waitFor(() => screen.getByRole('tab', { name: 'Courses' }));
+    expect(screen.getByRole('tab', { name: 'Courses' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByTestId('grades')).toBeNull();
+  });
+
+  it('shows the Grades tab once Grades is on, and reopens it from the remembered view', async () => {
+    await seed();
+    await saveSettings({ ...DEFAULT_SETTINGS, grades: { enabled: true } });
+    localStorage.setItem('dueboard.view', 'grades');
+    render(<App />);
+    await waitFor(() => screen.getByTestId('grades'));
+    expect(screen.getByRole('tab', { name: /grades/i }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }));
+    fireEvent.click(screen.getByRole('tab', { name: /grades/i }));
+    expect(screen.getByTestId('grades')).toBeTruthy();
+  });
+
   it('onboarding has one Log in button; signed in starts the sync', async () => {
     render(<App />);
     await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
