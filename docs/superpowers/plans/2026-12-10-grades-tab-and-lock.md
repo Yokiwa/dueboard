@@ -20,7 +20,8 @@ password lock, its Settings controls and the `grades_v1` setup step, so the tab 
 - Password: entered twice, at least 6 characters. Store `gradesLock: { salt, hash, iterations }`: PBKDF2-SHA-256,
   random 16-byte salt, 600 000 iterations. Never store the password.
 - Unlocked state lives in `storage.session`; re-locks after 10 minutes away from the Grades tab.
-- After unlock, `•••` masking, the eye button and re-mask on `visibilitychange` still apply.
+- After unlock, grades show at once; the eye button only hides them by hand, and hidden stays hidden until re-lock.
+  No re-mask on `visibilitychange` once the lock ships (the lock replaces it). PR A keeps #135's masking unchanged.
 - "Turn off Grades" clears the lock, the stored grades, manual overrides and what-ifs, said plainly before confirming.
   The next sync reads Brightspace again.
 - Wording calls it a lock: it stops someone casually opening the tab. Never "encrypt"/"secure".
@@ -159,8 +160,8 @@ Branch base: latest `origin/main` plus the cherry-pick of 9a4597b (already done 
 
 **Interfaces:**
 - Produces: `RELOCK_MS = 10 * 60_000`; `readUnlocked(now: number): Promise<boolean>` (record exists and
-  `now - lastSeen < RELOCK_MS`); `unlockGrades(now: number)`; `touchGrades(now: number)` (updates `lastSeen` only when
-  unlocked); `lockGrades()`. Storage: `chrome.storage.session` key `gradesUnlock: { lastSeen: number }`.
+  `now - lastSeen < RELOCK_MS`); `unlockGrades(now: number)` (writes `hidden: false`); `setGradesHidden(hidden: boolean)`; `readGradesHidden(): Promise<boolean>`; `touchGrades(now: number)` (updates `lastSeen` only when
+  unlocked); `lockGrades()`. Storage: `chrome.storage.session` key `gradesUnlock: { lastSeen: number; hidden: boolean }`.
 - Produces: `useGradesUnlock(active: boolean): { unlocked: boolean | null; unlock(pw: string): Promise<boolean> }` —
   `null` while reading; while `active` and visible, touches on mount, every 60 s and on `pagehide`/hidden; listens to
   `storage.session.onChanged` so other tabs follow.
@@ -189,7 +190,9 @@ Branch base: latest `origin/main` plus the cherry-pick of 9a4597b (already done 
 - [ ] **Step 1: Write the failing tests**
   - Grades on, locked: the Grades tab shows a password field and "Unlock"; no `data-testid="grades"` and no percent
     text in the DOM.
-  - Wrong password → `grades.lock.wrong` text, field cleared and focused; right password → GradesView, still masked.
+  - Wrong password → `grades.lock.wrong` text, field cleared and focused; right password → GradesView with numbers shown (no `•••`).
+  - Unlocked, eye button → `•••`; switching to Courses and back within 10 minutes keeps them hidden; after re-lock and
+    unlock they show again. `visibilitychange` no longer masks.
   - "Forgot password? Turn off Grades" → dialog text lists what is removed; Confirm → tab gone, view is Courses,
     `gradesLock` removed. Cancel changes nothing.
 - [ ] **Step 2: Run** `npx vitest run tests/ui/gradesLock.test.tsx`. Expected: FAIL.

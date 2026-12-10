@@ -211,8 +211,8 @@ A Settings → Help button "Run setup again" shows every applicable step, includ
 
 ## 8. Part 3: Grades lock (ships with the Grades tab)
 
-This changes `2026-12-02-grades-gpa-design.md` §7 (no PIN), by Raymond's decision on 2026-12-10. §7's masking and
-no-export rules stay.
+This changes `2026-12-02-grades-gpa-design.md` §7 (no PIN), by Raymond's decision on 2026-12-10. §7's no-export rule
+stays; its masking changes as below.
 
 - New settings: `grades: { enabled: boolean }`, default off. When off, the Grades tab is not shown.
 - Turning it on (in setup or Settings) requires setting a password, entered twice, at least 6 characters (my call).
@@ -222,7 +222,8 @@ no-export rules stay.
 - Opening the Grades tab asks for the password.
   - Unlocked state lives in `storage.session`, so it is cleared when the browser closes.
   - It re-locks after 10 minutes away from the Grades tab (my call).
-  - After unlock, §7's `•••` masking and eye button still apply.
+  - After unlock, grades show at once (no second click). The eye button stays, to hide them by hand (for example
+    while sharing the screen); hidden stays hidden until the tab re-locks. Decided by Raymond on 2026-12-10.
 - Forgot password: "Turn off Grades" clears the lock, the stored grades, manual overrides and what-ifs (said plainly
   before confirming). The next sync reads Brightspace again.
 - Wording: call it a lock. It stops someone casually opening the tab on your computer. It does not encrypt.
