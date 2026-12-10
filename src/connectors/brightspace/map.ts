@@ -245,6 +245,7 @@ export function tocItems(toc: Toc, ou: string, base: string): RawItem[] {
         url: `${base}/d2l/le/content/${ou}/viewContent/${t.TopicId}/View`,
         submitted: false,
         launchUrl: new URL(t.Url, base).href,
+        ...(typeof t.ToolItemId === 'number' && /[?&]type=lti\b/i.test(t.Url) && { ltiLinkId: t.ToolItemId }),
         ...(achieveHere && { nativeLaunch: true }),
       });
     }

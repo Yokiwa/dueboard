@@ -110,3 +110,32 @@ describe('hidden-only visit pass', () => {
     expect(frames).not.toHaveBeenCalled();
   });
 });
+
+describe('platform data before frames', () => {
+  it('records what was read directly and sends only the rest to hidden frames', async () => {
+    const a = t(1, { platform: undefined, lti: { ou: '9', linkId: 41 } });
+    const b = t(2);
+    const sent: string[] = [];
+    const s = setup({ frames: scripted((ts) => { sent.push(...ts.map((x) => x.key)); return ts.map((x) => done(x, found(2))); }) });
+    s.deps.direct = async () => ({ read: [{ target: a, outcome: { ...found(1), host: 'achieve.macmillanlearning.com' }, log: { ...log(a), mode: 'api' } }], rest: [b] });
+    const out = await runVisitPass(s.deps, [a, b]);
+    expect(sent).toEqual([b.key]);
+    expect(out.map((o) => o.key)).toEqual([a.key, b.key]);
+    expect(s.store.captured[a.key]?.dueAt).toBe('2026-11-10T04:59:00.000Z');
+    expect(s.logs[0]?.mode).toBe('api');
+  });
+
+  it('opens no frame when everything was read directly, and frames everything when the direct read throws', async () => {
+    const a = t(1);
+    const frames = vi.fn(async () => []);
+    const s = setup({ frames });
+    s.deps.direct = async () => ({ read: [{ target: a, outcome: found(1), log: log(a) }], rest: [] });
+    await runVisitPass(s.deps, [a]);
+    expect(frames).not.toHaveBeenCalled();
+
+    const s2 = setup({ frames });
+    s2.deps.direct = async () => { throw new Error('offline'); };
+    await runVisitPass(s2.deps, [a]);
+    expect(frames).toHaveBeenCalledWith([a], expect.anything());
+  });
+});

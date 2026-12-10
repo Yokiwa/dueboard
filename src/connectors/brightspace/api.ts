@@ -40,7 +40,7 @@ export interface CalendarEvent {
   CalendarEventViewUrl?: string | null;
 }
 export interface ObjectListPage<T> { Objects: T[]; Next: string | null }
-export interface TocTopic { TopicId?: number; Title: string; Url: string | null; DueDate?: string | null; EndDateTime?: string | null; TypeIdentifier?: string; LastModifiedDate?: string | null }
+export interface TocTopic { TopicId?: number; Title: string; Url: string | null; DueDate?: string | null; EndDateTime?: string | null; TypeIdentifier?: string; LastModifiedDate?: string | null; ToolItemId?: number | null }
 export interface TocModule { Title: string; Modules: TocModule[]; Topics: TocTopic[] }
 export interface Toc { Modules: TocModule[] }
 

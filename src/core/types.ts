@@ -48,6 +48,8 @@ export interface RawItem {
   submitted: boolean;
   /** Absolute Brightspace launch URL (a content topic's Url), used to visit the platform. */
   launchUrl?: string;
+  /** The LTI link an LTI content topic launches (its ToolItemId), whose custom parameters may name the platform's assignment. */
+  ltiLinkId?: number;
   /** The publisher needs Brightspace to launch the assignment in a normal tab. */
   nativeLaunch?: true;
   /** The latest score the platform shows; the work may still be in progress. */

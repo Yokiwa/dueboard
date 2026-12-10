@@ -19,6 +19,8 @@ import { retryAttempt, scheduleRetry, syncOnStartup } from '../background/autoSy
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
+import { readAchieveDues } from '../visits/achieveApi';
+import { BS_BASE } from '../core/links';
 import { startSync, syncWithDiscovery } from '../background/syncFlow';
 import type { Trigger } from '../visits/schedule';
 import { closeLeftover, type VisitLogEntry } from '../visits/runner';
@@ -105,6 +107,7 @@ const syncNow = (trigger: Trigger = 'auto') => {
                 save: (patch) => patchStore(patch),
                 now: () => new Date(),
                 frames: (ts, opts) => runFrameVisits(ts, frameApi, opts),
+                direct: (ts) => readAchieveDues(ts, { fetch: (url, init) => fetch(url, init), base: BS_BASE, now: () => new Date() }),
                 signedIn: () => visitApi.signedIn(),
                 progress: (done, total) => void setVisitProgress({ done, total }),
                 log,
