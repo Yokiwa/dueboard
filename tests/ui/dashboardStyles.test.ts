@@ -16,6 +16,12 @@ describe('dashboard styles', () => {
     expect(rules(css, '.dashboard-shell').some((body) => /display: block;\s*background: var\(--workspace-paper\)/.test(body))).toBe(true);
   });
 
+  it('keeps each phone tab label on one line, so four tabs fit (To-do does not wrap)', () => {
+    const phone = rules(css, '.dashboard-tab').filter((body) => body.includes('flex: 1'));
+    expect(phone.length).toBeGreaterThan(0);
+    for (const body of phone) expect(body).toContain('white-space: nowrap');
+  });
+
   it('no dashboard rule paints a color over the sidebar logo', () => {
     for (const sel of ['.dashboard-brand', '.dashboard-brand svg']) {
       for (const body of rules(css, sel)) expect(body, sel).not.toMatch(/(^|[;\s])color\s*:/);
