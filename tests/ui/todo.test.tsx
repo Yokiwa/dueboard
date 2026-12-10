@@ -210,6 +210,16 @@ describe('TodoView 1.5.0: Overdue, "Not sure" and scores', () => {
     expect(badge.getAttribute('title')).toBe('Score from Gradescope');
   });
 
+  it('finished work without a due date folds into Completed at once', () => {
+    const quiz = item('brightspace:q1', 'brightspace:1', 'Quiz 1', null, { submitted: true, score: { text: '10/10', from: 'Brightspace' }, doneBy: { by: 'score', source: 'Brightspace' } });
+    const ticked = item('brightspace:r', 'brightspace:1', 'Reading 2', null, { doneByUser: true });
+    const open = item('brightspace:r3', 'brightspace:1', 'Reading 3', null);
+    renderIn('en', <TodoView dashboard={dash({ courses: [cs], items: [quiz, ticked, open] })} now={NOW} />);
+    expect(titles(group('No due date'))).toEqual(['Reading 3']);
+    const details = screen.getByText('Completed (2)').closest('details')!;
+    expect(within(details).getAllByTestId('todo-title').map((x) => x.textContent).sort()).toEqual(['Quiz 1', 'Reading 2']);
+  });
+
   it('keeps an unfinished Physics grade visible even without a due date', () => {
     const i = item('brightspace:topic:15', 'brightspace:1', 'Physics HW15', null, { score: { text: '19.4/50', from: 'WileyPLUS' } });
     renderIn('en', <TodoView dashboard={dash({ courses: [cs], items: [i] })} now={NOW} />);
