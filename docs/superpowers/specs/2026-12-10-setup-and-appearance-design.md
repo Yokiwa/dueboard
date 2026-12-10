@@ -1,6 +1,6 @@
 # First-run setup, layout choice and keeping DueBoard running on Windows
 
-Date: 2026-12-10. Status: draft for Raymond's review. Decisions were made with Raymond in conversation; "my call" marks a
+Date: 2026-12-10. Status: approved by Raymond on 2026-12-10. Decisions were made with Raymond in conversation; "my call" marks a
 detail settled while writing it up. The setup flow is modeled on a reverse-engineered study of another app's installer and
 first-run setup (Axolotl Launcher, GPL-3.0). Only the interaction patterns are borrowed. Do not copy its code, art or
 copy text.
