@@ -71,6 +71,8 @@ export function applyOutcomes(
       case 'found':
         captured[o.key] = { ...base, title: o.found.title || target.title, dueAt: o.found.dueAt, platform: platformOf(o.host), evidence: o.found.evidence, misses: 0, failures: 0 };
         delete captured[o.key]!.blocked;
+        if (o.exact) captured[o.key]!.exact = true;
+        else delete captured[o.key]!.exact;
         if (o.check) record(o.key, o.check, o.host, target.platform);
         break;
       case 'none':

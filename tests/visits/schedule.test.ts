@@ -225,6 +225,24 @@ describe('dueVisits: dates in titles', () => {
   it('never opens a homework whose title already says when it is due', () => {
     expect(keys(store([topic(1, 'HW11 (10.3, 12.1)_due_Nov 11'), topic(2, 'Homework 2')]))).toEqual(['brightspace:topic:2']);
   });
+
+  it("reads a titled LTI homework from its platform's data only, until two weeks past its title's date", () => {
+    const s = store([
+      topic(1, 'HW11 (10.3, 12.1)_due_Nov 11', { ltiLinkId: 11 }),
+      topic(2, 'HW05_due_Oct_14', { ltiLinkId: 12 }),
+      topic(3, 'Homework 3'),
+    ]);
+    const ts = dueVisits(s, now, 'auto', ['https://*/*']).filter((t) => t.mode === 'due');
+    expect(ts.map((t) => [t.key, t.dataOnly])).toEqual([['brightspace:topic:3', undefined], ['brightspace:topic:1', true]]);
+    expect(ts[1]!.lti).toEqual({ ou: '1', linkId: 11 });
+  });
+
+  it('a titled LTI homework read exactly is read again like any dated one, still from data only', () => {
+    const exact = cap(1, { title: 'HW11', dueAt: '2026-11-12T04:59:00.000Z', platform: 'achieve', exact: true, checkedAt: ago(80) });
+    const s = store([topic(1, 'HW11 (10.3, 12.1)_due_Nov 11', { ltiLinkId: 11 })], exact);
+    expect(dueVisits(s, now, 'auto', ['https://*/*']).map((t) => [t.key, t.dataOnly])).toEqual([['brightspace:topic:1', true]]);
+    expect(keys(store([topic(1, 'HW11 (10.3, 12.1)_due_Nov 11', { ltiLinkId: 11 })], { ...exact, 'brightspace:topic:1': { ...exact['brightspace:topic:1']!, checkedAt: ago(1) } }))).toEqual([]);
+  });
 });
 
 describe('dueVisits: signing back in to Gradescope through any course', () => {

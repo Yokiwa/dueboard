@@ -125,6 +125,22 @@ describe('platform data before frames', () => {
     expect(s.logs[0]?.mode).toBe('api');
   });
 
+  it('never frames a data-only target that the data did not answer', async () => {
+    const a = t(1, { dataOnly: true });
+    const b = t(2);
+    const frames = vi.fn(scripted((ts) => ts.map((x) => done(x, found(2)))));
+    const s = setup({ frames });
+    s.deps.direct = async (ts) => ({ read: [], rest: ts });
+    const out = await runVisitPass(s.deps, [a, b]);
+    expect(frames).toHaveBeenCalledWith([b], expect.anything());
+    expect(out.map((o) => o.key)).toEqual([b.key]);
+    expect(s.progress.at(-1)).toEqual([1, 1]);
+
+    const s2 = setup({ frames: vi.fn(async () => []) });
+    await runVisitPass(s2.deps, [a]);
+    expect(s2.deps.frames).not.toHaveBeenCalled();
+  });
+
   it('opens no frame when everything was read directly, and frames everything when the direct read throws', async () => {
     const a = t(1);
     const frames = vi.fn(async () => []);
