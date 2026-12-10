@@ -5,6 +5,8 @@ import { stripUrl, type VisitMessage } from '../messages';
 import type { ListedTitle } from '../frame/protocol';
 import { findCompletion } from './completion';
 import { findDue, pageLines } from './index';
+import { findDueWileyApi, wileyLaunchId, type FetchLike } from './wileyApi';
+import type { FoundDue } from './types';
 import { findListed } from './listed';
 import { buttonLabels, openButton, sessionStep } from './open';
 import { platformByHost } from '../../core/platformRegistry';
@@ -25,12 +27,21 @@ export interface FinderWindow {
   __dueboardTitles?: ListedTitle[];
   /** Set by the frame reader: this frame is in DueBoard's hidden frames, which have no top page of their own. */
   __dueboardInFrame?: boolean;
+  /** The page's own fetch, for platforms read through their JSON (WileyPLUS). Same origin, the student's session. */
+  fetch?: FetchLike;
 }
 
 /** How long a platform page gets to show its date before its "open the assignment" button is pressed. */
 const OPEN_AFTER_MS = 4_000;
 /** How long a sign-in visit's page gets to show the link to its next step (Pearson's portal loads slowly). */
 const SESSION_STEP_MS = 35_000;
+/**
+ * Once a platform's JSON gave the date, how long the page still gets to render, so whether the work was handed in (its
+ * score) can be read in the same visit.
+ */
+const PAGE_AFTER_API_MS = 8_000;
+/** How long a date on the page waits for the platform's JSON, which is exact, before it is reported instead. */
+const API_WAIT_MS = 5_000;
 
 /**
  * Runs in every frame of a visited page. Platforms are mostly single-page apps that render late, so the page is
@@ -98,6 +109,21 @@ export function runFinder(win: FinderWindow, send: (m: VisitMessage) => void, op
   let lastText = '';
   let pressed = false;
   let stableSince = started;
+  // WileyPLUS's assessment player: its JSON gives the exact deadline (see wileyApi.ts); the page reader stays the fallback.
+  let apiFound: FoundDue | null = null;
+  let apiPending = false;
+  if ((win.__dueboardMode ?? 'due') === 'due' && win.fetch && wileyLaunchId(frameUrl)) {
+    apiPending = true;
+    // window.fetch must be called on its window ("Illegal invocation" otherwise).
+    const pageFetch = win.fetch.bind(win);
+    void findDueWileyApi(frameUrl, pageFetch)
+      .then((found) => {
+        apiFound = found;
+      }, () => undefined)
+      .finally(() => {
+        apiPending = false;
+      });
+  }
   // Once per frame, just before its final message: every listed title this page dates (never on Brightspace pages).
   const titles = win.__dueboardTitles;
   const sendListed = () => {
@@ -131,16 +157,19 @@ export function runFinder(win: FinderWindow, send: (m: VisitMessage) => void, op
           return;
         }
       } else {
-        const found = findDue(win.document, new Date(), pagePlatform);
-        if (found) {
+        const onPage = findDue(win.document, new Date(), pagePlatform);
+        const found = apiFound ?? onPage;
+        // A date from the JSON waits a little for the page, whose score says whether the work was handed in.
+        const check = found && readsCompletion ? findCompletion(win.document, from, new Date()) : null;
+        const waitForApi = !apiFound && apiPending && elapsed < API_WAIT_MS;
+        if (found && !waitForApi && (!apiFound || onPage || check || elapsed >= PAGE_AFTER_API_MS)) {
           sendListed();
-          const check = readsCompletion ? findCompletion(win.document, from, new Date()) : null;
           send({ type: 'visitFound', found, frameUrl, top, ...(check ? { check } : {}) });
           return;
         }
       }
       // A launcher page that waits for a click: press its "open the assignment" button, once, on platform pages only.
-      if (win.__dueboardAllowOpen && !pressed && elapsed >= OPEN_AFTER_MS && hostOf(frameUrl) !== BRIGHTSPACE_HOST) {
+      if (!apiFound && win.__dueboardAllowOpen && !pressed && elapsed >= OPEN_AFTER_MS && hostOf(frameUrl) !== BRIGHTSPACE_HOST) {
         const button = openButton(win.document);
         if (button) {
           pressed = true;
