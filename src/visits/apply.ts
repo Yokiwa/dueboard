@@ -27,6 +27,7 @@ export function applyOutcomes(
   const byKey = new Map(targets.map((t) => [t.key, t]));
 
   const sessions = { ...store.visitState.sessions };
+  const checkFailures = { ...store.visitState.checkFailures };
   for (const o of outcomes) {
     const target = byKey.get(o.key);
     if (target?.mode === 'session') {
@@ -47,8 +48,13 @@ export function applyOutcomes(
       continue;
     }
     if (target?.mode === 'check') {
-      // Only a page read in full counts as a try; a visit that never got there records nothing.
-      if (o.status === 'checked') record(o.key, o.check, o.host, target.platform);
+      // Only a page read in full counts as a try. A visit that never got there records nothing in completion, but is
+      // counted apart so the same broken launch is not opened again on every sync.
+      if (o.status === 'checked') {
+        record(o.key, o.check, o.host, target.platform);
+        delete checkFailures[o.key];
+      }
+      if (o.status === 'failed') checkFailures[o.key] = { at, n: (checkFailures[o.key]?.n ?? 0) + 1 };
       if (o.status === 'needs_permission' && !needsPermission.includes(o.host)) needsPermission.push(o.host);
       continue;
     }
@@ -85,6 +91,8 @@ export function applyOutcomes(
   }
   const visitState = { ...store.visitState, needsPermission, lastRun: at };
   if (Object.keys(sessions).length) visitState.sessions = sessions;
+  if (Object.keys(checkFailures).length) visitState.checkFailures = checkFailures;
+  else delete visitState.checkFailures;
   return { captured, syllabus, visitState, completion };
 }
 
@@ -93,7 +101,8 @@ export function applyOutcomes(
  * new version tries the background again at once instead of keeping an old version's verdict for days.
  */
 export function forgetVisitMemory(state: StoreShape['visitState']): StoreShape['visitState'] {
-  return { ...state, sessions: {}, frame: {} };
+  const { checkFailures: _forgotten, ...rest } = state;
+  return { ...rest, sessions: {}, frame: {} };
 }
 
 /**

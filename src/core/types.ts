@@ -302,6 +302,11 @@ export interface VisitState {
    * is skipped for it (its pages go straight to the window).
    */
   frame: Record<string, { blocked: number; skipUntil?: string }>;
+  /**
+   * Per item key: check visits in a row that never reached a page to read (the launch failed), and when the last one
+   * ran. Kept apart from completion, which only records pages that were read.
+   */
+  checkFailures?: Record<string, { at: string; n: number }>;
 }
 export interface SyncMeta {
   lastSuccess?: string;
