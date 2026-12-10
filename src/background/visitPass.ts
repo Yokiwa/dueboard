@@ -1,4 +1,5 @@
 import type { StoreShape } from '../core/types';
+import type { AchieveRead } from '../visits/achieveApi';
 import type { FrameRunOptions, FrameVisitDone } from '../visits/frameRunner';
 import type { VisitLogEntry } from '../visits/runner';
 import { applyOutcomes, type VisitOutcome, type VisitTarget } from '../visits/schedule';
@@ -13,6 +14,8 @@ export interface VisitPassDeps {
   save(patch: Partial<StoreShape>): Promise<void>;
   now(): Date;
   frames(targets: VisitTarget[], opts: FrameRunOptions): Promise<FrameVisitDone[]>;
+  /** Reads some targets from a platform's own JSON first; the rest go to hidden frames. */
+  direct?(targets: VisitTarget[]): Promise<{ read: AchieveRead[]; rest: VisitTarget[] }>;
   signedIn(): Promise<boolean>;
   progress(done: number, total: number): void;
   log(e: VisitLogEntry): void;
@@ -25,23 +28,31 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
   const keys = new Map(targets.map((t) => [t.key, frameKey(t, start.captured)]));
   const final: VisitOutcome[] = [];
   let chain: Promise<void> = Promise.resolve();
-  try {
-    await deps.frames(targets, {
-      keyOf: (t) => keys.get(t.key) ?? frameKey(t, start.captured),
-      signedIn: deps.signedIn,
-      // Ignore old skipUntil/session.frame verdicts: they meant "use a window", which is no longer allowed.
-      onDone: (d) => {
-        const save = chain.then(async () => {
-          const store = await deps.load();
-          await deps.save(applyOutcomes(store, targets, [d.outcome], deps.now()));
-          final.push(d.outcome);
-          deps.log(d.log);
-          deps.progress(final.length, targets.length);
-        });
-        chain = save.catch(() => undefined);
-        return save;
-      },
+  const record = (outcome: VisitOutcome, log: VisitLogEntry) => {
+    const save = chain.then(async () => {
+      const store = await deps.load();
+      await deps.save(applyOutcomes(store, targets, [outcome], deps.now()));
+      final.push(outcome);
+      deps.log(log);
+      deps.progress(final.length, targets.length);
     });
+    chain = save.catch(() => undefined);
+    return save;
+  };
+  let rest = targets;
+  if (deps.direct) {
+    const direct = await deps.direct(targets).catch(() => ({ read: [], rest: targets }));
+    for (const r of direct.read) await record(r.outcome, r.log).catch(() => undefined);
+    rest = direct.rest;
+  }
+  try {
+    if (rest.length > 0)
+      await deps.frames(rest, {
+        keyOf: (t) => keys.get(t.key) ?? frameKey(t, start.captured),
+        signedIn: deps.signedIn,
+        // Ignore old skipUntil/session.frame verdicts: they meant "use a window", which is no longer allowed.
+        onDone: (d) => record(d.outcome, d.log),
+      });
   } catch (e) {
     console.warn('DueBoard: background reading stopped early', e);
   }

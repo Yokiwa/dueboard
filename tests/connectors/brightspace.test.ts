@@ -567,6 +567,18 @@ describe('non-homework content', () => {
     ]);
   });
 
+  it("keeps an LTI topic's link id (ToolItemId)", () => {
+    const items = tocItems({ Modules: [
+      { Title: 'Homework', Modules: [], Topics: [
+        { TopicId: 1, Title: 'HW 13', Url: '/d2l/common/dialogs/quickLink/quickLink.d2l?ou=42&type=lti&rCode=a-1', ToolItemId: 4459339 },
+        { TopicId: 2, Title: 'HW 14', Url: '/d2l/common/dialogs/quickLink/quickLink.d2l?ou=42&type=lti&rCode=a-2' },
+      ] },
+    ] }, '42', 'https://purdue.brightspace.com');
+    expect(items.map(item => [item.sourceItemId, item.ltiLinkId])).toEqual([
+      ['topic:1', 4459339], ['topic:2', undefined],
+    ]);
+  });
+
   it('excludes recitation meetings and announcements while keeping assigned recitation work and dated publisher topics', () => {
     const Url = '/d2l/common/dialogs/quickLink/quickLink.d2l?type=lti&rcode=abc';
     const due = '2026-11-14T23:59:00Z';

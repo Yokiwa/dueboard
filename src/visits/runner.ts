@@ -77,7 +77,8 @@ export interface VisitLogEntry {
   answer?: string;
   detail?: string;
   /** How the page was read: in a hidden frame or in the visit window. */
-  mode: 'frame' | 'window' | 'existing-tab';
+  /** api: read from the platform's own JSON, with no page opened. */
+  mode: 'frame' | 'window' | 'existing-tab' | 'api';
 }
 
 /** A page's answer in a few words, for the visit log. */

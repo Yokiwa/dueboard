@@ -407,7 +407,7 @@ export interface StoredVisitLogEntry {
   answer?: string;
   result: string;
   detail?: string;
-  mode?: 'frame' | 'window' | 'existing-tab';
+  mode?: 'frame' | 'window' | 'existing-tab' | 'api';
 }
 export async function appendVisitLog(entries: StoredVisitLogEntry[]): Promise<void> {
   if (entries.length === 0) return;

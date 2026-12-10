@@ -29,6 +29,8 @@ export interface VisitTarget {
   mode: 'due' | 'session' | 'syllabus' | 'check';
   /** Titles to look for on the page, with their keys, for frame visits that list several assignments at once. */
   titles?: ListedTitle[];
+  /** The Brightspace LTI link behind the launch: its course (org unit) and link id. */
+  lti?: { ou: string; linkId: number };
 }
 export type VisitOutcome =
   | { key: string; status: 'found'; found: FoundDue; host: string; check?: CheckAnswer }
@@ -206,6 +208,7 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     // Opened as a full page (like "Open in new window"): platforms refuse to show inside Brightspace's own frame.
     const target: VisitTarget = { key, title: r.title, courseId: item.courseId, launchUrl: r.launchUrl!, mode: 'due' };
     if (platform) target.platform = platform.id;
+    if (r.ltiLinkId !== undefined) target.lti = { ou: r.sourceCourseId, linkId: r.ltiLinkId };
     ranked.push({ target, rank: n });
   }
   ranked.sort((a, b) => a.rank - b.rank);

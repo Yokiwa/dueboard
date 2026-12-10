@@ -44,6 +44,12 @@ describe('dueVisits', () => {
     expect(dueVisits(s, now, 'manual', []).find(t => t.key === 'brightspace:session')?.launchUrl)
       .toBe(`${B}/d2l/lp/auth/saml/initiate-login?entityId=${encodeURIComponent(entity)}`);
   });
+  it("passes a topic's LTI link (course and link id) to its visit", () => {
+    const s = store([topic(1, 'HW 1', { ltiLinkId: 4459339 }), topic(2)]);
+    const ts = dueVisits(s, now, 'auto', ['https://*/*']);
+    expect(ts.find((t) => t.key === 'brightspace:topic:1')?.lti).toEqual({ ou: '1', linkId: 4459339 });
+    expect(ts.find((t) => t.key === 'brightspace:topic:2')?.lti).toBeUndefined();
+  });
   it('a fresh install (default settings) reads an undated homework on the automatic trigger', () => {
     const s = store([topic(1)], {}, { settings: undefined });
     expect(s.settings).toEqual(DEFAULT_SETTINGS);
