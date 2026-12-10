@@ -776,6 +776,13 @@ describe('due dates written in the homework title', () => {
     expect(it11.dueFrom).toBe('title');
   });
 
+  it("an exact date from the platform's data wins over the title; a page's reading does not", () => {
+    const cap = (exact: boolean) => ({ 'brightspace:topic:7': { itemKey: 'brightspace:topic:7', title: 'HW11', dueAt: '2026-11-12T04:59:00.000Z', platform: 'achieve', via: 'visit' as const, evidence: 'Due Wednesday, Nov 11 at 11:59 PM', checkedAt: now.toISOString(), ...(exact && { exact: true as const }) } });
+    const withCap = (exact: boolean) => buildDashboard({ ...chm('HW11 (10.3, 12.1)_due_Nov 10'), captured: cap(exact) }, now).items[0]!;
+    expect(withCap(true)).toMatchObject({ dueAt: '2026-11-12T04:59:00.000Z', dueFrom: 'platform', duePlatform: 'Achieve' });
+    expect(withCap(false)).toMatchObject({ dueAt: new Date(2026, 10, 10, 23, 59).toISOString(), dueFrom: 'title' });
+  });
+
   it('reads "_due_Oct_21" and "_due_Sept_30"', () => {
     const sept = new Date('2026-09-20T12:00:00-04:00');
     expect(one('HW08_due_Oct_21 (8.3 8.4)', null, sept).dueAt).toBe(new Date(2026, 9, 21, 23, 59).toISOString());

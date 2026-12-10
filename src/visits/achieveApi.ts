@@ -170,7 +170,7 @@ export async function readAchieveDues(
       const title = typeof a.name === 'string' && a.name.trim() ? a.name.trim() : t.title;
       log.due = dueAt;
       log.evidence = evidence;
-      read.push({ target: t, outcome: { key: t.key, status: 'found', found: { title, dueAt, evidence }, host: ACHIEVE_HOST }, log });
+      read.push({ target: t, outcome: { key: t.key, status: 'found', found: { title, dueAt, evidence }, host: ACHIEVE_HOST, exact: true }, log });
     }
     return { read, rest };
   } catch (e) {

@@ -78,6 +78,7 @@ describe('readAchieveDues', () => {
       key: 'brightspace:topic:1',
       status: 'found',
       host: 'achieve.macmillanlearning.com',
+      exact: true,
       found: { title: 'HW13 (12.6, 13.1, 15.6, 13.5)_due_Dec_2', dueAt: '2026-12-03T04:59:00.000Z', evidence: 'Due Wednesday, Dec 2 at 11:59 PM' },
     });
     expect(read[0]!.log).toMatchObject({ mode: 'api', result: 'found', site: 'achieve.macmillanlearning.com' });

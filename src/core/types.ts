@@ -325,6 +325,8 @@ export interface CapturedDue {
   /** Registry id, or the landing host for unknown platforms. */
   platform: string;
   via: 'visit' | 'opened';
+  /** Read from the platform's own data (not a page's wording): it wins over a date in the item's title. */
+  exact?: true;
   evidence?: string;
   checkedAt: string;
   /** Visits in a row that found no date. */
