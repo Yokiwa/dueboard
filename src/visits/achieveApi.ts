@@ -1,43 +1,25 @@
 import { format } from 'date-fns';
-import { stripUrl } from './messages';
-import type { VisitLogEntry } from './runner';
-import type { VisitOutcome, VisitTarget } from './schedule';
+import { dataLog, isObject, json, type DataRead, type DataReader, type LtiLink } from './platformData';
+import type { VisitOutcome } from './schedule';
 
 /**
  * Macmillan Achieve homework, dated from JSON instead of a hidden frame. Achieve's launcher refuses to stay inside a
  * frame (it opens a new window and then asks to sign in again), so a frame visit never reaches the due date.
  *
- * 1. Brightspace lists a course's LTI Advantage links with their custom parameters
- *    (/d2l/api/le/{v}/ltiadvantage/links/orgunit/{ou}/). A content topic's ToolItemId is its link's id; an Achieve
- *    link carries `resource_id`, the Achieve assignment it opens.
- * 2. Achieve's own pages read the assignment from cw-services-live.macmillanlearning.com with the student's session:
- *    /user/validate (who is signed in) and /api/v4/assignments/bulk/get, whose `assignment_due_at` is the deadline
- *    and whose `exceptions` hold extensions for named students.
- *
- * Both are internal APIs, not published ones. Anything unexpected (no Achieve session, a changed shape) leaves the
- * target to the hidden frame as before.
+ * An Achieve link in Brightspace carries `resource_id`, the Achieve assignment it opens. Achieve's own pages read that
+ * assignment from cw-services-live.macmillanlearning.com with the student's session: /user/validate (who is signed
+ * in) and /api/v4/assignments/bulk/get, whose `assignment_due_at` is the deadline and whose `exceptions` hold
+ * extensions for named students. Both are internal APIs: anything unexpected leaves the target to the hidden frame.
  */
 const ACHIEVE_API = 'https://cw-services-live.macmillanlearning.com';
 export const ACHIEVE_HOST = 'achieve.macmillanlearning.com';
 /** Hosts of the links that launch Achieve (Macmillan's LTI 1.3 launcher). */
 const ACHIEVE_LINK = /(^|\.)(bfwpub\.com|macmillanlearning\.com)$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_PAGES = 20;
 const BATCH = 50;
+/** How long the signed-in Achieve user is remembered (validate is the slowest call, about 0.3 s). */
+const USER_MS = 30 * 60_000;
 
-export type AchieveFetch = (url: string, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
-
-export interface AchieveRead {
-  target: VisitTarget;
-  outcome: VisitOutcome;
-  log: VisitLogEntry;
-}
-
-interface LtiLink {
-  LinkId?: unknown;
-  URL?: unknown;
-  CustomParameters?: unknown;
-}
 interface Assignment {
   id?: unknown;
   name?: unknown;
@@ -45,8 +27,6 @@ interface Assignment {
   deleted_at?: unknown;
   exceptions?: unknown;
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** The Achieve assignment a Brightspace LTI link opens, or null for any other link. */
 export function achieveResource(link: LtiLink): string | null {
@@ -76,105 +56,56 @@ export function achieveDue(a: Assignment, userId: string): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-async function json(fetchImpl: AchieveFetch, url: string, init?: RequestInit): Promise<unknown> {
-  const res = await fetchImpl(url, { credentials: 'include', signal: AbortSignal.timeout(15_000), ...init });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res.json();
-}
+/** Reads the Achieve links among `linked`. Not signed in to Achieve (no session, or it ended): reads nothing. */
+export const readAchieve: DataReader = async (linked, deps) => {
+  const mine = linked.map((l) => ({ ...l, resource: achieveResource(l.link) })).filter((l) => l.resource !== null);
+  if (mine.length === 0) return [];
 
-/** Link id → Achieve resource id, for every Achieve link of one course. */
-async function courseLinks(fetchImpl: AchieveFetch, base: string, le: string, ou: string): Promise<Map<number, string>> {
-  const out = new Map<number, string>();
-  let url: string | null = `${base}/d2l/api/le/${le}/ltiadvantage/links/orgunit/${encodeURIComponent(ou)}/`;
-  for (let page = 0; url && page < MAX_PAGES; page++) {
-    const body = await json(fetchImpl, url);
-    if (!isObject(body) || !Array.isArray(body.Objects)) break;
-    for (const l of body.Objects as LtiLink[]) {
-      const id = isObject(l) ? achieveResource(l) : null;
-      if (id && typeof l.LinkId === 'number') out.set(l.LinkId, id);
-    }
-    url = typeof body.Next === 'string' && body.Next ? new URL(body.Next, base).href : null;
+  const now = deps.now().getTime();
+  const remembered = deps.cache.achieveUser && now - deps.cache.achieveUser.at < USER_MS ? deps.cache.achieveUser.id : undefined;
+  const ids = [...new Set(mine.map((l) => l.resource!))];
+  const batches = Array.from({ length: Math.ceil(ids.length / BATCH) }, (_, i) => ids.slice(i * BATCH, (i + 1) * BATCH));
+  // Who is signed in and the assignments at once; a remembered user skips the first.
+  const [who, bodies] = await Promise.all([
+    remembered ? Promise.resolve(undefined) : json(deps.fetch, `${ACHIEVE_API}/user/validate`).catch(() => undefined),
+    Promise.all(
+      batches.map((b) =>
+        json(deps.fetch, `${ACHIEVE_API}/api/v4/assignments/bulk/get`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ includeUnassigned: true, assignmentIds: b, returnFields: ['id', 'name', 'assignment_due_at', 'deleted_at'] }),
+        }).catch(() => undefined),
+      ),
+    ),
+  ]);
+  const fresh = isObject(who) && isObject(who.user) ? who.user.user_id : undefined;
+  const userId = remembered ?? (typeof fresh === 'string' && fresh ? fresh : undefined);
+  const assignments = new Map<string, Assignment>();
+  for (const body of bodies) {
+    if (!Array.isArray(body)) continue;
+    for (const a of body as Assignment[]) if (isObject(a) && typeof a.id === 'string') assignments.set(a.id, a);
   }
-  return out;
-}
+  // No session (or it ended): forget the remembered user, so the next pass asks again.
+  if (!userId || assignments.size === 0) {
+    delete deps.cache.achieveUser;
+    return [];
+  }
+  if (!remembered) deps.cache.achieveUser = { id: userId, at: now };
 
-/**
- * Dates the due-mode targets that are Achieve links. Returns what was read and the targets left for the hidden frame
- * (not Achieve, or Achieve did not answer).
- */
-export async function readAchieveDues(
-  targets: VisitTarget[],
-  deps: { fetch: AchieveFetch; base: string; now: () => Date },
-): Promise<{ read: AchieveRead[]; rest: VisitTarget[] }> {
-  const candidates = targets.filter((t) => t.mode === 'due' && t.lti);
-  if (candidates.length === 0) return { read: [], rest: targets };
-  try {
-    const versions = await json(deps.fetch, `${deps.base}/d2l/api/versions/`);
-    const le = Array.isArray(versions)
-      ? (versions.find((v) => isObject(v) && v.ProductCode === 'le') as { LatestVersion?: unknown } | undefined)?.LatestVersion
-      : undefined;
-    if (typeof le !== 'string' || !/^\d+\.\d+$/.test(le)) return { read: [], rest: targets };
-
-    const resource = new Map<VisitTarget, string>();
-    for (const ou of new Set(candidates.map((t) => t.lti!.ou))) {
-      const links = await courseLinks(deps.fetch, deps.base, le, ou).catch(() => new Map<number, string>());
-      for (const t of candidates) {
-        const id = t.lti!.ou === ou ? links.get(t.lti!.linkId) : undefined;
-        if (id) resource.set(t, id);
-      }
-    }
-    if (resource.size === 0) return { read: [], rest: targets };
-
-    // Not signed in to Achieve (no session yet, or it ended): leave these to the frame.
-    const who = await json(deps.fetch, `${ACHIEVE_API}/user/validate`);
-    const userId = isObject(who) && isObject(who.user) ? who.user.user_id : undefined;
-    if (typeof userId !== 'string' || !userId) return { read: [], rest: targets };
-
-    const ids = [...new Set(resource.values())];
-    const assignments = new Map<string, Assignment>();
-    for (let i = 0; i < ids.length; i += BATCH) {
-      const body = await json(deps.fetch, `${ACHIEVE_API}/api/v4/assignments/bulk/get`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ includeUnassigned: true, assignmentIds: ids.slice(i, i + BATCH), returnFields: ['id', 'name', 'assignment_due_at', 'deleted_at'] }),
-      });
-      if (!Array.isArray(body)) continue;
-      for (const a of body as Assignment[]) if (isObject(a) && typeof a.id === 'string') assignments.set(a.id, a);
-    }
-
-    const read: AchieveRead[] = [];
-    const rest: VisitTarget[] = [];
-    for (const t of targets) {
-      const id = resource.get(t);
-      const a = id ? assignments.get(id) : undefined;
-      if (!a || a.deleted_at) {
-        rest.push(t);
-        continue;
-      }
-      const dueAt = achieveDue(a, userId);
-      const log: VisitLogEntry = {
-        at: deps.now().toISOString(),
-        key: t.key,
-        title: t.title,
-        site: ACHIEVE_HOST,
-        opened: stripUrl(t.launchUrl),
-        frames: [],
-        result: dueAt ? 'found' : 'none',
-        mode: 'api',
-      };
-      if (!dueAt) {
-        read.push({ target: t, outcome: { key: t.key, status: 'none', host: ACHIEVE_HOST }, log });
-        continue;
-      }
-      const evidence = `Due ${format(new Date(dueAt), "EEEE, MMM d 'at' h:mm a")}`;
+  const at = deps.now();
+  const read: DataRead[] = [];
+  for (const { target: t, resource } of mine) {
+    const a = assignments.get(resource!);
+    if (!a || a.deleted_at) continue;
+    const dueAt = achieveDue(a, userId);
+    let outcome: VisitOutcome;
+    if (!dueAt) outcome = { key: t.key, status: 'none', host: ACHIEVE_HOST };
+    else {
       const title = typeof a.name === 'string' && a.name.trim() ? a.name.trim() : t.title;
-      log.due = dueAt;
-      log.evidence = evidence;
-      read.push({ target: t, outcome: { key: t.key, status: 'found', found: { title, dueAt, evidence }, host: ACHIEVE_HOST, exact: true }, log });
+      const evidence = `Due ${format(new Date(dueAt), "EEEE, MMM d 'at' h:mm a")}`;
+      outcome = { key: t.key, status: 'found', found: { title, dueAt, evidence }, host: ACHIEVE_HOST, exact: true };
     }
-    return { read, rest };
-  } catch (e) {
-    console.warn('DueBoard: Achieve dates could not be read', e);
-    return { read: [], rest: targets };
+    read.push({ target: t, outcome, log: dataLog(t, outcome, at) });
   }
-}
+  return read;
+};

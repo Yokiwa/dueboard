@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { achieveDue, achieveResource, readAchieveDues, type AchieveFetch } from '../../src/visits/achieveApi';
+import { achieveDue, achieveResource, readAchieve } from '../../src/visits/achieveApi';
+import { readFromData, type DataCache, type DataFetch } from '../../src/visits/platformData';
 import type { VisitTarget } from '../../src/visits/schedule';
 
 const B = 'https://purdue.brightspace.com';
@@ -7,6 +8,8 @@ const RES = '6e508c37-69e9-479c-abde-5cefe0e42e78';
 const ME = '91bde854-a59e-11f1-907b-552f4888c8d6';
 const OTHER = '566afc86-a000-11f1-9b66-d35602c98f69';
 const now = () => new Date('2026-11-30T12:00:00Z');
+const readAchieveDues = (ts: VisitTarget[], deps: { fetch: DataFetch; base: string; now: () => Date; cache?: DataCache }) =>
+  readFromData(ts, { cache: {}, ...deps }, [readAchieve]);
 
 const achieveLink = (LinkId: number, resource = RES) => ({
   LinkId,
@@ -39,7 +42,7 @@ const assignment = (extra: Record<string, unknown> = {}) => ({
 function net(over: { links?: unknown[]; validate?: unknown; validateStatus?: number; bulk?: unknown } = {}) {
   const calls: { url: string; body?: string }[] = [];
   const reply = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
-  const fetch: AchieveFetch = async (url, init) => {
+  const fetch: DataFetch = async (url, init) => {
     calls.push({ url, ...(typeof init?.body === 'string' && { body: init.body }) });
     if (url === `${B}/d2l/api/versions/`) return reply(200, [{ ProductCode: 'lp', LatestVersion: '1.64' }, { ProductCode: 'le', LatestVersion: '1.100' }]);
     if (url.startsWith(`${B}/d2l/api/le/1.100/ltiadvantage/links/orgunit/`)) return reply(200, { Objects: over.links ?? [achieveLink(4459339)], Next: null });
@@ -104,6 +107,20 @@ describe('readAchieveDues', () => {
     const deleted = await readAchieveDues([target(1)], { fetch: net({ bulk: [assignment({ deleted_at: '2026-11-01T00:00:00Z' })] }).fetch, base: B, now });
     expect(deleted.read).toEqual([]);
     expect(deleted.rest).toHaveLength(1);
+  });
+
+  it('remembers the signed-in user, and forgets it when the session stops answering', async () => {
+    const cache: DataCache = {};
+    const first = net();
+    await readAchieveDues([target(1)], { fetch: first.fetch, base: B, now, cache });
+    expect(cache.achieveUser?.id).toBe(ME);
+    expect(cache.le).toBe('1.100');
+    const second = net();
+    expect((await readAchieveDues([target(1)], { fetch: second.fetch, base: B, now, cache })).read).toHaveLength(1);
+    expect(second.calls.map((c) => c.url).filter((u) => u.endsWith('/user/validate') || u.endsWith('/versions/'))).toEqual([]);
+    const ended = net({ bulk: { message: 'Unauthorized' } });
+    expect((await readAchieveDues([target(1)], { fetch: ended.fetch, base: B, now, cache })).read).toEqual([]);
+    expect(cache.achieveUser).toBeUndefined();
   });
 
   it('skips check visits', async () => {
