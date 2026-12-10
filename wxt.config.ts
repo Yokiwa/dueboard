@@ -1,6 +1,7 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import { hostPermissions, manifestOrigins } from './src/core/platformRegistry';
+import { manifestPermissions } from './src/core/manifestPermissions';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -23,7 +24,7 @@ export default defineConfig({
     name: 'DueBoard',
     version_name: `${packageVersion}+${buildId}`,
     description: 'Every deadline from Brightspace and the homework platforms your courses use, on one page.',
-    permissions: ['storage', 'alarms', 'activeTab', 'scripting', 'webNavigation', 'declarativeNetRequestWithHostAccess', ...(browser === 'firefox' ? [] : ['offscreen'])],
+    permissions: manifestPermissions(browser),
     host_permissions: hostPermissions(),
     // Sites of every known platform are granted at install; anything else is asked for one at a time, with a click.
     optional_host_permissions: ['https://*/*'],
