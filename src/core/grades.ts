@@ -18,7 +18,13 @@ export const GRADE_POINTS: Record<Letter, number> = {
   'A+': 4, A: 4, 'A-': 3.7, 'B+': 3.3, B: 3, 'B-': 2.7, 'C+': 2.3, C: 2, 'C-': 1.7, 'D+': 1.3, D: 1, 'D-': 0.7, F: 0,
 };
 
-const LETTERS = Object.keys(DEFAULT_CUTOFFS) as Exclude<Letter, 'F'>[];
+/** The letters that have a cutoff, highest first. */
+export const LETTERS = Object.keys(DEFAULT_CUTOFFS) as Exclude<Letter, 'F'>[];
+
+/** A letter as the student reads it: "A-" → "A−" (a real minus sign). */
+export function displayLetter(l: Letter): string {
+  return l.replace('-', '\u2212');
+}
 
 /** The letter for a percent; a course's own cutoffs replace the defaults letter by letter. */
 export function letterFor(percent: number, cutoffs?: Cutoffs): Letter {

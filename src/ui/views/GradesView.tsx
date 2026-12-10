@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Eye, EyeSlash, GraduationCap, PencilSimple } from '@phosphor-icons/react';
 import type { Dashboard } from '../../core/dashboard';
-import { CATEGORIES, type CourseOverride, type GradeSource } from '../../core/grades';
+import { CATEGORIES, DEFAULT_CUTOFFS, LETTERS, displayLetter, type CourseOverride, type Cutoffs, type GradeSource } from '../../core/grades';
 import { DEFAULT_CREDITS, gradesOverview, type CourseGradeLine } from '../../core/gradesOverview';
 import type { StoreShape } from '../../core/types';
 import { updateGrades } from '../../storage/store';
@@ -26,6 +26,24 @@ function readNumber(text: string, min: number, max: number): number | '' | null 
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 const shown = (n: number | undefined | null) => (typeof n === 'number' ? String(n) : '');
+
+/**
+ * The cutoffs the student typed, or null when one is not a number from 0 to 100 or the letters (typed or default) do
+ * not go strictly down from A+ to D−.
+ */
+function readCutoffs(text: Record<string, string>): Cutoffs | null {
+  const typed: Cutoffs = {};
+  let above = Infinity;
+  for (const l of LETTERS) {
+    const n = readNumber(text[l] ?? '', 0, 100);
+    if (n === null) return null;
+    if (n !== '') typed[l] = n;
+    const effective = n === '' ? DEFAULT_CUTOFFS[l] : n;
+    if (effective >= above) return null;
+    above = effective;
+  }
+  return typed;
+}
 
 /**
  * Each course's current grade and the semester and cumulative GPA, all estimates. Numbers are hidden until "Show
@@ -103,7 +121,7 @@ export function GradesView({ dashboard, store, now }: { dashboard: Dashboard; st
                     {line.grade.percent === null ? (line.grade.letter ? '' : '—') : num(`${line.grade.percent.toFixed(1)}%`)}
                   </span>
                   <span className="w-8 text-right title-4 text-db-text" data-testid={`letter-${line.ou}`}>
-                    {line.grade.letter ? num(line.grade.letter) : ''}
+                    {line.grade.letter ? num(displayLetter(line.grade.letter)) : ''}
                   </span>
                   <button
                     type="button"
@@ -211,7 +229,10 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
   const [weights, setWeights] = useState<Record<string, string>>(() =>
     Object.fromEntries(CATEGORIES.map((c) => [c, shown(override?.weights?.[c])])),
   );
-  const [invalid, setInvalid] = useState(false);
+  const [cutoffs, setCutoffs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(LETTERS.map((l) => [l, shown(override?.cutoffs?.[l])])),
+  );
+  const [invalid, setInvalid] = useState<MessageKey | null>(null);
   const read = CATEGORIES.map((c) => [c, readNumber(weights[c] ?? '', 0, 100)] as const);
   const total = read.reduce((a, [, n]) => a + (typeof n === 'number' ? n : 0), 0);
 
@@ -219,7 +240,12 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
     e.preventDefault();
     const p = readNumber(percent, 0, 150);
     if (p === null || read.some(([, n]) => n === null)) {
-      setInvalid(true);
+      setInvalid('grades.invalid');
+      return;
+    }
+    const typed = readCutoffs(cutoffs);
+    if (!typed) {
+      setInvalid('grades.invalidCutoffs');
       return;
     }
     const w = Object.fromEntries(read.filter(([, n]) => typeof n === 'number' && n > 0)) as Record<string, number>;
@@ -230,6 +256,8 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
       else if (!masked) delete o.percent;
       if (Object.keys(w).length) o.weights = w;
       else delete o.weights;
+      if (Object.keys(typed).length) o.cutoffs = typed;
+      else delete o.cutoffs;
       const overrides = { ...s.overrides };
       if (Object.keys(o).length) overrides[line.ou] = o;
       else delete overrides[line.ou];
@@ -265,7 +293,19 @@ function EditCourse({ line, override, masked, onDone }: { line: CourseGradeLine;
           {total > 0 ? t('grades.weightsSum', { n: Math.round(total * 10) / 10 }) : t('grades.weightsHint')}
         </p>
       </fieldset>
-      {invalid && <p role="alert" className="m-0 caption-3 text-db-urgent-fg">{t('grades.invalid')}</p>}
+      <details className="group" open={Object.values(cutoffs).some((v) => v !== '') || invalid === 'grades.invalidCutoffs'}>
+        <summary className="cursor-pointer caption-3 text-db-muted">{t('grades.cutoffs')}</summary>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-3">
+          {LETTERS.map((l) => (
+            <label key={l} className={label}>
+              {displayLetter(l)}
+              <input className={field} inputMode="decimal" placeholder={String(DEFAULT_CUTOFFS[l])} value={cutoffs[l] ?? ''} onChange={(e) => setCutoffs({ ...cutoffs, [l]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        <p className="m-0 mt-2 caption-5 text-db-faint">{t('grades.cutoffsHint')}</p>
+      </details>
+      {invalid && <p role="alert" className="m-0 caption-3 text-db-urgent-fg">{t(invalid)}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryBtn}>{t('grades.save')}</button>
         <button type="button" className={secondaryBtn} onClick={onDone}>{t('grades.cancel')}</button>

@@ -38,7 +38,7 @@ describe('GradesView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show grades' }));
     expect(screen.getByTestId('percent-1').textContent).toBe('90.0%');
-    expect(screen.getByTestId('letter-1').textContent).toBe('A-');
+    expect(screen.getByTestId('letter-1').textContent).toBe('A−');
     expect(screen.getByTestId('percent-2').textContent).toBe('—');
     expect(screen.getByTestId('semester-gpa').textContent).toBe('3.70');
     expect(screen.queryByTestId('cumulative-gpa')).toBeNull();
@@ -94,6 +94,33 @@ describe('GradesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit MA 26100' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset to automatic' }));
     await waitFor(async () => expect((await loadStore()).grades.overrides['2']).toBeUndefined());
+  });
+
+  it('Edit saves letter cutoffs that change the letter', async () => {
+    const view = renderIn('en', <GradesView dashboard={d} store={store(setUp)} now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show grades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CS 18000' }));
+    const aMinus = screen.getByLabelText('A−') as HTMLInputElement;
+    expect(aMinus.value).toBe('');
+    expect(aMinus.placeholder).toBe('90');
+    fireEvent.change(aMinus, { target: { value: '91' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await loadStore()).grades.overrides['1']).toEqual({ cutoffs: { 'A-': 91 } }));
+    const saved = await loadStore();
+    view.rerender(<GradesView dashboard={d} store={{ ...store(setUp), grades: saved.grades }} now={NOW} />);
+    expect(screen.getByTestId('letter-1').textContent).toBe('B+');
+  });
+
+  it('refuses letter cutoffs that do not go down from A+ to D−', async () => {
+    renderIn('en', <GradesView dashboard={d} store={store(setUp)} now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CS 18000' }));
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: '85' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert').textContent).toBe('Each letter needs a lower cutoff than the one above it.');
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: '101' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect((await loadStore()).grades.overrides['1']).toBeUndefined();
   });
 
   it('says so when no course has a grade yet', () => {

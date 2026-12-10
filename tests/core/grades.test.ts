@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { categoryFor, courseGrade, needed, project, remainingByCategory, remainingRows, cumulativeGpa, letterFor, parseLetter, semesterGpa, type CourseGradebook, type GradeRow } from '../../src/core/grades';
+import { categoryFor, courseGrade, needed, project, remainingByCategory, remainingRows, cumulativeGpa, letterFor, parseLetter, displayLetter, semesterGpa, type CourseGradebook, type GradeRow } from '../../src/core/grades';
 import type { Item } from '../../src/core/types';
 
 describe('letters and GPA', () => {
@@ -228,5 +228,13 @@ describe('What-if', () => {
     expect(needed({ percent: 91, done: 100 }, [], 93)).toEqual({ kind: 'out_of_reach' });
     expect(needed({ percent: 91, done: 100 }, [], 90)).toEqual({ kind: 'secured' });
     expect(project({ percent: 91, done: 0 }, [])).toBe(91);
+  });
+});
+
+describe('displayLetter', () => {
+  it('shows minus letters with a real minus sign', () => {
+    expect(displayLetter('B-')).toBe('B−');
+    expect(displayLetter('A+')).toBe('A+');
+    expect(displayLetter('F')).toBe('F');
   });
 });
