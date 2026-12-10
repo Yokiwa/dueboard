@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { normalizeTitle } from '../core/courseCode';
 import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_CUTOFFS, type CourseOverride, type Cutoffs, type ExtraRow } from '../core/grades';
-import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
+import { DEFAULT_SETTINGS, TIME_THEMES, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
 
 const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades', 'keepRunning'] as const;
 
@@ -20,6 +20,8 @@ export function capturedKey(c: Pick<CapturedDue, 'itemKey' | 'title'>): string {
 
 function migrateSettings(v: unknown): Settings {
   const r = obj(v);
+  const ticked = arr<unknown>(r.automaticThemes);
+  const automatic = TIME_THEMES.filter((t) => ticked.includes(t));
   return {
     visits: r.visits === 'auto' || r.visits === 'manual' || r.visits === 'off' ? r.visits : DEFAULT_SETTINGS.visits,
     syllabus: typeof r.syllabus === 'boolean' ? r.syllabus : DEFAULT_SETTINGS.syllabus,
@@ -30,6 +32,8 @@ function migrateSettings(v: unknown): Settings {
         ? r.theme
         : DEFAULT_SETTINGS.theme,
     schedule: typeof r.schedule === 'boolean' ? r.schedule : DEFAULT_SETTINGS.schedule,
+    layout: r.layout === 'bento' ? 'bento' : 'workspace',
+    automaticThemes: automatic.length ? automatic : [...TIME_THEMES],
   };
 }
 
