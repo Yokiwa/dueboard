@@ -74,6 +74,8 @@ export function CourseCard({ course, items, links, now, showDone = true, onOpen 
       ref={cardRef}
       aria-label={course.code}
       style={{ '--course-color': course.color } as CSSProperties}
+      // Bento: a course with three or more rows of work this week takes a taller cell.
+      data-size={view.pending.length + view.done.length >= 3 ? 'tall' : undefined}
       className="dashboard-course db-rise flex flex-col gap-4 rounded-2xl border border-db-border bg-db-surface p-6"
     >
       <button

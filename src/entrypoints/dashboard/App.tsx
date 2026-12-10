@@ -73,11 +73,14 @@ export function App() {
   const granted = useGranted();
   const progress = useVisitProgress();
   const selectedTheme = store?.settings.theme ?? 'automatic';
-  const activeTheme = displayedTheme(selectedTheme, now);
+  const activeTheme = displayedTheme(selectedTheme, now, store?.settings.automaticThemes);
+  const layout = store?.settings.layout ?? 'workspace';
   useLayoutEffect(() => {
     document.body.dataset.theme = activeTheme;
     document.body.dataset.themeMode = selectedTheme;
-  }, [activeTheme, selectedTheme]);
+    // On <html>, not <body>: the Workspace rules style <body> itself, so their scope has to sit above it.
+    document.documentElement.dataset.layout = layout;
+  }, [activeTheme, selectedTheme, layout]);
   const onboarding = !store || Object.keys(store.snapshots).length === 0;
   // Back from signing in (?start=1) to the dashboard rather than the first-run guide: read the courses at once.
   useEffect(() => {

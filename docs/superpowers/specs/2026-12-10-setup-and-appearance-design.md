@@ -113,7 +113,8 @@ DueBoard cannot change.
 
 - New setting `layout: 'workspace' | 'bento'`, default `'workspace'`. Migration: missing or unknown → `'workspace'`,
   so nothing changes for anyone until they choose.
-- The dashboard writes `body.dataset.layout`, next to `dataset.theme`.
+- The dashboard writes `document.documentElement.dataset.layout` (on `<html>`, not `<body>`: the Workspace rules
+  style `<body>` itself, so the scope that turns them off has to sit above it).
 - Bento is the dashboard at `2604873^1`. Restore its styles under `[data-layout='bento']` and keep Workspace under
   `[data-layout='workspace']`. Prefer CSS-only differences. Where #133 changed markup (rail labels in `AppShell`,
   `CourseCard`, `CourseDetail`, `TodoView`, `DashboardPanel`, `dashboardMotion`), branch on the layout only where

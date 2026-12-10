@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 
@@ -6,7 +6,8 @@ vi.mock('../../src/ui/messaging', () => ({ sendToBackground: vi.fn(async () => n
 import { App, lastSynced } from '../../src/entrypoints/dashboard/App';
 import type { StoreShape } from '../../src/core/types';
 import { sendToBackground } from '../../src/ui/messaging';
-import { patchStore, saveSnapshot } from '../../src/storage/store';
+import { DEFAULT_SETTINGS } from '../../src/core/types';
+import { patchStore, saveSettings, saveSnapshot } from '../../src/storage/store';
 
 const soon = () => new Date(Date.now() + 3 * 3600_000).toISOString();
 
@@ -319,5 +320,38 @@ describe('the sync time in the header', () => {
   it('before Brightspace has ever synced, is when the other platforms synced', () => {
     expect(lastSynced(store({ gradescope: { lastSuccess: at(1) }, pearson: { lastSuccess: at(3) } }))).toBe(at(3));
     expect(lastSynced(store({}))).toBeNull();
+  });
+});
+
+describe('dashboard App: layout and Automatic palettes', () => {
+  beforeEach(() => {
+    fakeBrowser.reset();
+    localStorage.clear();
+    delete document.documentElement.dataset.layout;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('writes the chosen layout on the page and follows a change from Settings', async () => {
+    await seed();
+    render(<App />);
+    await waitFor(() => expect(document.documentElement.dataset.layout).toBe('workspace'));
+    await saveSettings({ layout: 'bento' });
+    await waitFor(() => expect(document.documentElement.dataset.layout).toBe('bento'));
+  });
+
+  it("shows Automatic's fallback palette when the slot's own palette is unticked", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 10, 13) });
+    await seed();
+    await patchStore({ settings: { ...DEFAULT_SETTINGS, theme: 'automatic', automaticThemes: ['morning-dew', 'nightowl'] } });
+    render(<App />);
+    await waitFor(() => expect(document.body.dataset.theme).toBe('morning-dew'));
+    await saveSettings({ automaticThemes: ['nightowl'] });
+    await waitFor(() => expect(document.body.dataset.theme).toBe('nightowl'));
+  });
+
+  it('writes the layout during first-run onboarding too', async () => {
+    render(<App />);
+    await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
+    expect(document.documentElement.dataset.layout).toBe('workspace');
   });
 });

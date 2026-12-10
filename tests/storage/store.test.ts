@@ -157,7 +157,22 @@ describe('store', () => {
   });
 
   it('migrate keeps valid settings', () => {
-    expect(migrate({ settings: { visits: 'manual', syllabus: false, completed: 'section' } }).settings).toEqual({ visits: 'manual', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true });
+    expect(migrate({ settings: { visits: 'manual', syllabus: false, completed: 'section' } }).settings).toEqual({ visits: 'manual', syllabus: false, completed: 'section', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] });
+  });
+
+  it('keeps a valid layout and moves anything else to Workspace', () => {
+    expect(migrate({ settings: { layout: 'bento' } }).settings.layout).toBe('bento');
+    expect(migrate({ settings: {} }).settings.layout).toBe('workspace');
+    expect(migrate({ settings: { layout: 'grid' } }).settings.layout).toBe('workspace');
+  });
+
+  it('keeps the valid Automatic palettes once each, in day order, and never none', () => {
+    expect(migrate({ settings: { automaticThemes: ['nightowl', 'morning-dew', 'nightowl', 'sunset', 3] } }).settings.automaticThemes)
+      .toEqual(['morning-dew', 'nightowl']);
+    const all = ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'];
+    expect(migrate({ settings: { automaticThemes: [] } }).settings.automaticThemes).toEqual(all);
+    expect(migrate({ settings: { automaticThemes: 'nightowl' } }).settings.automaticThemes).toEqual(all);
+    expect(migrate({ settings: {} }).settings.automaticThemes).toEqual(all);
   });
 
   it('finished work shows in the course cards unless set to its own section', () => {
@@ -192,7 +207,7 @@ describe('store', () => {
 
   it('saveSettings merges into the current settings', async () => {
     await saveSettings({ visits: 'off' });
-    expect((await loadStore()).settings).toEqual({ visits: 'off', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true });
+    expect((await loadStore()).settings).toEqual({ visits: 'off', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] });
   });
 
   it('patchVisitState merges into the current visit state', async () => {

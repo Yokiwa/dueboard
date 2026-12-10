@@ -271,6 +271,12 @@ export interface UserState {
 }
 export type VisitMode = 'auto' | 'manual' | 'off';
 export type DashboardTheme = 'nightowl' | 'morning-dew' | 'noon-cafe' | 'dusk-lullaby' | 'automatic';
+/** A palette Automatic can show: every theme except Automatic itself. */
+export type TimeTheme = Exclude<DashboardTheme, 'automatic'>;
+/** Automatic's palettes in the order of the day, starting at 05:00. */
+export const TIME_THEMES: readonly TimeTheme[] = ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'];
+/** How the dashboard is laid out: Workspace (#133) or Bento (the 2026-12-02 tiles). */
+export type DashboardLayout = 'workspace' | 'bento';
 export interface Settings {
   /** When to read platform pages in the background. */
   visits: VisitMode;
@@ -282,11 +288,15 @@ export interface Settings {
   windowFallback: boolean;
   /** Visual palette used by the dashboard. */
   theme: DashboardTheme;
+  /** The palettes Automatic rotates through. Never empty. */
+  automaticThemes: TimeTheme[];
+  /** The dashboard layout, chosen independently of the palette. */
+  layout: DashboardLayout;
   /** Read the class schedule from MyPurdue and show it in the calendar. */
   schedule: boolean;
 }
 export type CompletedPlacement = 'card' | 'section';
-export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true };
+export const DEFAULT_SETTINGS: Settings = { visits: 'auto', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: [...TIME_THEMES] };
 export interface VisitState {
   /** The minimized window of a run in progress, so a restart can close it. */
   windowId?: number;

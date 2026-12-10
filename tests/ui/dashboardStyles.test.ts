@@ -96,3 +96,68 @@ describe('alert banners in every dashboard theme', () => {
     }
   }
 });
+
+describe('layouts', () => {
+  const WORKSPACE = ":where(:root:not([data-layout='bento'])) {";
+  const BENTO = ":where(:root[data-layout='bento']) {";
+
+  it('scopes every Workspace rule away from Bento', () => {
+    const at = css.indexOf(WORKSPACE);
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(0, at)).not.toContain('--workspace-');
+  });
+
+  it('restores the Bento grid: dense packing and tall cells for busy courses, one row on phones', () => {
+    expect(css.indexOf(BENTO)).toBeGreaterThan(-1);
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(rules(bento, '.dashboard-courses').join(';')).toMatch(/grid-auto-flow:\s*dense/);
+    expect(rules(bento, ".dashboard-course[data-size='tall']").join(';')).toMatch(/grid-row:\s*span 2/);
+    expect(bento).toMatch(/max-width: 680px\)\s*\{[\s\S]*?\.dashboard-course\[data-size='tall'\]\s*\{\s*grid-row:\s*auto/);
+  });
+
+  it('Bento lands a scrolled-to view below the phone rail, not under it', () => {
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(bento).toMatch(/\.dashboard-bento,\s*\.dashboard-view,\s*\.dashboard-view-content\s*\{\s*scroll-margin-top:\s*24px/);
+    // The phone rail is a sticky 68px bar.
+    expect(bento).toMatch(/max-width: 680px\)\s*\{[\s\S]*?\.dashboard-view-content\s*\{\s*scroll-margin-top:\s*80px/);
+  });
+
+  it('a chosen appearance tile stays visible in Windows high-contrast mode', () => {
+    expect(css).toMatch(/@media \(forced-colors: active\)\s*\{\s*\.appearance-tile:has\(input:checked\)\s*\{[^}]*outline:\s*3px solid Highlight/);
+  });
+
+  it('Bento tiles enter once and stay still under reduced motion', () => {
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(rules(bento, '.dashboard-bento > *').join(';')).toMatch(/animation:\s*bento-in/);
+    expect(rules(bento, '.bento-week-bar').join(';')).toMatch(/animation:\s*bar-grow/);
+    expect(bento).toMatch(/prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.dashboard-bento > \*,\s*\.bento-week-bar\s*\{\s*animation:\s*none/);
+    expect(css).toMatch(/@keyframes bento-in/);
+    expect(css).toMatch(/@keyframes bar-grow/);
+  });
+});
+
+describe('toolbar popup', () => {
+  const popup = noComments(readFileSync('src/entrypoints/popup/popup.css', 'utf8'));
+  const WORKSPACE = ":where(:root:not([data-layout='bento'])) {";
+  const BENTO = ":where(:root[data-layout='bento']) {";
+
+  it('has a fixed width, never one tied to its own window, which Chrome sizes from the content', () => {
+    // min(380px, 100vw) let the popup lock at about 200px wide on Windows.
+    expect(popup).not.toMatch(/\d+(vw|%)/);
+    expect(rules(popup, '.dueboard-popup').join(';')).toMatch(/width:\s*380px/);
+  });
+
+  it('fills a phone screen (Firefox for Android opens the popup as a page)', () => {
+    expect(popup).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.dueboard-popup\s*\{\s*width:\s*auto/);
+  });
+
+  it('keeps the dark Workspace header for Workspace only, and the earlier roomy popup for Bento', () => {
+    const at = popup.indexOf(WORKSPACE);
+    expect(at).toBeGreaterThan(-1);
+    expect(popup.slice(0, at)).not.toContain('.popup-header');
+    const bento = popup.slice(popup.indexOf(BENTO));
+    expect(popup.indexOf(BENTO)).toBeGreaterThan(-1);
+    expect(rules(bento, '.popup-shell').join(';')).toMatch(/padding:\s*16px/);
+    expect(rules(bento, '.popup-upcoming').join(';')).toMatch(/border-radius:\s*16px/);
+  });
+});

@@ -78,11 +78,14 @@ export function PopupApp() {
   const { dashboard, store } = useDashboard();
   const now = useNow(1000);
   const selectedTheme = store?.settings.theme ?? 'automatic';
-  const activeTheme = displayedTheme(selectedTheme, now);
+  const activeTheme = displayedTheme(selectedTheme, now, store?.settings.automaticThemes);
+  const layout = store?.settings.layout ?? 'workspace';
   useEffect(() => {
     document.body.dataset.theme = activeTheme;
     document.body.dataset.themeMode = selectedTheme;
-  }, [activeTheme, selectedTheme]);
+    // The popup matches the dashboard's layout, scoped on <html> as on the dashboard.
+    document.documentElement.dataset.layout = layout;
+  }, [activeTheme, selectedTheme, layout]);
   if (!store || !dashboard) return null;
   return (
     <DoneToastProvider>
