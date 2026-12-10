@@ -68,11 +68,11 @@
           </li>
           <li data-story-step>
             <h3>Sign in the way you already do.</h3>
-            <p>Add DueBoard to Chrome or Edge, then sign in to Brightspace. The extension uses your browser session to read your courses. There's no DueBoard account to create.</p>
+            <p>Add DueBoard to Chrome or Edge, then sign in to Brightspace. The extension uses your browser session to read your courses. There's no DueBoard account to create, and a short setup walks you through the first sign-in and the look.</p>
           </li>
           <li data-story-step>
             <h3>See what to do next.</h3>
-            <p>DueBoard puts the next deadline at the top and checks for changes every 30 minutes and when your browser opens.</p>
+            <p>DueBoard puts the next deadline at the top and checks for changes every 30 minutes and when your browser opens. On Windows, it keeps checking after you close Chrome's window.</p>
             <a class="home-text-link" href="#demo">Try it with sample courses <span aria-hidden="true">&#8595;</span></a>
           </li>
         </ol>
@@ -121,8 +121,8 @@
             <p>Exams and due dates written in a syllabus show up as suggestions. Add the real ones with one click.</p>
           </article>
           <article class="site-card home-themes-card">
-            <h3>Pick a study theme</h3>
-            <p>Try one here or let DueBoard switch themes with the time of day.</p>
+            <h3>Pick a layout and a theme</h3>
+            <p>Choose Workspace or Bento. Try a theme here, or let Automatic switch with the time of day, using only the themes you pick.</p>
             <div class="home-theme-picks">
               <button type="button" data-theme-pick="morning-dew" aria-pressed="false"><i style="--c: #9fd3c3"></i>Morning Dew</button>
               <button type="button" data-theme-pick="noon-cafe" aria-pressed="false"><i style="--c: #e2b58e"></i>Noon Cafe</button>
@@ -152,7 +152,7 @@
           </div>
           <div class="site-card">
             <h3>Read through your Brightspace homework link</h3>
-            <p class="home-tier-note">Confirmed with real accounts:</p>
+            <p class="home-tier-note">Confirmed with real accounts, read from the platform's own data:</p>
             <ul class="home-chips">
               <li>WileyPLUS</li><li>Macmillan Achieve</li>
             </ul>
@@ -210,6 +210,10 @@
           <details>
             <summary>Is my data safe?</summary>
             <p>Everything stays in your browser. DueBoard has no analytics and never sees your password. The only thing that ever leaves your browser is feedback you choose to send, after you see exactly what it contains. The <a href="%ROOT%privacy.html">privacy policy</a> has the details.</p>
+          </details>
+          <details>
+            <summary>Why does Chrome stay in the tray after I close it?</summary>
+            <p>On Windows, closing Chrome's last window quits Chrome, so DueBoard would stop checking for new work and your Brightspace sign-in would run out. The Chrome version keeps Chrome running in the system tray instead, like other background apps. It reads nothing extra. To turn it off, open Chrome's Settings → System → “Continue running background apps when Google Chrome is closed”.</p>
           </details>
           <details>
             <summary>Will it work for my courses?</summary>
