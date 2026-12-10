@@ -161,3 +161,18 @@ describe('toolbar popup', () => {
     expect(rules(bento, '.popup-upcoming').join(';')).toMatch(/border-radius:\s*16px/);
   });
 });
+
+describe('first-run setup', () => {
+  it('stops every setup animation under reduced motion', () => {
+    const animated = [...css.matchAll(/(\.setup-[\w-]+)\s*\{[^}]*animation(?:-name)?:/g)].map((m) => m[1]!);
+    expect(animated.length).toBeGreaterThan(0);
+    const reduced = /prefers-reduced-motion: reduce\)\s*\{\s*([^{]*)\{\s*animation:\s*none/g;
+    const stopped = [...css.matchAll(reduced)].flatMap((m) => m[1]!.split(',').map((x) => x.trim()));
+    for (const sel of new Set(animated.filter((s) => s !== '.setup-content'))) expect(stopped, sel).toContain(sel);
+    expect(stopped).toContain('.setup-content');
+  });
+
+  it('drops the art and uses one column on a phone', () => {
+    expect(css).toMatch(/max-width: 720px\)\s*\{[\s\S]*?\.setup-card\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[\s\S]*?\.setup-art\s*\{\s*display:\s*none/);
+  });
+});
