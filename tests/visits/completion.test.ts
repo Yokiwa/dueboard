@@ -23,6 +23,16 @@ describe('findCompletion', () => {
     expect(findCompletion(page('<h1>HW 3</h1><div>Status: Not started</div>'), 'WileyPLUS', now)).toMatchObject({ state: 'not_done' });
   });
 
+  it('Gradescope\'s "You have no submission for …" notice is not_done, even on a course page listing other work', () => {
+    const notice = '<div class="alert alert-flashMessage alert-info"><span>You have no submission for Project #1.</span><button aria-label="close message">x</button></div>';
+    expect(findCompletion(page(`${notice}<h1>TDM 10100</h1><p>Showing no rows</p>`), 'Gradescope', now)).toEqual({ state: 'not_done', source: 'Gradescope', evidence: 'You have no submission for Project #1.' });
+    const list = '<table><tr><td>Project #12</td><td><span>Submitted</span></td></tr><tr><td>Project #13</td><td><span>Submitted</span></td></tr><tr><td>Project #14</td><td><span>No Submission</span></td></tr></table>';
+    expect(findCompletion(page(`${notice}${list}`), 'Gradescope', now)).toMatchObject({ state: 'not_done', evidence: 'You have no submission for Project #1.' });
+    // A sentence about it inside other text is not the notice; a hidden notice says nothing.
+    expect(findCompletion(page('<p>If you have no submission for this assignment, contact your TA.</p>'), 'Gradescope', now)).toBeNull();
+    expect(findCompletion(page('<div hidden><span>You have no submission for Project #1.</span></div>'), 'Gradescope', now)).toBeNull();
+  });
+
   it('"will be graded" in a sentence, a bare "18/25", and a list of assignments give null', () => {
     expect(findCompletion(page('<p>Your answers will be graded after the due date and submitted work is final.</p>'), 'X', now)).toBeNull();
     expect(findCompletion(page('<h1>HW 3</h1><span>18/25</span>'), 'X', now)).toBeNull();

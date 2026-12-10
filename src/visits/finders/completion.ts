@@ -7,6 +7,12 @@ import { hiddenEl, hiddenInPage, pageLines } from './lines';
 const MAX_WORDS = 4;
 const DONE = /^(?:status:\s*)?(submitted|completed|turned in|graded)\.?$/i;
 const NOT_DONE = /^(?:status:\s*)?(not submitted|not started|no submission|not attempted|not turned in)\.?$/i;
+/**
+ * Gradescope's notice after launching an assignment the student has not handed in, shown on the course page it lands
+ * on: "You have no submission for Project #1." It names only the launched assignment, so it counts even though that
+ * page lists other work.
+ */
+const NO_SUBMISSION_NOTICE = /^you have no submission for \S.{0,200}$/i;
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** Filters, tabs, menus, links and column headers name statuses without being this work's status. */
@@ -39,6 +45,16 @@ function statuses(doc: Document): { state: 'done' | 'not_done'; text: string }[]
   return out.map(({ state, text }) => ({ state, text }));
 }
 
+/** A visible "You have no submission for …" notice, innermost element. */
+function noSubmissionNotice(doc: Document): string | null {
+  for (const el of Array.from(doc.body?.querySelectorAll('*') ?? [])) {
+    if (hiddenInPage(el)) continue;
+    const text = clean(statusText(el));
+    if (NO_SUBMISSION_NOTICE.test(text)) return text;
+  }
+  return null;
+}
+
 /**
  * Whether the page shows the work handed in: a labeled score (findScore), or a status word of its own. Strict: a page
  * that lists several statuses, or disagrees with itself, gives no answer; a zero score counts only next to a status.
@@ -51,6 +67,8 @@ export function findCompletion(doc: Document, from: string, now: Date = new Date
   const score = findScore(pageLines(doc), from, now);
   if (score && !isZero(score)) return { state: 'done', by: 'score', source: from, score, ...(score.evidence ? { evidence: score.evidence } : {}) };
   if (score && status?.state === 'done') return { state: 'done', by: 'score', source: from, score, evidence: status.text };
+  const notice = noSubmissionNotice(doc);
+  if (notice) return { state: 'not_done', source: from, evidence: notice };
   if (!status) return null;
   return status.state === 'done' ? { state: 'done', by: 'submitted', source: from, evidence: status.text } : { state: 'not_done', source: from, evidence: status.text };
 }
