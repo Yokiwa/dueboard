@@ -135,3 +135,29 @@ describe('layouts', () => {
     expect(css).toMatch(/@keyframes bar-grow/);
   });
 });
+
+describe('toolbar popup', () => {
+  const popup = noComments(readFileSync('src/entrypoints/popup/popup.css', 'utf8'));
+  const WORKSPACE = ":where(:root:not([data-layout='bento'])) {";
+  const BENTO = ":where(:root[data-layout='bento']) {";
+
+  it('has a fixed width, never one tied to its own window, which Chrome sizes from the content', () => {
+    // min(380px, 100vw) let the popup lock at about 200px wide on Windows.
+    expect(popup).not.toMatch(/\d+(vw|%)/);
+    expect(rules(popup, '.dueboard-popup').join(';')).toMatch(/width:\s*380px/);
+  });
+
+  it('fills a phone screen (Firefox for Android opens the popup as a page)', () => {
+    expect(popup).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.dueboard-popup\s*\{\s*width:\s*auto/);
+  });
+
+  it('keeps the dark Workspace header for Workspace only, and the earlier roomy popup for Bento', () => {
+    const at = popup.indexOf(WORKSPACE);
+    expect(at).toBeGreaterThan(-1);
+    expect(popup.slice(0, at)).not.toContain('.popup-header');
+    const bento = popup.slice(popup.indexOf(BENTO));
+    expect(popup.indexOf(BENTO)).toBeGreaterThan(-1);
+    expect(rules(bento, '.popup-shell').join(';')).toMatch(/padding:\s*16px/);
+    expect(rules(bento, '.popup-upcoming').join(';')).toMatch(/border-radius:\s*16px/);
+  });
+});

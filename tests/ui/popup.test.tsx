@@ -57,6 +57,14 @@ describe('popup', () => {
 
 describe('popup: mark done', () => {
   beforeEach(() => fakeBrowser.reset());
+  it('follows the dashboard layout chosen in Settings', async () => {
+    delete document.documentElement.dataset.layout;
+    render(<PopupApp />);
+    await waitFor(() => expect(document.documentElement.dataset.layout).toBe('workspace'));
+    await saveSettings({ layout: 'bento' });
+    await waitFor(() => expect(document.documentElement.dataset.layout).toBe('bento'));
+  });
+
   it('each listed item has a checkbox that marks it done, with undo', async () => {
     await saveSnapshot('brightspace', {
       syncedAt: new Date().toISOString(),
