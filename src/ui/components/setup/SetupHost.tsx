@@ -80,28 +80,28 @@ export function SetupHost({ steps, store, registry, onComplete }: {
         ))}
       </ol>
       <section className="setup-card" aria-labelledby="setup-heading">
-        <div className="setup-art" key={`art-${id}`} aria-hidden="true">
-          <Suspense fallback={null}><Art /></Suspense>
-        </div>
-        <div className="setup-content" key={id} data-direction={direction > 0 ? 'next' : 'back'}>
-          <h1 id="setup-heading" ref={heading} tabIndex={-1} className="m-0 heading-5 tracking-tight">{t(entry.title)}</h1>
-          {entry.description && <p className="m-0 body-3 text-db-muted">{t(entry.description)}</p>}
-          <StepApiContext.Provider value={api}>
+        <StepApiContext.Provider value={api}>
+          <div className="setup-art" key={`art-${id}`} aria-hidden="true">
+            <Suspense fallback={null}><Art /></Suspense>
+          </div>
+          <div className="setup-content" key={id} data-direction={direction > 0 ? 'next' : 'back'}>
+            <h1 id="setup-heading" ref={heading} tabIndex={-1} className="m-0 heading-5 tracking-tight">{t(entry.title)}</h1>
+            {entry.description && <p className="m-0 body-3 text-db-muted">{t(entry.description)}</p>}
             <div className="setup-body">
               <Suspense fallback={null}><Component /></Suspense>
             </div>
-          </StepApiContext.Provider>
-          <div className="setup-footer">
-            {index > 0 && (
-              <button type="button" className={secondaryBtn} disabled={busy} onClick={() => go(index - 1, -1)}>
-                {t('setup.back')}
+            <div className="setup-footer">
+              {index > 0 && (
+                <button type="button" className={secondaryBtn} disabled={busy} onClick={() => go(index - 1, -1)}>
+                  {t('setup.back')}
+                </button>
+              )}
+              <button type="button" className={`${primaryBtn} setup-primary`} disabled={busy || !ready} onClick={() => leave(index)}>
+                {label}
               </button>
-            )}
-            <button type="button" className={`${primaryBtn} setup-primary`} disabled={busy || !ready} onClick={() => leave(index)}>
-              {label}
-            </button>
+            </div>
           </div>
-        </div>
+        </StepApiContext.Provider>
       </section>
     </main>
   );

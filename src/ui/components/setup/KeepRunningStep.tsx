@@ -25,7 +25,7 @@ export function KeepRunningStep() {
 
   return (
     <>
-      <p className="m-0 body-4 text-db-muted">{t('setup.keep.body')}</p>
+      <p className="m-0 body-3 text-db-muted">{t('setup.keep.body')}</p>
       <p className={`m-0 flex items-center gap-2 body-5 ${confirmed ? 'text-db-ok' : 'text-db-faint'}`}>
         {confirmed && <CheckCircle aria-hidden="true" size={18} weight="fill" className="shrink-0" />}
         {confirmed ? t('setup.keep.confirmed') : t('setup.keep.unconfirmed')}

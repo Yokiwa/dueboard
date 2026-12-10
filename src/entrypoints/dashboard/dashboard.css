@@ -1430,22 +1430,26 @@
  * step's art beside its content. Every animation here stops under reduced motion.
  */
 .setup-page {
-  position: relative;
+  /* Over the whole window: the dashboard's body has its own padding. */
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   display: flex;
-  min-height: 100vh;
   box-sizing: border-box;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 20px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--theme-page);
   padding: 32px 20px;
   color: var(--theme-ink);
 }
 
 .setup-glow {
-  position: absolute;
+  /* Fixed, so the drifting glows never add to the page's scroll area. */
+  position: fixed;
   width: 46vmax;
   height: 46vmax;
   border-radius: 50%;
@@ -1518,7 +1522,7 @@
   display: grid;
   width: min(68rem, 100%);
   min-height: min(44rem, calc(100vh - 140px));
-  max-height: 44rem;
+  max-height: max(24rem, min(44rem, calc(100vh - 140px)));
   grid-template-columns: 0.85fr 1.15fr;
   overflow: hidden;
   border: 1px solid var(--theme-line);
@@ -1543,7 +1547,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 14px;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 44px 44px 32px;
   animation: setup-slide-next 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1567,6 +1571,11 @@
   flex: 1;
   flex-direction: column;
   gap: 16px;
+  /* Only the step's own content scrolls: the heading and the footer stay in view. Room for focus rings. */
+  min-height: 0;
+  overflow-y: auto;
+  margin: -4px;
+  padding: 4px;
 }
 
 .setup-footer {

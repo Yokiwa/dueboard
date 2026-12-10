@@ -36,6 +36,12 @@ const primary = (name: string | RegExp) => screen.getByRole('button', { name });
 describe('SetupHost', () => {
   beforeEach(() => fakeBrowser.reset());
 
+  it("a step's art can read the store too", () => {
+    const StoreArt = () => <span data-testid="store-art">{useSetupStep().store.settings.layout}</span>;
+    render(<SetupHost steps={['appearance_v1']} store={migrate({})} registry={{ ...registry, appearance_v1: { ...registry.appearance_v1, Art: StoreArt } }} onComplete={vi.fn()} />);
+    expect(screen.getByTestId('store-art').textContent).toBe('workspace');
+  });
+
   it("shows a rail of this run's steps with the current one marked", async () => {
     setup();
     const rail = await screen.findByRole('list', { name: 'Setup steps' });

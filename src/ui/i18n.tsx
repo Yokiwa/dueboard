@@ -224,6 +224,7 @@ const messages = {
   'settings.noMerge': 'Keep separate',
   'settings.noGs': 'No Gradescope courses.',
   'settings.help': 'Help',
+  'settings.runSetup': 'Run setup again',
   'settings.feedback': 'Send feedback',
   'settings.rate': 'Rate DueBoard',
   'settings.share': 'Copy a link for classmates',

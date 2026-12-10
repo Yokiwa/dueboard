@@ -177,6 +177,11 @@ describe('first-run setup', () => {
     expect(z).toBeGreaterThan(50);
   });
 
+  it('fills the window past the page padding, and keeps the footer in view while a step scrolls', () => {
+    expect(css).toMatch(/\.setup-page\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0/);
+    expect(css).toMatch(/\.setup-body\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
+  });
+
   it('drops the art and uses one column on a phone', () => {
     expect(css).toMatch(/max-width: 720px\)\s*\{[\s\S]*?\.setup-card\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[\s\S]*?\.setup-art\s*\{\s*display:\s*none/);
   });

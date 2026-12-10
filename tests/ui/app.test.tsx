@@ -7,11 +7,20 @@ import { App, lastSynced } from '../../src/entrypoints/dashboard/App';
 import type { StoreShape } from '../../src/core/types';
 import { sendToBackground } from '../../src/ui/messaging';
 import { DEFAULT_SETTINGS } from '../../src/core/types';
-import { patchStore, saveSettings, saveSnapshot } from '../../src/storage/store';
+import { loadStore, patchStore, saveSettings, saveSnapshot } from '../../src/storage/store';
 
 const soon = () => new Date(Date.now() + 3 * 3600_000).toISOString();
 
+const ALL_DONE = { completed: ['connect_v1', 'keep_running_v1', 'appearance_v1'] };
+
+/** A synced student who has finished setup. */
 async function seed() {
+  await seedSnapshot();
+  await patchStore({ setup: ALL_DONE });
+}
+
+/** A synced student, with setup as the store's migration leaves it. */
+async function seedSnapshot() {
   await saveSnapshot('brightspace', {
     syncedAt: new Date().toISOString(),
     courses: [{ source: 'brightspace', sourceCourseId: '1', name: 'CS 18000', code: 'CS 18000', url: 'https://purdue.brightspace.com/d2l/home/1' }],
@@ -50,7 +59,7 @@ describe('dashboard App', () => {
       links: [],
       partial: [],
     });
-    await patchStore({ syncMeta: { brightspace: { lastSuccess: new Date().toISOString() } } });
+    await patchStore({ syncMeta: { brightspace: { lastSuccess: new Date().toISOString() } }, setup: ALL_DONE });
     render(<App />);
     const week = await screen.findByRole('button', { name: '2 this week: show the list' });
     fireEvent.click(week);
@@ -125,6 +134,8 @@ describe('dashboard App', () => {
   it('onboarding has one Log in button; signed in starts the sync', async () => {
     render(<App />);
     await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
+    // The step's content loads after the frame.
+    await screen.findByRole('button', { name: 'Log in to Brightspace' });
     expect(screen.queryByRole('link', { name: 'Open Brightspace' })).toBeNull();
     expect(screen.queryByText(/may briefly use this tab/)).toBeNull();
     expect(screen.getByText('Already signed in? This starts reading your courses right away.')).toBeTruthy();
@@ -203,11 +214,68 @@ describe('dashboard App', () => {
     await waitFor(() => expect(screen.getByText('Gradescope: read')).toBeTruthy());
   });
 
-  it('onboarding disappears once a snapshot arrives', async () => {
+  it('a snapshot arriving during Connect moves the run on, and later steps stay', async () => {
     render(<App />);
-    await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));
+    await screen.findByRole('button', { name: 'Log in to Brightspace' });
+    await seedSnapshot();
+    await screen.findByRole('heading', { name: 'Pick how DueBoard looks' });
+    await saveSettings({ theme: 'nightowl' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('heading', { name: 'Pick how DueBoard looks' })).toBeTruthy();
+  });
+
+  it('a new student signs in, picks a look, finishes, and lands on the dashboard under the hero', async () => {
+    vi.mocked(sendToBackground).mockImplementation(async (m) => {
+      if (m.type === 'beginLogin') return { signedIn: true } as never;
+      if (m.type === 'sync') {
+        await seedSnapshot();
+        return { brightspace: 'ok' } as never;
+      }
+      return null as never;
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in to Brightspace' }));
+    await screen.findByRole('heading', { name: 'Pick how DueBoard looks' });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await screen.findByRole('dialog', { name: "You're all set" });
+    fireEvent.click(screen.getByRole('button', { name: 'Open DueBoard' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('tab', { name: 'Courses' })).toBeTruthy();
+    await waitFor(async () => expect((await loadStore()).setup?.completed).toEqual(['connect_v1', 'appearance_v1']));
+    vi.mocked(sendToBackground).mockImplementation(async () => null);
+  });
+
+  it('an existing student sees only what is new', async () => {
+    await seedSnapshot();
+    const { unmount } = render(<App />);
+    const rail = await screen.findByRole('list', { name: 'Setup steps' });
+    expect(rail.textContent).toContain('Appearance');
+    expect(rail.textContent).not.toContain('Connect');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await screen.findByRole('dialog', { name: "You're all set" });
+    await waitFor(async () => expect((await loadStore()).setup?.completed).toContain('appearance_v1'));
+    unmount();
+    render(<App />);
+    await screen.findByRole('tab', { name: 'Courses' });
+    expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Run setup again shows every step, with Connect already connected', async () => {
+    history.replaceState(null, '', '/dashboard.html?setup=again');
     await seed();
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Courses' })).toBeTruthy());
+    render(<App />);
+    const rail = await screen.findByRole('list', { name: 'Setup steps' });
+    expect(rail.textContent).toContain('Connect');
+    expect(rail.textContent).toContain('Appearance');
+    await screen.findByText('Connected to Brightspace');
+    expect(location.search).toBe('');
+  });
+
+  it('no snapshots means Connect, even after setup was finished', async () => {
+    await patchStore({ setup: ALL_DONE });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Welcome to DueBoard' });
   });
 });
 
@@ -237,7 +305,7 @@ describe('dashboard App: site access', () => {
       links: [],
       partial: [],
     });
-    await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } } });
+    await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } }, setup: ALL_DONE });
     render(<App />);
     await waitFor(() => expect(screen.getByText('Saved data · just now · Sign-in needed').title).toContain('Brightspace signed out'));
     expect(screen.getAllByRole('button', { name: 'Reconnect Brightspace' })).toHaveLength(1);
@@ -253,7 +321,7 @@ describe('dashboard App: site access', () => {
         links: [],
         partial: [],
       });
-      await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } } });
+      await patchStore({ syncMeta: { gradescope: { lastSuccess: new Date().toISOString() }, brightspace: { lastError: { at: new Date().toISOString(), reason: 'not_logged_in' } } }, setup: ALL_DONE });
     }
 
     it('has one reconnect action that starts the normal Brightspace login', async () => {

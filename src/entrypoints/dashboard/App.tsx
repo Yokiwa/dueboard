@@ -1,8 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { dueCounts, type DueRange } from '../../core/dashboard';
 import { DoneToastProvider } from '../../ui/components/DoneToast';
-import { Onboarding } from '../../ui/components/Onboarding';
+import { SetupHost } from '../../ui/components/setup/SetupHost';
+import { SetupDone } from '../../ui/components/setup/SetupDone';
+import { STEP_REGISTRY } from '../../ui/components/setup/steps';
+import { setupRun, type SetupStepId } from '../../core/setup';
+import { useWindowsChrome } from '../../ui/hooks/useWindowsChrome';
 import { DashboardPanel } from '../../ui/components/DashboardPanel';
 import { AppShell } from '../../ui/components/AppShell';
 import { Header } from '../../ui/components/Header';
@@ -81,16 +85,43 @@ export function App() {
     // On <html>, not <body>: the Workspace rules style <body> itself, so their scope has to sit above it.
     document.documentElement.dataset.layout = layout;
   }, [activeTheme, selectedTheme, layout]);
-  const onboarding = !store || Object.keys(store.snapshots).length === 0;
-  // Back from signing in (?start=1) to the dashboard rather than the first-run guide: read the courses at once.
+  const connected = Boolean(store && Object.keys(store.snapshots).length > 0);
+  const windowsChrome = useWindowsChrome();
+  // The setup steps to show, decided once per page load (null until the store and the platform are known); a step
+  // finished during the run does not change it. Empty once the run is over.
+  const [run, setRun] = useState<SetupStepId[] | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const decided = useRef(false);
   useEffect(() => {
-    if (onboarding) return;
+    if (decided.current || !store || windowsChrome === null) return;
+    decided.current = true;
+    const url = new URL(location.href);
+    const again = url.searchParams.get('setup') === 'again';
+    if (url.searchParams.has('setup')) {
+      url.searchParams.delete('setup');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    setRun(setupRun(store.setup?.completed ?? [], { connected: Object.keys(store.snapshots).length > 0, windowsChrome }, again));
+  }, [store, windowsChrome]);
+  // Nothing to show without a sync: Connect comes back whenever the snapshots are gone.
+  useEffect(() => {
+    if (run && run.length === 0 && store && !connected) setRun(['connect_v1']);
+  }, [run, store, connected]);
+  const inSetup = run === null || run.length > 0;
+  const finishSetup = useCallback((showed: boolean) => {
+    setRun([]);
+    setCelebrate(showed);
+  }, []);
+  const closeHero = useCallback(() => setCelebrate(false), []);
+  // Back from signing in (?start=1) to the dashboard rather than the setup: read the courses at once.
+  useEffect(() => {
+    if (inSetup) return;
     const url = new URL(location.href);
     if (!url.searchParams.has('start')) return;
     url.searchParams.delete('start');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
     refresh();
-  }, [onboarding, refresh]);
+  }, [inSetup, refresh]);
   // The same sign-in as the first-run guide: this tab goes to Brightspace and the background brings it back here.
   const signInBrightspace = () => {
     sendToBackground<{ signedIn?: boolean } | null>({ type: 'beginLogin' })
@@ -99,10 +130,8 @@ export function App() {
       })
       .catch(() => window.open(BRIGHTSPACE_LOGIN_URL, '_blank', 'noopener'));
   };
-  if (!store || !dashboard) return null;
-  if (Object.keys(store.snapshots).length === 0) {
-    return <Onboarding />;
-  }
+  if (!store || !dashboard || run === null) return null;
+  if (run.length > 0) return <SetupHost steps={run} store={store} registry={STEP_REGISTRY} onComplete={finishSetup} />;
 
   const counts = dueCounts(dashboard.items, now);
   const nextCourse = dashboard.courses.find((c) => c.id === dashboard.nextDue?.courseId);
@@ -163,6 +192,7 @@ export function App() {
           )}
         </section>
       </AppShell>
+      {celebrate && <SetupDone onClose={closeHero} />}
     </DoneToastProvider>
   );
 }
