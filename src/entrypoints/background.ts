@@ -19,7 +19,9 @@ import { retryAttempt, scheduleRetry, syncOnStartup } from '../background/autoSy
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
-import { readAchieveDues } from '../visits/achieveApi';
+import { readAchieve } from '../visits/achieveApi';
+import { readFromData, type DataCache } from '../visits/platformData';
+import { readWiley } from '../visits/wileyData';
 import { BS_BASE } from '../core/links';
 import { startSync, syncWithDiscovery } from '../background/syncFlow';
 import type { Trigger } from '../visits/schedule';
@@ -45,6 +47,8 @@ const ALARM = 'dueboard-sync';
 let boot: Promise<void> = Promise.resolve();
 
 /** What DueBoard already knows about each item, so connectors skip work known done. */
+/** Platform data the background remembers between passes (not stored). */
+const dataCache: DataCache = {};
 const knownCompletion = () => loadStore().then((s) => s.completion);
 
 const CONNECTORS: Record<SourceId, () => Connector> = {
@@ -107,7 +111,7 @@ const syncNow = (trigger: Trigger = 'auto') => {
                 save: (patch) => patchStore(patch),
                 now: () => new Date(),
                 frames: (ts, opts) => runFrameVisits(ts, frameApi, opts),
-                direct: (ts) => readAchieveDues(ts, { fetch: (url, init) => fetch(url, init), base: BS_BASE, now: () => new Date() }),
+                direct: (ts) => readFromData(ts, { fetch: (url, init) => fetch(url, init), base: BS_BASE, now: () => new Date(), cache: dataCache }, [readAchieve, readWiley]),
                 signedIn: () => visitApi.signedIn(),
                 progress: (done, total) => void setVisitProgress({ done, total }),
                 log,

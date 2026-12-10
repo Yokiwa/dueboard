@@ -1,4 +1,4 @@
-import { buildDashboard } from '../core/dashboard';
+import { buildDashboard, titleDue } from '../core/dashboard';
 import { syllabusDue } from '../syllabus/sources';
 import { launchLinks } from '../core/platforms';
 import { platformByHost, platformById, platformByTitle } from '../core/platformRegistry';
@@ -31,9 +31,12 @@ export interface VisitTarget {
   titles?: ListedTitle[];
   /** The Brightspace LTI link behind the launch: its course (org unit) and link id. */
   lti?: { ou: string; linkId: number };
+  /** Read only from the platform's own data, never opened in a frame (its title already gives a date). */
+  dataOnly?: true;
 }
 export type VisitOutcome =
-  | { key: string; status: 'found'; found: FoundDue; host: string; check?: CheckAnswer }
+  /** exact: read from the platform's own data, so it wins over a date in the title. */
+  | { key: string; status: 'found'; found: FoundDue; host: string; check?: CheckAnswer; exact?: true }
   /** A check visit read the page in full: its answer, or null when the page did not say. */
   | { key: string; status: 'checked'; check: CheckAnswer | null; host: string }
   | { key: string; status: 'none'; host: string }
@@ -52,6 +55,8 @@ export const MAX_VISITS = 60;
 export const WINDOW_MAX = 25;
 /** The most titles one frame visit looks for on a page. */
 const MAX_TITLES = 40;
+/** How long past its title's date a homework's own data is still read (an extension may move it). */
+const DATA_ONLY_PAST_MS = 14 * 24 * H;
 /** The most check visits one run plans, after the due-date visits. */
 export const MAX_CHECKS = 15;
 /** Finished (or not handed in) work due this recently is read again daily: regrades, late hand-ins. */
@@ -190,11 +195,16 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     { includeHidden: true },
   );
   const ranked: { target: VisitTarget; rank: number }[] = [];
+  const dataOnly: VisitTarget[] = [];
   for (const item of dash.items) {
     // A score is not a deadline. Backfill missing dates even for automatically completed homework.
     if (item.doneByUser || (item.submitted && item.dueAt)) continue;
-    if (item.dueAt && item.dueFrom !== 'platform') continue;
     const key = item.sourceKeys.find((k) => k.startsWith('brightspace:topic:') && raw.get(k)?.launchUrl);
+    // A homework whose title says when it is due is never opened. Behind an LTI link, its platform's own data (read
+    // without opening anything) may still give the exact time or this student's extension: until two weeks past due.
+    const titled = key !== undefined && raw.get(key)!.ltiLinkId !== undefined && titleDue(raw.get(key)!.title, now) !== undefined;
+    if (titled && item.dueAt && Date.parse(item.dueAt) < now.getTime() - DATA_ONLY_PAST_MS) continue;
+    if (item.dueAt && item.dueFrom !== 'platform' && !titled) continue;
     if (!key) continue;
     const r = raw.get(key)!;
     if (NEVER_OPEN.test(r.title)) continue;
@@ -209,7 +219,10 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     const target: VisitTarget = { key, title: r.title, courseId: item.courseId, launchUrl: r.launchUrl!, mode: 'due' };
     if (platform) target.platform = platform.id;
     if (r.ltiLinkId !== undefined) target.lti = { ou: r.sourceCourseId, linkId: r.ltiLinkId };
-    ranked.push({ target, rank: n });
+    if (titled) {
+      target.dataOnly = true;
+      dataOnly.push(target);
+    } else ranked.push({ target, rank: n });
   }
   ranked.sort((a, b) => a.rank - b.rank);
   const syllabi = syllabusDue(store, now)
@@ -223,6 +236,8 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
   const dueTargets = [...ranked.map((r) => r.target), ...syllabi];
   const checks = checkTargets(dash, raw, store, now, trigger, granted, new Set(dueTargets.map((t) => t.key)));
   const out = [...dueTargets, ...checks].slice(0, MAX_VISITS);
+  // Read without a frame, so not counted against the visit limit. A check of the same item this run goes first.
+  const checking = new Set(checks.map((t) => t.key));
   // One visit to a course page can date every assignment it lists: each homework target gets its course's titles.
   const due = out.filter((t) => t.mode === 'due');
   for (const t of due) {
@@ -230,5 +245,5 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     const same = due.filter((o) => o.courseId === t.courseId && o !== t);
     t.titles = [t, ...same.slice(0, MAX_TITLES - 1)].map((o) => ({ key: o.key, title: o.title }));
   }
-  return [...sessionTargets(store, now, trigger), ...out];
+  return [...sessionTargets(store, now, trigger), ...out, ...dataOnly.filter((t) => !checking.has(t.key))];
 }

@@ -10,6 +10,13 @@ const run = (outcomes: Parameters<typeof applyOutcomes>[2], captured: Record<str
   applyOutcomes(migrate({ captured }), [t(1)], outcomes, now);
 
 describe('applyOutcomes', () => {
+  it("marks a date read from the platform's data as exact, and clears the mark on a later page reading", () => {
+    const found = (exact: boolean): VisitOutcome => ({ key: 'brightspace:topic:1', status: 'found', host: 'achieve.macmillanlearning.com', found: { title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', evidence: 'Due' }, ...(exact && { exact: true as const }) });
+    const first = run([found(true)]);
+    expect(first.captured['brightspace:topic:1']).toMatchObject({ exact: true, platform: 'achieve' });
+    expect(run([found(false)], first.captured).captured['brightspace:topic:1']!.exact).toBeUndefined();
+  });
+
   it('stores a found date with its platform and evidence, resetting counters', () => {
     const r = run([{ key: 'brightspace:topic:1', status: 'found', host: 'www-awu.aleks.com', found: { title: 'Homework 1', dueAt: '2026-11-10T04:59:00.000Z', evidence: 'Due: 11/9/2026 11:59 PM' } }], {
       'brightspace:topic:1': prev({ misses: 2, failures: 1 }),

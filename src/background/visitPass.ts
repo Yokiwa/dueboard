@@ -1,5 +1,5 @@
 import type { StoreShape } from '../core/types';
-import type { AchieveRead } from '../visits/achieveApi';
+import type { DataRead } from '../visits/platformData';
 import type { FrameRunOptions, FrameVisitDone } from '../visits/frameRunner';
 import type { VisitLogEntry } from '../visits/runner';
 import { applyOutcomes, type VisitOutcome, type VisitTarget } from '../visits/schedule';
@@ -15,7 +15,7 @@ export interface VisitPassDeps {
   now(): Date;
   frames(targets: VisitTarget[], opts: FrameRunOptions): Promise<FrameVisitDone[]>;
   /** Reads some targets from a platform's own JSON first; the rest go to hidden frames. */
-  direct?(targets: VisitTarget[]): Promise<{ read: AchieveRead[]; rest: VisitTarget[] }>;
+  direct?(targets: VisitTarget[]): Promise<{ read: DataRead[]; rest: VisitTarget[] }>;
   signedIn(): Promise<boolean>;
   progress(done: number, total: number): void;
   log(e: VisitLogEntry): void;
@@ -34,16 +34,22 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
       await deps.save(applyOutcomes(store, targets, [outcome], deps.now()));
       final.push(outcome);
       deps.log(log);
-      deps.progress(final.length, targets.length);
+      deps.progress(final.length, total);
     });
     chain = save.catch(() => undefined);
     return save;
   };
   let rest = targets;
+  let total = targets.length;
   if (deps.direct) {
     const direct = await deps.direct(targets).catch(() => ({ read: [], rest: targets }));
+    // Targets that may only be read from data and were not: nothing more to try this run.
+    rest = direct.rest.filter((t) => !t.dataOnly);
+    total = direct.read.length + rest.length;
     for (const r of direct.read) await record(r.outcome, r.log).catch(() => undefined);
-    rest = direct.rest;
+  } else {
+    rest = targets.filter((t) => !t.dataOnly);
+    total = rest.length;
   }
   try {
     if (rest.length > 0)
@@ -57,6 +63,6 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
     console.warn('DueBoard: background reading stopped early', e);
   }
   await chain;
-  deps.progress(final.length, targets.length);
+  deps.progress(final.length, total);
   return final;
 }

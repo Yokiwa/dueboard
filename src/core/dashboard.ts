@@ -282,8 +282,12 @@ function buildLinks(input: DashboardInput, courses: Course[], alias: Map<string,
 }
 
 /** Instructors sometimes write the deadline into the title: "HW11 (10.3, 12.1)_due_Nov 11". Only with "due". */
+export function titleDue(title: string, now: Date) {
+  return findDueMatches(title.replace(/_/g, ' '), now).find((x) => x.label === 'due');
+}
+
 function fillFromTitle(m: Item, now: Date): void {
-  const match = findDueMatches(m.title.replace(/_/g, ' '), now).find((x) => x.label === 'due');
+  const match = titleDue(m.title, now);
   if (!match) return;
   m.dueAt = match.dueAt;
   m.dueFrom = 'title';
@@ -350,7 +354,9 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
   }
   for (const m of merged) {
     m.id = m.sourceKeys[0]!;
-    if (!m.dueAt) fillFromTitle(m, now);
+    // A date read from the platform's own data for this very item is exact; the title is the instructor's note.
+    const exact = m.sourceKeys.some((k) => input.captured?.[k]?.exact && input.captured[k]!.dueAt);
+    if (!m.dueAt && !exact) fillFromTitle(m, now);
     if (!m.dueAt) {
       const owners = titleOwners.get(normalizeTitle(m.title));
       fillFromCaptured(m, input.captured, !!owners && [...owners].every(key => m.sourceKeys.includes(key)));
