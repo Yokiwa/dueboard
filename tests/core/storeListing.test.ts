@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { hostPermissions } from '../../src/core/platformRegistry';
 
-const listing = readFileSync('store/listing.md', 'utf8');
+// A Windows checkout (core.autocrlf) has CRLF line ends; the patterns below are written for LF.
+const listing = readFileSync('store/listing.md', 'utf8').replace(/\r\n/g, '\n');
 /** The short host permission text pasted into the Chrome Web Store dashboard's single field. */
 const short = /### Host permission justification[^\n]*\n[\s\S]*?```\n([\s\S]*?)\n```/.exec(listing)?.[1] ?? '';
 
