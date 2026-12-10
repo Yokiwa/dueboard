@@ -115,6 +115,17 @@ describe('layouts', () => {
     expect(bento).toMatch(/max-width: 680px\)\s*\{[\s\S]*?\.dashboard-course\[data-size='tall'\]\s*\{\s*grid-row:\s*auto/);
   });
 
+  it('Bento lands a scrolled-to view below the phone rail, not under it', () => {
+    const bento = css.slice(css.indexOf(BENTO));
+    expect(bento).toMatch(/\.dashboard-bento,\s*\.dashboard-view,\s*\.dashboard-view-content\s*\{\s*scroll-margin-top:\s*24px/);
+    // The phone rail is a sticky 68px bar.
+    expect(bento).toMatch(/max-width: 680px\)\s*\{[\s\S]*?\.dashboard-view-content\s*\{\s*scroll-margin-top:\s*80px/);
+  });
+
+  it('a chosen appearance tile stays visible in Windows high-contrast mode', () => {
+    expect(css).toMatch(/@media \(forced-colors: active\)\s*\{\s*\.appearance-tile:has\(input:checked\)\s*\{[^}]*outline:\s*3px solid Highlight/);
+  });
+
   it('Bento tiles enter once and stay still under reduced motion', () => {
     const bento = css.slice(css.indexOf(BENTO));
     expect(rules(bento, '.dashboard-bento > *').join(';')).toMatch(/animation:\s*bento-in/);

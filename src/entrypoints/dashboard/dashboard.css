@@ -1195,9 +1195,23 @@
     grid-row: span 2;
   }
 
+  /* Where DashboardPanel and the reading stops scroll a view to: a little air above it. */
+  .dashboard-bento,
+  .dashboard-view,
+  .dashboard-view-content {
+    scroll-margin-top: 24px;
+  }
+
   @media (max-width: 680px) {
     .dashboard-course[data-size='tall'] {
       grid-row: auto;
+    }
+
+    /* Below the sticky 68px phone rail. */
+    .dashboard-bento,
+    .dashboard-view,
+    .dashboard-view-content {
+      scroll-margin-top: 80px;
     }
   }
 
@@ -1260,6 +1274,14 @@
 .appearance-tile:has(input:focus-visible) {
   outline: 2px solid var(--color-db-ring);
   outline-offset: 3px;
+}
+
+/* High-contrast mode drops the ring's colors and the sketches' fills, so mark the chosen tile with a system outline. */
+@media (forced-colors: active) {
+  .appearance-tile:has(input:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 .appearance-tile-sketch,
