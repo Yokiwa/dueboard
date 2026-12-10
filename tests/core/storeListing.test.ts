@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { hostPermissions } from '../../src/core/platformRegistry';
+import { manifestPermissions } from '../../src/core/manifestPermissions';
 
 // A Windows checkout (core.autocrlf) has CRLF line ends; the patterns below are written for LF.
 const listing = readFileSync('store/listing.md', 'utf8').replace(/\r\n/g, '\n');
@@ -33,5 +34,14 @@ describe('Chrome Web Store data usage', () => {
     expect(usage).toMatch(/Website content/);
     expect(usage).toMatch(/Personally identifiable information/);
     expect(usage).toMatch(/only (when|if) the student (clicks Send|sends feedback)/i);
+  });
+});
+
+describe('Chrome Web Store permission justifications', () => {
+  it('gives a reason for every permission in the Chrome manifest', () => {
+    const section = /### Permission justifications\n([\s\S]*?)\n### /.exec(listing)?.[1] ?? '';
+    for (const p of manifestPermissions('chrome')) {
+      expect(section, p).toMatch(new RegExp(`^- [^:\\n]*\\b${p}\\b[^:\\n]*:`, 'm'));
+    }
   });
 });

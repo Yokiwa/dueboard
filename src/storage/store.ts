@@ -4,7 +4,7 @@ import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_CUTOFFS, type CourseOverride, type Cutoffs, type ExtraRow } from '../core/grades';
 import { DEFAULT_SETTINGS, type CapturedDue, type ClassSchedule, type CourseLink, type GradesState, type ManualItem, type Settings, type SourceId, type Snapshot, type StoreShape, type VisitState, type WhatIf } from '../core/types';
 
-const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades'] as const;
+const KEYS = ['schemaVersion', 'brightspaceSso', 'snapshots', 'manualItems', 'manualLinks', 'userState', 'settings', 'syncMeta', 'captured', 'visitState', 'syllabus', 'syllabusNav', 'completion', 'classSchedule', 'grades', 'keepRunning'] as const;
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -172,6 +172,7 @@ export function migrate(raw: unknown): StoreShape {
   const r = obj(raw);
   const us = obj(r.userState);
   const classSchedule = migrateSchedule(r.classSchedule);
+  const windowlessAt = obj(r.keepRunning).windowlessAt;
   return {
     schemaVersion: 1,
     ...(isBrightspaceSsoProvider(r.brightspaceSso) && { brightspaceSso: r.brightspaceSso }),
@@ -195,6 +196,7 @@ export function migrate(raw: unknown): StoreShape {
     syllabusNav: obj(r.syllabusNav) as StoreShape['syllabusNav'],
     completion: obj(r.completion) as StoreShape['completion'],
     ...(classSchedule && { classSchedule }),
+    ...(typeof windowlessAt === 'string' && { keepRunning: { windowlessAt } }),
     grades: migrateGrades(r.grades),
   };
 }

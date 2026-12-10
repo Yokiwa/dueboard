@@ -16,6 +16,7 @@ import { refreshSyllabi } from '../syllabus/refresh';
 import { createPearsonConnector } from '../connectors/pearson';
 import { ensureSyncAlarm, onBackgroundStart } from '../background/start';
 import { retryAttempt, scheduleRetry, syncOnStartup } from '../background/autoSync';
+import { recordWindowlessSync, type AutoSyncTrigger } from '../background/windowless';
 import { recordCompletion } from '../background/completion';
 import { runVisitPass } from '../background/visitPass';
 import { runFrameVisits } from '../visits/frameRunner';
@@ -178,8 +179,13 @@ export default defineBackground({
     });
   });
   // An automatic sync that could not reach a site (e.g. just after waking, before Wi-Fi is back) is retried soon.
-  const autoSync = (attempt = 0) =>
+  const autoSync = (attempt = 0, trigger: AutoSyncTrigger = 'alarm') =>
     syncNow('auto')
+      .then((report) => {
+        // Proof for setup and Settings that Chrome kept running with every window closed (Windows). Never throws.
+        void recordWindowlessSync({ windowCount: () => browser.windows.getAll().then((w) => w.length), now: () => new Date(), save: patchStore }, trigger);
+        return report;
+      })
       .then((report) =>
         scheduleRetry(report, attempt, {
           names: async () => (await browser.alarms.getAll()).map((a) => a.name),
@@ -191,7 +197,7 @@ export default defineBackground({
   // The browser was closed: sync at once if the regular schedule missed a run.
   browser.runtime.onStartup.addListener(() => {
     void ensureAlarm().catch(() => undefined);
-    void syncOnStartup({ load: loadStore, sync: () => autoSync(), now: () => new Date() }).catch(() => undefined);
+    void syncOnStartup({ load: loadStore, sync: () => autoSync(0, 'startup'), now: () => new Date() }).catch(() => undefined);
   });
   // A laptop that slept fires the missed regular alarm once when it wakes.
   browser.alarms.onAlarm.addListener((alarm) => {

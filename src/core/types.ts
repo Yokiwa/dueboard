@@ -339,6 +339,8 @@ export interface CapturedDue {
 
 export interface StoreShape {
   schemaVersion: 1;
+  /** Last automatic sync that ran with no Chrome window open: proof Chrome stays running in the background (Windows). */
+  keepRunning?: { windowlessAt: string };
   /** Last public campus SSO entry selected by the student. A routing preference, never proof of authentication. */
   brightspaceSso?: BrightspaceSsoProvider;
   snapshots: Partial<Record<SourceId, Snapshot>>;

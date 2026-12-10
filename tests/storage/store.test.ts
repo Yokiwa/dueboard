@@ -89,6 +89,13 @@ describe('store', () => {
     expect(m.completion).toEqual({});
   });
 
+  it('keeps a valid windowless sync time and drops anything else', () => {
+    expect(migrate({ keepRunning: { windowlessAt: '2026-12-10T03:00:00.000Z' } }).keepRunning).toEqual({ windowlessAt: '2026-12-10T03:00:00.000Z' });
+    expect(migrate({ keepRunning: { windowlessAt: 42 } }).keepRunning).toBeUndefined();
+    expect(migrate({ keepRunning: 'yes' }).keepRunning).toBeUndefined();
+    expect(migrate({}).keepRunning).toBeUndefined();
+  });
+
   it('migrate tolerates garbage', () => {
     expect(migrate(null).settings).toEqual(DEFAULT_SETTINGS);
     expect(migrate({ settings: { visits: 'sometimes', syllabus: 'yes' } }).settings).toEqual(DEFAULT_SETTINGS);
