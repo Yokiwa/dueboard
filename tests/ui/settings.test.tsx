@@ -45,7 +45,8 @@ describe('Settings', () => {
     await waitFor(() => row('CS 18000'));
     expect(screen.queryByLabelText('Language')).toBeNull();
     expect(screen.queryByText('New tab')).toBeNull();
-    expect(screen.queryByRole('radio')).toBeNull();
+    // The only choices offered as radios are the dashboard's layout and palette.
+    expect(screen.getAllByRole('radiogroup')).toEqual([screen.getByRole('radiogroup', { name: 'Layout' }), screen.getByRole('radiogroup', { name: 'Palette' })]);
   });
 
   it('merge gradescope course into brightspace course writes userState.merges', async () => {
@@ -67,10 +68,16 @@ describe('Settings', () => {
 
   it('chooses a dashboard theme and links back to the dashboard', async () => {
     render(<Settings />);
-    const dusk = await screen.findByRole('button', { name: /Dusk Lullaby/ });
+    const dusk = await screen.findByRole('radio', { name: /Dusk Lullaby/ });
     fireEvent.click(dusk);
     await waitFor(async () => expect((await loadStore()).settings.theme).toBe('dusk-lullaby'));
     expect(screen.getByRole('link', { name: 'Back to dashboard' }).getAttribute('href')).toContain('/dashboard.html');
+  });
+
+  it('chooses the dashboard layout', async () => {
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('radio', { name: /Bento/ }));
+    await waitFor(async () => expect((await loadStore()).settings.layout).toBe('bento'));
   });
 
   it('feedback link opens the feedback page from Settings', async () => {

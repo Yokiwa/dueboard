@@ -1228,3 +1228,177 @@
     transform: none;
   }
 }
+
+/*
+ * Appearance tiles (Settings, and the first-run setup). Each sketch is a .dueboard-themed element with its own
+ * data-theme, so it is painted with that palette's real tokens wherever it appears.
+ */
+.appearance-tile {
+  display: flex;
+  min-width: 0;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  border: 1px solid var(--color-db-border);
+  border-radius: 14px;
+  background: var(--color-db-subtle);
+  padding: 10px 10px 12px;
+  color: var(--color-db-text);
+  text-align: left;
+}
+
+.appearance-tile:hover {
+  border-color: var(--color-db-accent);
+}
+
+.appearance-tile:has(input:checked) {
+  border-color: var(--color-db-accent);
+  box-shadow: 0 0 0 1px var(--color-db-accent);
+}
+
+.appearance-tile:has(input:focus-visible) {
+  outline: 2px solid var(--color-db-ring);
+  outline-offset: 3px;
+}
+
+.appearance-tile-sketch,
+.appearance-slices {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 4px;
+}
+
+.appearance-slices > .layout-sketch {
+  position: absolute;
+  inset: 0;
+}
+
+.dueboard-themed.layout-sketch {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  gap: 5%;
+  overflow: hidden;
+  border: 1px solid var(--theme-line);
+  border-radius: 10px;
+  background: var(--theme-page);
+  padding: 6%;
+  transition: none;
+}
+
+/* Zero specificity, so the rail's flex and the main area's grid below win. */
+:where(.layout-sketch span, .layout-sketch i) {
+  display: block;
+}
+
+.layout-sketch-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 9%;
+  border-radius: 5px;
+}
+
+.layout-sketch-rail i {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.layout-sketch-main {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Workspace: a wide dark rail with labels, then one sheet with a date band and ruled course columns. */
+.layout-sketch[data-sketch='workspace'] {
+  padding: 0;
+  gap: 0;
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-rail {
+  width: 27%;
+  border-radius: 0;
+  background: #202a31;
+  padding: 10% 5%;
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-rail i {
+  width: 80%;
+  background: rgb(233 239 238 / 0.35);
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-rail i:first-child {
+  background: #a5d9c6;
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-main {
+  grid-template-rows: 32% 1fr;
+  gap: 8% 6%;
+  background: color-mix(in srgb, var(--theme-surface) 78%, var(--theme-page));
+  padding: 8%;
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-hero {
+  grid-column: 1 / -1;
+  border: 1px solid var(--theme-line);
+  border-radius: 3px;
+  background: var(--theme-subtle);
+}
+
+.layout-sketch[data-sketch='workspace'] .layout-sketch-course {
+  border-top: 2px solid var(--theme-accent);
+  background: repeating-linear-gradient(to bottom, transparent 0 7px, var(--theme-line) 7px 8px);
+}
+
+/* Bento: a slim icon rail, then rounded floating tiles; the busy course is two rows tall. */
+.layout-sketch[data-sketch='bento'] .layout-sketch-rail {
+  width: 9%;
+  align-items: center;
+  border: 1px solid var(--theme-line);
+  background: var(--theme-rail);
+  padding: 8% 0;
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-rail i {
+  width: 50%;
+  background: var(--theme-line);
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-rail i:first-child {
+  background: var(--theme-accent);
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-main {
+  grid-template-rows: 40% 1fr 1fr;
+  gap: 6%;
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-main > span {
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-hero {
+  grid-column: 1 / -1;
+  background: linear-gradient(120deg, var(--theme-next-a), var(--theme-next-b));
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-course:nth-child(2) {
+  background: var(--theme-course-1);
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-course:nth-child(3) {
+  grid-row: span 2;
+  background: var(--theme-course-2);
+}
+
+.layout-sketch[data-sketch='bento'] .layout-sketch-course:nth-child(4) {
+  background: var(--theme-course-4);
+}

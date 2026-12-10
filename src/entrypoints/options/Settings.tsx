@@ -16,24 +16,20 @@ import { IS_FIREFOX } from '../../core/env';
 import { field, label } from '../../ui/forms';
 import { useStore } from '../../ui/hooks/useStore';
 import { useT } from '../../ui/i18n';
-import type { CompletedPlacement, DashboardTheme, StoreShape, VisitMode } from '../../core/types';
+import { useNow } from '../../ui/hooks/useNow';
+import { AppearancePicker } from '../../ui/components/AppearancePicker';
+import type { CompletedPlacement, StoreShape, VisitMode } from '../../core/types';
 
 const card = 'db-rise flex flex-col gap-4 rounded-2xl border border-db-border bg-db-surface p-6 shadow-sm';
 const h2 = 'm-0 heading-6';
 const hint = 'm-0 body-6 text-db-faint';
 const textLink = 'db-press inline-flex items-center gap-1 rounded-sm body-5 text-db-accent no-underline hover:underline hover:underline-offset-4';
-const themes: { id: DashboardTheme; label: string; description: string }[] = [
-  { id: 'nightowl', label: 'Nightowl', description: 'Low-glare midnight navy for late study sessions.' },
-  { id: 'morning-dew', label: 'Morning Dew', description: 'Fresh mist, sky, and sage for an early start.' },
-  { id: 'noon-cafe', label: 'Noon Cafe', description: 'Warm oat, coffee, and apricot for the afternoon.' },
-  { id: 'dusk-lullaby', label: 'Dusk Lullaby', description: 'Muted plum and twilight blue for winding down.' },
-  { id: 'automatic', label: 'Automatic', description: 'Fades between themes as the day changes.' },
-];
 
 function Body({ store }: { store: StoreShape }) {
   const [shared, setShared] = useState<boolean | null>(null);
   const t = useT();
   const id = useId();
+  const now = useNow(60_000);
   // All courses, including hidden ones, with their current colors.
   const all = useMemo(() => buildDashboard(store, new Date(), { includeHidden: true }).courses, [store]);
   const sorted = [...all].sort((a, b) => a.code.localeCompare(b.code));
@@ -57,23 +53,9 @@ function Body({ store }: { store: StoreShape }) {
         </div>
 
         <section className={card}>
-          <h2 className={h2}>Appearance</h2>
-          <p className={hint}>Choose a dashboard theme. Your selection is saved automatically.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {themes.map((theme) => (
-              <button
-                key={theme.id}
-                type="button"
-                aria-pressed={store.settings.theme === theme.id}
-                onClick={() => void saveSettings({ theme: theme.id })}
-                className="db-press flex cursor-pointer flex-col items-start gap-3 rounded-xl border border-db-border bg-db-subtle p-3 text-left text-db-text aria-pressed:ring-2 aria-pressed:ring-db-accent"
-              >
-                <span className={`theme-preview theme-preview-${theme.id}`} aria-hidden="true"><i /><i /><i /></span>
-                <span className="title-3">{theme.label}</span>
-                <span className="caption-3 text-db-faint">{theme.description}</span>
-              </button>
-            ))}
-          </div>
+          <h2 className={h2}>{t('appearance.title')}</h2>
+          <p className={hint}>{t('appearance.hint')}</p>
+          <AppearancePicker value={store.settings} now={now} onChange={saveSettings} />
         </section>
 
         <section className={card}>
