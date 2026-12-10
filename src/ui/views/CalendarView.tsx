@@ -12,7 +12,7 @@ type Mode = 'week' | 'month';
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_LIMIT = 3;
 
-function Chip({ item, course, now, showCourse = true }: { item: Item; course: Course | undefined; now: Date; showCourse?: boolean }) {
+function Chip({ item, course, now, showCourse = true, clamp = false }: { item: Item; course: Course | undefined; now: Date; showCourse?: boolean; clamp?: boolean }) {
   const t = useT();
   const done = item.doneByUser || item.submitted;
   const overdue = !done && Date.parse(item.dueAt!) <= now.getTime();
@@ -32,11 +32,12 @@ function Chip({ item, course, now, showCourse = true }: { item: Item; course: Co
     >
       <span className="flex min-w-0 items-start gap-2">
         <span data-testid="chip-dot" aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full" style={{ background: course?.color }} />
-        <span className="min-w-0 break-words caption-3 leading-snug">{item.title}</span>
+        <span className={`min-w-0 break-words caption-3 leading-snug ${clamp ? 'line-clamp-2' : ''}`}>{item.title}</span>
       </span>
-      <span className="flex min-w-0 items-center justify-between gap-2 pl-4 text-db-faint">
+      {/* In a narrow day the time wraps under the course instead of both being cut ("TDM 1010… 11:59 …"). */}
+      <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 pl-4 text-db-faint">
         {showCourse ? <span data-testid="chip-course" className="min-w-0 truncate caption-5 no-underline">{course?.code ?? t('cal.noCourse')}</span> : <span />}
-        <span className="min-w-0 truncate font-mono caption-5 tabular-nums no-underline" title={item.dueDateOnly ? time : undefined}>{time}</span>
+        <span className="whitespace-nowrap font-mono caption-5 tabular-nums no-underline" title={item.dueDateOnly ? time : undefined}>{time}</span>
       </span>
     </AssignmentLink>
   );
@@ -145,8 +146,8 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
   const week = mode === 'week';
   const cols = week ? 'grid grid-cols-[56px_repeat(7,minmax(0,1fr))] gap-px bg-db-border-soft' : 'grid grid-cols-7 gap-px bg-db-border-soft';
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  // With classes in the grid, the Due row shows one course's work at a time: chosen in the course bar or by clicking a
-  // class. The rest is a dot per item, so the week stays readable.
+  // With classes in the grid, the Due row shows every course's work. Choosing a course in the course bar (or one of its
+  // classes) narrows it to that course: the rest becomes a dot per item, named on hover.
   const [openCourse, setOpenCourse] = useState<string | null>(null);
   const toggle = (id: string) => setOpenCourse((o) => (o === id ? null : id));
   const folded = Boolean(hours);
@@ -228,8 +229,9 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
               {week && <span className="bg-db-subtle px-2 py-3 text-right caption-4 uppercase tracking-wide text-db-faint">{t('cal.due')}</span>}
               {row.map((day) => {
                 const list = byDay.get(dayKey(day)) ?? [];
-                const shown = mode === 'month' ? list.slice(0, MONTH_LIMIT) : folded ? list.filter((i) => i.courseId === openCourse) : list;
-                const dots = folded ? list.filter((i) => i.courseId !== openCourse) : [];
+                const narrowed = folded && opened !== undefined;
+                const shown = mode === 'month' ? list.slice(0, MONTH_LIMIT) : narrowed ? list.filter((i) => i.courseId === openCourse) : list;
+                const dots = narrowed ? list.filter((i) => i.courseId !== openCourse) : [];
                 const isToday = isSameDay(day, now);
                 const outside = mode === 'month' && !isSameMonth(day, anchor);
                 return (
@@ -238,7 +240,7 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
                     role="gridcell"
                     aria-label={format(day, 'MMM d')}
                     aria-current={isToday ? 'date' : undefined}
-                    className={`flex flex-col gap-2 p-2.5 ${week ? (hours ? (openCourse ? 'min-h-24' : 'min-h-14') : 'min-h-72') : 'min-h-44'} ${
+                    className={`flex flex-col gap-2 p-2.5 ${week ? (hours ? 'min-h-24' : 'min-h-72') : 'min-h-44'} ${
                       isToday ? 'bg-db-accent-soft' : 'bg-db-surface'
                     } ${outside ? 'opacity-45' : ''}`}
                   >
@@ -250,9 +252,20 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
                       {format(day, 'd')}
                     </span>
                     {shown.map((it) => (
-                      <Chip key={it.id} item={it} course={courseOf.get(it.courseId)} now={now} showCourse={!folded} />
+                      <Chip key={it.id} item={it} course={courseOf.get(it.courseId)} now={now} showCourse={!narrowed} clamp={folded} />
                     ))}
-                    {mode === 'month' && list.length > shown.length && <span className="px-2 py-1 caption-4 text-db-faint">{t('cal.more', { n: list.length - shown.length })}</span>}
+                    {mode === 'month' && list.length > shown.length && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAnchor(day);
+                          setMode('week');
+                        }}
+                        className="db-press cursor-pointer self-start rounded-sm border-0 bg-transparent px-2 py-1 caption-4 text-db-faint hover:text-db-text"
+                      >
+                        {t('cal.more', { n: list.length - shown.length })}
+                      </button>
+                    )}
                     {dots.length > 0 && (
                       <span className="flex flex-wrap justify-end gap-1 px-1">
                         {dots.map((it) => (
@@ -269,8 +282,13 @@ export function CalendarView({ dashboard, now }: { dashboard: Dashboard; now: Da
             <div role="row" aria-label={t('cal.classes')} className={cols}>
               <div aria-hidden="true" className="relative bg-db-subtle" style={{ height: `${(hours.to - hours.from) * 60 * PX_PER_MIN}px` }}>
                 {Array.from({ length: hours.to - hours.from }, (_, i) => (
-                  <span key={i} className="absolute right-2 -translate-y-1/2 caption-5 text-db-faint tabular-nums" style={{ top: `${i * 60 * PX_PER_MIN}px` }}>
-                    {i === 0 ? '' : format(new Date(2000, 0, 1, hours.from + i), 'h a')}
+                  // The first hour sits under the grid's top edge instead of half above it, so every hour is labeled.
+                  <span
+                    key={i}
+                    className={`absolute right-2 caption-5 text-db-faint tabular-nums ${i === 0 ? 'top-1' : '-translate-y-1/2'}`}
+                    style={i === 0 ? undefined : { top: `${i * 60 * PX_PER_MIN}px` }}
+                  >
+                    {format(new Date(2000, 0, 1, hours.from + i), 'h a')}
                   </span>
                 ))}
               </div>
