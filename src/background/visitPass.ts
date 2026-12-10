@@ -1,5 +1,5 @@
 import type { StoreShape } from '../core/types';
-import type { AchieveRead } from '../visits/achieveApi';
+import type { DataRead } from '../visits/platformData';
 import type { FrameRunOptions, FrameVisitDone } from '../visits/frameRunner';
 import type { VisitLogEntry } from '../visits/runner';
 import { applyOutcomes, type VisitOutcome, type VisitTarget } from '../visits/schedule';
@@ -15,7 +15,7 @@ export interface VisitPassDeps {
   now(): Date;
   frames(targets: VisitTarget[], opts: FrameRunOptions): Promise<FrameVisitDone[]>;
   /** Reads some targets from a platform's own JSON first; the rest go to hidden frames. */
-  direct?(targets: VisitTarget[]): Promise<{ read: AchieveRead[]; rest: VisitTarget[] }>;
+  direct?(targets: VisitTarget[]): Promise<{ read: DataRead[]; rest: VisitTarget[] }>;
   signedIn(): Promise<boolean>;
   progress(done: number, total: number): void;
   log(e: VisitLogEntry): void;
