@@ -1,5 +1,5 @@
 import type { StoreShape } from '../core/types';
-import type { DataRead } from '../visits/platformData';
+import { dataLog, type DataRead } from '../visits/platformData';
 import type { FrameRunOptions, FrameVisitDone } from '../visits/frameRunner';
 import type { VisitLogEntry } from '../visits/runner';
 import { applyOutcomes, type VisitOutcome, type VisitTarget } from '../visits/schedule';
@@ -28,10 +28,11 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
   const keys = new Map(targets.map((t) => [t.key, frameKey(t, start.captured)]));
   const final: VisitOutcome[] = [];
   let chain: Promise<void> = Promise.resolve();
-  const record = (outcome: VisitOutcome, log: VisitLogEntry) => {
+  const record = ({ target, outcome, log }: DataRead) => {
     const save = chain.then(async () => {
       const store = await deps.load();
-      await deps.save(applyOutcomes(store, targets, [outcome], deps.now()));
+      // A date lookup and a submission check can share a key but update different records.
+      await deps.save(applyOutcomes(store, [target], [outcome], deps.now()));
       final.push(outcome);
       deps.log(log);
       deps.progress(final.length, total);
@@ -43,10 +44,20 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
   let total = targets.length;
   if (deps.direct) {
     const direct = await deps.direct(targets).catch(() => ({ read: [], rest: targets }));
-    // Targets that may only be read from data and were not: nothing more to try this run.
-    rest = direct.rest.filter((t) => !t.dataOnly);
-    total = direct.read.length + rest.length;
-    for (const r of direct.read) await record(r.outcome, r.log).catch(() => undefined);
+    const now = deps.now();
+    const read = [...direct.read];
+    const extended = new Set(read.filter(({ outcome }) =>
+      outcome.status === 'found' && Date.parse(outcome.found.dueAt) >= now.getTime(),
+    ).map(r => r.target.key));
+    // An unanswered recheck keeps the last exact date and backs off like any failed read.
+    for (const target of direct.rest) {
+      if (!target.dataOnly || !start.captured[target.key]?.exact) continue;
+      const outcome: VisitOutcome = { key: target.key, status: 'failed', reason: 'error' };
+      read.push({ target, outcome, log: dataLog(target, outcome, now) });
+    }
+    rest = direct.rest.filter(t => !t.dataOnly && !(t.mode === 'check' && extended.has(t.key)));
+    total = read.length + rest.length;
+    for (const r of read) await record(r).catch(() => undefined);
   } else {
     rest = targets.filter((t) => !t.dataOnly);
     total = rest.length;
@@ -57,7 +68,7 @@ export async function runVisitPass(deps: VisitPassDeps, targets: VisitTarget[]):
         keyOf: (t) => keys.get(t.key) ?? frameKey(t, start.captured),
         signedIn: deps.signedIn,
         // Ignore old skipUntil/session.frame verdicts: they meant "use a window", which is no longer allowed.
-        onDone: (d) => record(d.outcome, d.log),
+        onDone: record,
       });
   } catch (e) {
     console.warn('DueBoard: background reading stopped early', e);
