@@ -1,5 +1,5 @@
 import { foldSnapshots, itemState, termStart as courseStart } from './completion';
-import { platformById } from './platformRegistry';
+import { platformById, platformByTitle } from './platformRegistry';
 import { findDueMatches } from './dueText';
 import { extractCourseCode, isNonHomeworkTitle, normalizeTitle, stripDueSuffix } from './courseCode';
 import { BS_BASE, classifyLink } from './links';
@@ -298,16 +298,24 @@ function fillFromTitle(m: Item, now: Date): void {
  * An undated item takes a date read on a platform page: first the one stored for one of its own source keys (a
  * visit), then one stored under its title (a page the student opened). Items with any other date keep it.
  */
-function fillFromCaptured(m: Item, captured: StoreShape['captured'] | undefined, uniqueTitle: boolean): void {
+function fillFromCaptured(m: Item, captured: StoreShape['captured'] | undefined, uniqueTitle: boolean, start: number): void {
   if (!captured) return;
   const own = m.sourceKeys.map((k) => captured[k]).filter((x) => x !== undefined);
   const byTitle = captured[`title:${normalizeTitle(m.title)}`];
-  // A newer opened page can repair an empty visit only when its title identifies this work uniquely, including
-  // hidden courses. Existing keyed dates stay authoritative, and another platform's page cannot repair this one.
-  const repair = uniqueTitle && byTitle?.via === 'opened' &&
-    Date.parse(byTitle.checkedAt) >= Math.max(0, ...own.map(c => Date.parse(c.checkedAt) || 0)) &&
-    own.every(c => c.platform === 'unknown' || c.platform === byTitle.platform);
-  const c = own.find(x => x.dueAt) ?? (!own.length || repair ? byTitle : undefined);
+  // Validate the fallback before filtering by term. An old page could otherwise hide a new topic
+  // from both the dashboard and the scheduler that would read its actual date.
+  let c = own.find(x => x.dueAt);
+  if (!c && uniqueTitle && byTitle?.via === 'opened' && byTitle.dueAt) {
+    const topic = m.sourceKeys.find(k => k.startsWith('brightspace:topic:'));
+    const platform = platformByTitle(m.title);
+    if (!topic || (byTitle.openedFor && byTitle.openedFor !== topic)) return;
+    const checked = Date.parse(byTitle.checkedAt);
+    if (!(Date.parse(byTitle.dueAt) >= start) || checked < start) return;
+    if (platform && platform.id !== byTitle.platform) return;
+    if (own.some(x => x.platform !== 'unknown' && x.platform !== byTitle.platform)) return;
+    if (own.length && (!Number.isFinite(checked) || own.some(x => Date.parse(x.checkedAt) > checked))) return;
+    c = byTitle;
+  }
   if (!c?.dueAt) return;
   m.dueAt = c.dueAt;
   m.dueFrom = 'platform';
@@ -359,7 +367,8 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
     if (!m.dueAt && !exact) fillFromTitle(m, now);
     if (!m.dueAt) {
       const owners = titleOwners.get(normalizeTitle(m.title));
-      fillFromCaptured(m, input.captured, !!owners && [...owners].every(key => m.sourceKeys.includes(key)));
+      const unique = !!owners && [...owners].every(key => m.sourceKeys.includes(key));
+      fillFromCaptured(m, input.captured, unique, termStart.get(m.courseId) ?? guessStart);
     }
     // A MyLab session expires; the Brightspace launch link always gets the student back in.
     const launch = m.sources.includes('pearson') ? pearsonLaunch.get(m.courseId) : undefined;

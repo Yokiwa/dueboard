@@ -228,6 +228,17 @@ describe('store', () => {
     expect(captured['title:phys172hhw11fa26']!.checkedAt).toBe('b');
   });
 
+  it('does not save an ambiguous page date that could be inherited when one course disappears', async () => {
+    const bs = snap('2026-11-07T12:00:00Z');
+    for (const id of ['1', '2']) {
+      bs.items.push({ source: 'brightspace', sourceCourseId: id, sourceItemId: 'topic:' + id, title: 'HW 1',
+        dueAt: null, type: 'assignment', submitted: false, url: 'https://example.com/' + id });
+    }
+    await saveSnapshot('brightspace', bs);
+    await saveCaptured([{ title: 'HW1', dueAt: '2026-11-11T04:59:00Z', platform: 'wileyplus', via: 'opened', checkedAt: bs.syncedAt }]);
+    expect((await loadStore()).captured).toEqual({});
+  });
+
   it('saveSettings merges into the current settings', async () => {
     await saveSettings({ visits: 'off' });
     expect((await loadStore()).settings).toEqual({ visits: 'off', syllabus: true, completed: 'card', windowFallback: false, theme: 'automatic', schedule: true, layout: 'workspace', automaticThemes: ['morning-dew', 'noon-cafe', 'dusk-lullaby', 'nightowl'] });
