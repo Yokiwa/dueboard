@@ -72,6 +72,40 @@ describe('Settings', () => {
     await waitFor(async () => expect((await loadStore()).settings.completed).toBe('section'));
   });
 
+  it('shows a previously hidden course after it is merged into another card', async () => {
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Show Physics Lab' }));
+    await waitFor(async () => expect((await loadStore()).userState.hidden['gradescope:9']).toBe(true));
+    fireEvent.change(screen.getByLabelText('Merge Physics Lab into'), { target: { value: 'brightspace:2' } });
+    const show = () => screen.getByRole('checkbox', { name: 'Show PHYS 17200' }) as HTMLInputElement;
+    await waitFor(() => expect(show().checked).toBe(false));
+    fireEvent.click(show());
+    await waitFor(() => expect(show().checked).toBe(true));
+    expect((await loadStore()).userState.hidden).toEqual({});
+  });
+
+  it('keeps same-code courses separate across reloads and lets the student restore automatic matching', async () => {
+    await saveSnapshot('gradescope', {
+      syncedAt: 'x', partial: [], items: [], links: [],
+      courses: [{ source: 'gradescope', sourceCourseId: '9', name: 'Physics Lab', code: 'PHYS 17200', url: 'g9' }],
+    });
+    const count = () => screen.getAllByRole('checkbox', { name: 'Show PHYS 17200' }).length;
+    const select = () => screen.getByLabelText('Merge Physics Lab into') as HTMLSelectElement;
+    const view = render(<Settings />);
+    await screen.findByLabelText('Merge Physics Lab into');
+    expect(count()).toBe(1);
+    fireEvent.change(select(), { target: { value: (screen.getByRole('option', { name: 'Keep separate' }) as HTMLOptionElement).value } });
+    await waitFor(() => expect(count()).toBe(2));
+    view.unmount();
+    render(<Settings />);
+    await screen.findByLabelText('Merge Physics Lab into');
+    expect(count()).toBe(2);
+    expect(select().selectedOptions[0]?.textContent).toBe('Keep separate');
+    fireEvent.change(select(), { target: { value: '' } });
+    await waitFor(() => expect(count()).toBe(1));
+    expect((await loadStore()).userState.merges).toEqual({});
+  });
+
   it('chooses a dashboard theme and links back to the dashboard', async () => {
     render(<Settings />);
     const dusk = await screen.findByRole('radio', { name: /Dusk Lullaby/ });

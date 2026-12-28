@@ -97,12 +97,17 @@ function Body({ store }: { store: StoreShape }) {
           <p className={hint}>{gsCourses.length ? t('settings.mergeHint') : t('settings.noGs')}</p>
           {gsCourses.map((g) => {
             const key = `gradescope:${g.sourceCourseId}`;
-            const current = store.userState.merges[key] ?? all.find((c) => c.sources.gradescope === g.sourceCourseId && c.sources.brightspace)?.id ?? '';
+            const current = store.userState.merges[key] ?? '';
+            const matched = !current && bsCourses.find((c) => c.sources.gradescope === g.sourceCourseId);
             return (
               <label key={key} className={label} htmlFor={`${id}-${key}`}>
                 {t('settings.mergeInto', { name: g.name })}
                 <select id={`${id}-${key}`} className={field} value={current} onChange={(e) => void setMerge(key, e.target.value || null)}>
-                  <option value="">{t('settings.noMerge')}</option>
+                  <option value="">{matched ? t('settings.autoMatched', { code: matched.code }) : t('settings.autoMerge')}</option>
+                  <option value="separate">{t('settings.noMerge')}</option>
+                  {current && current !== 'separate' && !bsCourses.some(b => b.id === current) && (
+                    <option value={current} disabled>{t('settings.unavailableMerge')}</option>
+                  )}
                   {bsCourses.map((b) => (
                     <option key={b.id} value={b.id}>
                       {displayName(b) ? `${b.code} · ${displayName(b)}` : b.code}

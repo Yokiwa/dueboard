@@ -264,7 +264,7 @@ export interface UserState {
   hidden: Record<string, true>;
   /** Non-course entries the user chose to show (they are hidden by default). */
   shown: Record<string, true>;
-  /** "gradescope:<id>" → Course.id of the Brightspace course it should merge into */
+  /** Source course key → Brightspace course ID or "separate". An absent key allows automatic matching. */
   merges: Record<string, string>;
   /** Syllabus suggestions the student hid (Suggestion.key). */
   syllabusHidden: Record<string, true>;
