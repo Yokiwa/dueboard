@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { courseGroupKeys } from '../core/dashboard';
 import { normalizeTitle } from '../core/courseCode';
 import { isBrightspaceSsoProvider } from '../core/brightspaceSso';
 import { DEFAULT_CUTOFFS, type CourseOverride, type Cutoffs, type ExtraRow } from '../core/grades';
@@ -298,15 +299,18 @@ export async function removeManualLink(courseId: string, url: string): Promise<v
 
 /** Shows or hides a course card. Works for real courses (hidden by choice) and non-course entries (hidden by default). */
 export async function setCourseVisible(courseId: string, visible: boolean): Promise<void> {
-  const { userState } = await loadStore();
+  const store = await loadStore();
+  const { userState } = store;
   const hidden = { ...userState.hidden };
   const shown = { ...userState.shown };
-  if (visible) {
-    delete hidden[courseId];
-    shown[courseId] = true;
-  } else {
-    hidden[courseId] = true;
-    delete shown[courseId];
+  for (const key of courseGroupKeys(store, courseId)) {
+    if (visible) {
+      delete hidden[key];
+      shown[key] = true;
+    } else {
+      hidden[key] = true;
+      delete shown[key];
+    }
   }
   await patchStore({ userState: { ...userState, hidden, shown } });
 }
@@ -316,12 +320,12 @@ export async function setCourseColor(courseId: string, color: string): Promise<v
   await patchStore({ userState: { ...userState, colors: { ...userState.colors, [courseId]: color } } });
 }
 
-/** target null removes the manual merge rule for this Gradescope course. */
-export async function setMerge(gradescopeKey: string, target: string | null): Promise<void> {
+/** A null target restores automatic matching. "separate" explicitly opts out. */
+export async function setMerge(courseKey: string, target: string | null): Promise<void> {
   const { userState } = await loadStore();
   const next = { ...userState.merges };
-  if (target) next[gradescopeKey] = target;
-  else delete next[gradescopeKey];
+  if (target) next[courseKey] = target;
+  else delete next[courseKey];
   await patchStore({ userState: { ...userState, merges: next } });
 }
 

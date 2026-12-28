@@ -79,11 +79,11 @@ function buildCourses(input: DashboardInput) {
     const key = courseId('gradescope', c.sourceCourseId);
     const code = codeOf(c);
     const forced = userState.merges[key];
-    const target =
-      (forced && byId.get(forced)) ||
-      (code ? [...byId.values()].find((b) => b.sources.brightspace && b.code === code) : undefined);
+    // Only an unset rule follows the course code. A deliberate split or a missing manual target stays separate.
+    const targetId = forced ?? (code ? primaryByCode.get(code) : undefined);
+    const target = targetId ? byId.get(alias.get(targetId) ?? targetId) : undefined;
     const partial = snapshots.gradescope?.partial.includes(c.sourceCourseId) ?? false;
-    if (target) {
+    if (target?.sources.brightspace) {
       target.sources.gradescope = c.sourceCourseId;
       target.partial ||= partial;
       alias.set(key, target.id);
@@ -125,7 +125,13 @@ function buildCourses(input: DashboardInput) {
     const shown = keys.some((k) => userState.shown?.[k]);
     c.hidden = keys.some((k) => userState.hidden[k]) || (!c.isCourse && !shown);
   });
-  return { all: byId, alias, gsUrl, pearsonLaunch };
+  return { all: byId, alias, gsUrl, pearsonLaunch, keysOf };
+}
+
+/** All source course IDs governed by one visibility checkbox, even if the lecture ID changed. */
+export function courseGroupKeys(input: DashboardInput, id: string): string[] {
+  const { alias, keysOf } = buildCourses(input);
+  return keysOf(alias.get(id) ?? id);
 }
 
 function titlesMatch(a: string, b: string): boolean {

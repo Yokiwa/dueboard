@@ -146,6 +146,18 @@ describe('store', () => {
     expect((await loadStore()).userState).toMatchObject({ hidden: { 'brightspace:51': true }, shown: {} });
   });
 
+  it('applies visibility to all aliases, including a recitation, without changing unrelated cards', async () => {
+    const bs = (id: string, name: string) => ({ source: 'brightspace' as const, sourceCourseId: id, name, code: 'MA 16100', url: 'u' });
+    await saveSnapshot('brightspace', { ...snap('x'), courses: [bs('1', 'REC'), bs('2', 'LEC')] });
+    await saveSnapshot('gradescope', { ...snap('x'), courses: [{ ...bs('3', 'Math'), source: 'gradescope' }] });
+    const { userState } = await loadStore();
+    await patchStore({ userState: { ...userState, hidden: { 'brightspace:1': true, 'gradescope:3': true, 'gradescope:9': true } } });
+    await setCourseVisible('brightspace:2', true);
+    expect((await loadStore()).userState.hidden).toEqual({ 'gradescope:9': true });
+    await setCourseVisible('brightspace:1', false);
+    expect((await loadStore()).userState.hidden).toEqual({ 'brightspace:1': true, 'brightspace:2': true, 'gradescope:3': true, 'gradescope:9': true });
+  });
+
   it('migrate: windowFallback is disabled even for legacy opt-ins; visitState.frame and session frame survive', () => {
     expect(migrate({}).settings.windowFallback).toBe(false);
     expect(migrate({ settings: { windowFallback: true } }).settings.windowFallback).toBe(false);
