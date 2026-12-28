@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { runSync, isStale } from '../../src/sync/runSync';
 import { loadStore, saveSnapshot } from '../../src/storage/store';
+import { buildDashboard } from '../../src/core/dashboard';
+import { domGradescopeParser } from '../../src/connectors/gradescope/parse';
 import type { Connector, ConnectorResult, SourceId } from '../../src/core/types';
 
 const okResult = (n: number): ConnectorResult => ({
@@ -38,6 +40,22 @@ describe('runSync', () => {
     const meetings = [{ source: 'brightspace' as const, sourceId: 'event:5', sourceCourseId: '1', title: 'Lec21', startAt: '2026-11-16T14:30:00.000Z', endAt: '2026-11-16T15:20:00.000Z', url: 'u' }];
     await runSync([connector('brightspace', { ...okResult(1), meetings } as ConnectorResult)], at);
     expect((await loadStore()).snapshots.brightspace?.meetings).toEqual(meetings);
+  });
+
+  it('keeps ID-less Gradescope assignments separate during a partial refresh', async () => {
+    const courses = ['12', '34'].map(id => ({
+      source: 'gradescope' as const, sourceCourseId: id, name: 'Course ' + id, code: null, url: 'https://www.gradescope.com/courses/' + id,
+    }));
+    const row = (id: string) => domGradescopeParser.course(`
+      <table id="assignments-student-table"><tbody><tr><th>HW 1</th>
+        <td class="submissionStatus">No Submission</td>
+        <td><time class="submissionTimeChart--dueDate" datetime="2026-11-05 23:59:00 -0500"></time></td>
+      </tr></tbody></table>`, id)[0]!;
+    await saveSnapshot('gradescope', { syncedAt: 'old', courses, items: [row('12'), row('34')], links: [], partial: [] });
+    await runSync([connector('gradescope', { ok: true, courses, items: [row('12')], links: [], partial: ['34'] })], at);
+    const d = buildDashboard(await loadStore(), at());
+    expect(d.items.map(x => x.courseId).sort()).toEqual(['gradescope:12', 'gradescope:34']);
+    expect(new Set(d.items.map(x => x.id)).size).toBe(2);
   });
 
   it('stores a gradebook failure without failing the sync and clears it on a later success', async () => {

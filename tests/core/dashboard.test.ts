@@ -636,6 +636,35 @@ describe('Pearson', () => {
   });
 });
 
+describe('Gradescope homework without an assignment ID', () => {
+  const gs = (course: string) => item({ source: 'gradescope', sourceCourseId: course, sourceItemId: 'title:hw1', title: 'HW 1', submissionKnown: true });
+  const full = { ...gs('1'), score: { text: '10/10', earned: 10, possible: 10, from: 'Gradescope' }, submitted: true };
+  const missing = { ...gs('2'), dueAt: iso('2026-11-05T23:59:00-05:00') };
+  const courses = [gsCourse('1', 'MA 16100'), gsCourse('2', 'PHYS 17200')];
+
+  it.each([[full, missing], [missing, full]])('does not copy a grade or a legacy tick between courses (first row %o)', (first, second) => {
+    const i = input({ snapshots: { gradescope: snap(courses, [first, second]) } });
+    i.userState.done['gradescope:title:hw1'] = true;
+    i.completion = { 'gradescope:title:hw1': { state: 'done', by: 'score', score: full.score, checkedAt: now.toISOString() } };
+    const d = buildDashboard(i, now);
+    expect(d.items.find(x => x.courseId === 'gradescope:1')).toMatchObject({ submitted: true, score: full.score });
+    expect(d.nextDue).toMatchObject({ courseId: 'gradescope:2', submitted: false, doneByUser: false });
+    expect(d.nextDue?.score).toBeUndefined();
+    expect(dueCounts(d.items, now).within48).toBe(1);
+  });
+
+  it('keeps manual checks and overrides independent for two pending rows', () => {
+    const i = input({ snapshots: { gradescope: snap(courses, [gs('1'), missing]) } });
+    const [a, b] = buildDashboard(i, now).items;
+    expect(a!.id).not.toEqual(b!.id);
+    i.userState.done[a!.id] = true;
+    expect(buildDashboard(i, now).nextDue?.id).toEqual(b!.id);
+    i.snapshots.gradescope!.items = [full, missing];
+    i.userState.notDone[buildDashboard(i, now).items.find(x => x.courseId === 'gradescope:1')!.id] = true;
+    expect(buildDashboard(i, now).items.map(x => [x.submitted, x.doneByUser])).toEqual([[false, true], [false, false]]);
+  });
+});
+
 describe('dates captured on platform pages', () => {
   it('fill in an undated item with the same title; dated items keep their own date', () => {
     const i = input({

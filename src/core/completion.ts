@@ -1,4 +1,5 @@
 import { courseTerm } from '../syllabus/read';
+import { sourceItemKey } from './itemKey';
 import type { CheckAnswer, CompletionRecord, RawItem, Score, SourceId, StoreShape, UserState } from './types';
 
 const DAY = 86_400_000;
@@ -131,7 +132,7 @@ export function foldSnapshots(completion: Record<string, CompletionRecord>, snap
     for (const raw of snapshots[source]?.items ?? []) {
       const answer = answerOf(raw, SOURCE_LABEL[source]);
       if (!answer) continue;
-      const key = `${raw.source}:${raw.sourceItemId}`;
+      const key = sourceItemKey(raw);
       const next = foldAnswer(out[key], answer, now);
       if (next) out[key] = next;
     }

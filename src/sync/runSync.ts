@@ -1,5 +1,6 @@
 import { ALL_SOURCES, SOURCES, type Connector, type ConnectorFailureReason, type ConnectorResult, type RawItem, type SourceId, type StoreShape } from '../core/types';
 import { loadStore, recordSyncError, recordSyncSuccess, saveSnapshot } from '../storage/store';
+import { sourceItemKey } from '../core/itemKey';
 
 export type SyncReport = Partial<Record<SourceId, 'ok' | ConnectorFailureReason>>;
 
@@ -31,7 +32,8 @@ export function runSync(connectors: Connector[], now: () => Date = () => new Dat
         const keep = new Set(r.partial);
         // A calendar that could not be read keeps its work from the last good sync, so it does not vanish until the next one.
         const kept = (i: RawItem) => keep.has(i.sourceCourseId) || (r.calendarFailed === true && i.sourceItemId.startsWith('event:'));
-        const items = [...r.items, ...(prev?.items ?? []).filter((i) => kept(i) && !r.items.some((n) => n.sourceItemId === i.sourceItemId))];
+        const fresh = new Set(r.items.map(sourceItemKey));
+        const items = [...r.items, ...(prev?.items ?? []).filter((i) => kept(i) && !fresh.has(sourceItemKey(i)))];
         const meetings = r.calendarFailed && prev?.meetings ? prev.meetings : r.meetings;
         // A gradebook that could not be read this time keeps the last good one, so grades do not blink out.
         const failedBooks = new Set((r.gradebookFailures ?? []).map((f) => f.courseId));
