@@ -331,6 +331,8 @@ export interface SyncMeta {
 export interface CapturedDue {
   /** "brightspace:topic:123" — set by visits. */
   itemKey?: string;
+  /** The unique Brightspace topic matching an opened page at capture time, when known. */
+  openedFor?: string;
   /** The page heading; matched by title when there is no item key (1.0 behavior). */
   title: string;
   /** null: visited, nothing found. */

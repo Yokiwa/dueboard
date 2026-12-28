@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { dueVisits, originAllowed, MAX_VISITS, WINDOW_MAX } from '../../src/visits/schedule';
 import { migrate } from '../../src/storage/store';
+import { buildDashboard } from '../../src/core/dashboard';
 import { DEFAULT_SETTINGS } from '../../src/core/types';
 import type { CapturedDue, RawItem, StoreShape } from '../../src/core/types';
 
@@ -64,6 +65,20 @@ describe('dueVisits', () => {
       // Opened as a full page, like "Open in new window": platforms refuse to show inside Brightspace's frame.
       { key: 'brightspace:topic:1', title: 'HW 1', courseId: 'brightspace:1', launchUrl: launch(1), mode: 'due', titles: [{ key: 'brightspace:topic:1', title: 'HW 1' }] },
     ]);
+  });
+
+  it('keeps spring homework visible and scheduled when an old WileyPLUS page has the same title', () => {
+    const spring = new Date('2027-01-15T17:00:00Z');
+    const s = store([topic(1)], {
+      'title:hw1': { title: 'HW 1', dueAt: '2026-09-07T03:59:00Z', platform: 'wileyplus', via: 'opened', checkedAt: '2026-09-03T16:00:00Z' },
+    });
+    for (const dates of [{}, { start: '2027-01-10T05:00:00Z', end: '2027-05-15T03:59:00Z' }]) {
+      Object.assign(s.snapshots.brightspace!.courses[0]!, dates);
+      expect(buildDashboard(s, spring).items).toMatchObject([{ title: 'HW 1', dueAt: null }]);
+      for (const trigger of ['manual', 'auto'] as const) {
+        expect(dueVisits(s, spring, trigger, [])).toMatchObject([{ key: 'brightspace:topic:1', mode: 'due' }]);
+      }
+    }
   });
 
   it('skips items Brightspace already dates, and items without a launch', () => {

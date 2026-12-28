@@ -327,9 +327,18 @@ export async function setMerge(gradescopeKey: string, target: string | null): Pr
 
 export async function saveCaptured(entries: CapturedDue[]): Promise<void> {
   if (entries.length === 0) return;
-  const { captured } = await loadStore();
+  const { captured, snapshots } = await loadStore();
   const next = { ...captured };
-  for (const c of entries) next[capturedKey(c)] = c;
+  for (const c of entries) {
+    const key = capturedKey(c);
+    if (c.via === 'opened' && !c.itemKey && snapshots.brightspace) {
+      // Bind a page to the current topic. Dropping a course later must not give its date to a different HW 1.
+      const title = normalizeTitle(c.title);
+      const matches = snapshots.brightspace.items.filter(r => r.sourceItemId.startsWith('topic:') && normalizeTitle(r.title) === title);
+      if (!title || matches.length !== 1) continue;
+      next[key] = { ...c, openedFor: `brightspace:${matches[0]!.sourceItemId}` };
+    } else next[key] = c;
+  }
   await patchStore({ captured: next });
 }
 

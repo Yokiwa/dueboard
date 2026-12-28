@@ -127,8 +127,12 @@ describe('WileyPLUS HW15: recovering a date after an earlier empty platform read
     await saveCaptured([capture]);
     const saved = await loadStore();
     expect(Object.values(saved.captured).some(c => c.via === 'opened' && c.dueAt === '2026-12-07T04:59:00.000Z')).toBe(true);
+    expect(Object.values(saved.captured).find(c => c.via === 'opened')?.openedFor).toBe(key);
     const hw15 = buildDashboard(saved, now).items.find(item => item.sourceKeys.includes(key));
     expect(hw15?.dueAt).toBe('2026-12-07T04:59:00.000Z');
     expect(hw15?.submitted).toBe(false);
+    // An enrollment change leaves just one other topic with the same title, still in the same term.
+    saved.snapshots.brightspace!.items[0]!.sourceItemId = 'topic:999';
+    expect(buildDashboard(saved, now).items).toMatchObject([{ title, dueAt: null }]);
   });
 });

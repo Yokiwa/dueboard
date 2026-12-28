@@ -704,7 +704,21 @@ describe('dates read on platform visits', () => {
     };
     const d = buildDashboard(i, now);
     expect(d.items.find((x) => x.sourceKeys.includes('brightspace:topic:2'))!.dueAt).toBeNull();
-    expect(d.items.find((x) => x.sourceKeys.includes('brightspace:topic:1'))!.dueAt).toBe('2026-11-10T04:59:00.000Z');
+    // Neither owner is identified by this page, even the one with no visit yet.
+    expect(d.items.find((x) => x.sourceKeys.includes('brightspace:topic:1'))!.dueAt).toBeNull();
+  });
+
+  it('does not assign a page date to either unvisited owner, including a hidden one', () => {
+    const i = twoCourses();
+    i.captured = {
+      'title:hw1': { title: 'HW 1', dueAt: '2026-11-10T04:59:00.000Z', platform: 'wileyplus', via: 'opened', checkedAt: now.toISOString() },
+    };
+    const dates = () => buildDashboard(i, now).items.filter(x => x.title === 'HW 1').map(x => x.dueAt);
+    expect(dates()).toEqual([null, null]);
+    i.userState.hidden['brightspace:2'] = true;
+    expect(dates()).toEqual([null]);
+    i.snapshots.brightspace!.items = i.snapshots.brightspace!.items.filter(r => r.sourceCourseId === '1');
+    expect(dates()).toEqual(['2026-11-10T04:59:00.000Z']);
   });
 
   it.each([
