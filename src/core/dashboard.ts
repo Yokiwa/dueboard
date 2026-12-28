@@ -3,6 +3,7 @@ import { platformById } from './platformRegistry';
 import { findDueMatches } from './dueText';
 import { extractCourseCode, isNonHomeworkTitle, normalizeTitle, stripDueSuffix } from './courseCode';
 import { BS_BASE, classifyLink } from './links';
+import { sourceItemKey } from './itemKey';
 import { mergeMeetings, scheduleMeetings } from '../schedule/meetings';
 import type {
   Course,
@@ -232,7 +233,7 @@ function takeDate(target: Item, incoming: Item): void {
 }
 
 function fromRaw(r: RawItem, cid: string): Item {
-  const key = `${r.source}:${r.sourceItemId}`;
+  const key = sourceItemKey(r);
   return {
     id: key,
     courseId: cid,
@@ -336,7 +337,7 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
     for (const r of input.snapshots[source]?.items ?? []) {
       const title = normalizeTitle(r.title);
       const owners = titleOwners.get(title) ?? new Set<string>();
-      owners.add(`${source}:${r.sourceItemId}`);
+      owners.add(sourceItemKey(r));
       titleOwners.set(title, owners);
       if (source === 'brightspace' && /^(?:topic|event):/.test(r.sourceItemId) && isNonHomeworkTitle(r.title)) continue;
       const cid = alias.get(courseId(source, r.sourceCourseId));
