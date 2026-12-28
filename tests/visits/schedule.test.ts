@@ -102,6 +102,37 @@ describe('dueVisits', () => {
     expect(targets.map((t) => [t.key, t.mode])).toEqual([['brightspace:topic:1', 'check']]);
   });
 
+  it.each(['auto', 'manual'] as const)('rechecks a recent exact LTI date from data on %s, even when a submission check is due', (trigger) => {
+    const s = store([topic(1, 'HW 1 due Nov 4', { ltiLinkId: 42 })],
+      cap(1, { platform: 'achieve', exact: true, dueAt: ago(48), checkedAt: ago(50) }));
+    const targets = dueVisits(s, now, trigger, ['https://*/*']);
+    expect(targets.filter(t => t.mode === 'due')).toMatchObject([
+      { key: 'brightspace:topic:1', lti: { ou: '1', linkId: 42 }, dataOnly: true },
+    ]);
+    expect(targets.filter(t => t.mode === 'check')).toHaveLength(1);
+  });
+
+  it('limits extension lookups to approved, unfinished LTI homework in the last two weeks and observes backoff', () => {
+    const recent = { platform: 'wileyplus', exact: true, dueAt: ago(48), checkedAt: ago(50) } as const;
+    const s = store([
+      topic(1, 'HW 1', { ltiLinkId: 1 }), topic(2, 'HW 2', { ltiLinkId: 2 }),
+      topic(3, 'HW 3', { ltiLinkId: 3 }), topic(4, 'Midterm 4', { ltiLinkId: 4 }),
+      topic(5, 'HW 5', { ltiLinkId: 5 }), topic(6, 'HW 6', { ltiLinkId: 6 }),
+      topic(7, 'HW 7', { ltiLinkId: 7 }), topic(8, 'HW 8'),
+    ], {
+      ...cap(1, recent), ...cap(2, { ...recent, dueAt: ago(14 * 24 + 1) }),
+      ...cap(3, { ...recent, checkedAt: ago(4) }), ...cap(4, recent), ...cap(5, recent),
+      ...cap(6, { ...recent, failures: 1, checkedAt: ago(5) }),
+      ...cap(7, { ...recent, failures: 3 }), ...cap(8, recent),
+    });
+    s.userState.done['brightspace:topic:5'] = true;
+    const dates = (granted: string[], trigger: 'auto' | 'manual' = 'auto') =>
+      dueVisits(s, now, trigger, granted).filter(t => t.mode === 'due').map(t => [t.key, t.dataOnly]);
+    expect(dates([])).toEqual([]);
+    expect(dates(['https://*/*'])).toEqual([['brightspace:topic:1', true]]);
+    expect(dates(['https://*/*'], 'manual')).toEqual([['brightspace:topic:1', true], ['brightspace:topic:7', true]]);
+  });
+
   it('retries "no date found" after 24 hours, up to 3 times', () => {
     expect(keys(store([topic(1)], cap(1, { misses: 2, checkedAt: ago(23) })))).toEqual([]);
     expect(keys(store([topic(1)], cap(1, { misses: 2, checkedAt: ago(25) })))).toEqual(['brightspace:topic:1']);

@@ -31,7 +31,7 @@ export interface VisitTarget {
   titles?: ListedTitle[];
   /** The Brightspace LTI link behind the launch: its course (org unit) and link id. */
   lti?: { ou: string; linkId: number };
-  /** Read only from the platform's own data, never opened in a frame (its title already gives a date). */
+  /** Read the date from the platform's data only. Never open a frame to look for this date. */
   dataOnly?: true;
 }
 export type VisitOutcome =
@@ -63,13 +63,13 @@ export const MAX_CHECKS = 15;
 const RECHECK_DAYS = 14;
 
 /** When a captured entry is due for another visit; null = not now. Lower rank goes first. */
-function rank(c: CapturedDue | undefined, now: number, trigger: Trigger, granted: string[]): number | null {
+function rank(c: CapturedDue | undefined, now: number, trigger: Trigger, granted: string[], recheck: boolean): number | null {
   if (!c) return 0;
   // It landed on a platform DueBoard reads on its own (Gradescope, Pearson), and that page shows no date: its dates
   // come from that platform's own reading, so the link is not opened again.
   if (!c.dueAt && platformById(c.platform)?.reader === 'fetch') return null;
   if (c.blocked) return originAllowed(granted, c.blocked) ? 0 : null;
-  if (c.dueAt && Date.parse(c.dueAt) < now) return null;
+  if (c.dueAt && Date.parse(c.dueAt) < now && !recheck) return null;
   const age = now - Date.parse(c.checkedAt);
   const stamp = Date.parse(c.checkedAt) || 0;
   if ((c.failures ?? 0) >= 3) return trigger === 'manual' && age > H ? 1 + stamp : null;
@@ -200,26 +200,28 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     // A score is not a deadline. Backfill missing dates even for automatically completed homework.
     if (item.doneByUser || (item.submitted && item.dueAt)) continue;
     const key = item.sourceKeys.find((k) => k.startsWith('brightspace:topic:') && raw.get(k)?.launchUrl);
-    // A homework whose title says when it is due is never opened. Behind an LTI link, its platform's own data (read
-    // without opening anything) may still give the exact time or this student's extension: until two weeks past due.
-    const titled = key !== undefined && raw.get(key)!.ltiLinkId !== undefined && titleDue(raw.get(key)!.title, now) !== undefined;
-    if (titled && item.dueAt && Date.parse(item.dueAt) < now.getTime() - DATA_ONLY_PAST_MS) continue;
-    if (item.dueAt && item.dueFrom !== 'platform' && !titled) continue;
     if (!key) continue;
     const r = raw.get(key)!;
+    const captured = store.captured[key];
+    // A recent exact date may have moved. Only ask the same data reader again, even for an untitled deadline.
+    const titled = r.ltiLinkId !== undefined && titleDue(r.title, now) !== undefined;
+    const recheck = r.ltiLinkId !== undefined && item.dueFrom === 'platform' && captured?.exact === true &&
+      !!captured.dueAt && captured.dueAt === item.dueAt && Date.parse(captured.dueAt) < now.getTime();
+    if ((titled || recheck) && item.dueAt && Date.parse(item.dueAt) < now.getTime() - DATA_ONLY_PAST_MS) continue;
+    if (item.dueAt && item.dueFrom !== 'platform' && !titled) continue;
     if (NEVER_OPEN.test(r.title)) continue;
-    const platform = platformByTitle(r.title);
+    const platform = platformByTitle(r.title) ?? (recheck ? platformById(captured.platform) : undefined);
     if (platform && (platform.reader === 'fetch' || platform.reader === 'none' || platform.neverOpen)) continue;
     // A known platform is visited only with access to its sites; an unknown one (or one with no known host) is
     // visited to learn its site.
     if (platform && platform.hosts.length > 0 && !platform.hosts.every((h) => originAllowed(granted, h.replace(/^\*\./, '')))) continue;
-    const n = rank(store.captured[key], now.getTime(), trigger, granted);
+    const n = rank(captured, now.getTime(), trigger, granted, recheck);
     if (n === null) continue;
     // Opened as a full page (like "Open in new window"): platforms refuse to show inside Brightspace's own frame.
     const target: VisitTarget = { key, title: r.title, courseId: item.courseId, launchUrl: r.launchUrl!, mode: 'due' };
     if (platform) target.platform = platform.id;
     if (r.ltiLinkId !== undefined) target.lti = { ou: r.sourceCourseId, linkId: r.ltiLinkId };
-    if (titled) {
+    if (titled || recheck) {
       target.dataOnly = true;
       dataOnly.push(target);
     } else ranked.push({ target, rank: n });
@@ -236,8 +238,6 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
   const dueTargets = [...ranked.map((r) => r.target), ...syllabi];
   const checks = checkTargets(dash, raw, store, now, trigger, granted, new Set(dueTargets.map((t) => t.key)));
   const out = [...dueTargets, ...checks].slice(0, MAX_VISITS);
-  // Read without a frame, so not counted against the visit limit. A check of the same item this run goes first.
-  const checking = new Set(checks.map((t) => t.key));
   // One visit to a course page can date every assignment it lists: each homework target gets its course's titles.
   const due = out.filter((t) => t.mode === 'due');
   for (const t of due) {
@@ -245,5 +245,6 @@ export function dueVisits(store: StoreShape, now: Date, trigger: Trigger, grante
     const same = due.filter((o) => o.courseId === t.courseId && o !== t);
     t.titles = [t, ...same.slice(0, MAX_TITLES - 1)].map((o) => ({ key: o.key, title: o.title }));
   }
-  return [...sessionTargets(store, now, trigger), ...out, ...dataOnly.filter((t) => !checking.has(t.key))];
+  // Data reads do not consume the frame budget. A new extension can cancel a pending submission check.
+  return [...sessionTargets(store, now, trigger), ...out, ...dataOnly];
 }

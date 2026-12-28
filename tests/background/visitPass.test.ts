@@ -112,6 +112,33 @@ describe('hidden-only visit pass', () => {
 });
 
 describe('platform data before frames', () => {
+  it.each(['extended', 'unchanged', 'offline'])('keeps the exact date and the submission check independent when the platform is %s', async (result) => {
+    const date = t(1, { platform: 'achieve', dataOnly: true, lti: { ou: '1', linkId: 1 } });
+    const check = t(1, { platform: 'achieve', mode: 'check' });
+    const old = '2026-11-05T04:59:00.000Z';
+    const next = result === 'extended' ? '2026-11-10T04:59:00.000Z' : old;
+    const store = migrate({ captured: { [date.key]: { title: date.title, dueAt: old, checkedAt: old, exact: true, platform: 'achieve', via: 'visit' } } });
+    const host = 'achieve.macmillanlearning.com';
+    const frames = vi.fn(scripted(ts => ts.map(x => done(x, { key: x.key, status: 'checked', check: null, host }))));
+    const s = setup({ store, frames });
+    s.deps.direct = async () => {
+      if (result === 'offline') throw new Error('offline');
+      const outcome: VisitOutcome = { key: date.key, status: 'found', exact: true, host, found: { title: date.title, dueAt: next, evidence: 'Due' } };
+      return { read: [{ target: date, outcome, log: { ...log(date), mode: 'api' } }], rest: [check] };
+    };
+    await runVisitPass(s.deps, [check, date]);
+    expect(s.store.captured[date.key]).toMatchObject({ dueAt: next, exact: true, checkedAt: now.toISOString(), failures: result === 'offline' ? 1 : 0 });
+    if (result === 'extended') {
+      expect(frames).not.toHaveBeenCalled();
+      expect(s.store.completion[date.key]).toBeUndefined();
+      expect(s.progress.at(-1)).toEqual([1, 1]);
+    } else {
+      expect(frames).toHaveBeenCalledWith([check], expect.anything());
+      expect(s.store.completion[date.key]?.state).toBe('unknown');
+      expect(s.progress.at(-1)).toEqual([2, 2]);
+    }
+  });
+
   it('records what was read directly and sends only the rest to hidden frames', async () => {
     const a = t(1, { platform: undefined, lti: { ou: '9', linkId: 41 } });
     const b = t(2);
