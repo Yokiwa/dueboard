@@ -5,6 +5,7 @@ import { browser } from 'wxt/browser';
 
 vi.mock('../../src/ui/messaging', () => ({ sendToBackground: vi.fn(async () => null) }));
 import { PopupApp } from '../../src/entrypoints/popup/App';
+import { sendToBackground } from '../../src/ui/messaging';
 import { patchStore, saveSettings, saveSnapshot } from '../../src/storage/store';
 
 const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
@@ -42,9 +43,69 @@ describe('popup', () => {
   });
 
   it('empty state still offers the full dashboard', async () => {
+    await saveSnapshot('brightspace', { syncedAt: inHours(0), courses: [], items: [], links: [], partial: [] });
     render(<PopupApp />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Open full dashboard' })).toBeTruthy());
     expect(screen.getByText('No assignments to do.')).toBeTruthy();
+  });
+
+  it('offers a first connection without claiming there are no assignments', async () => {
+    render(<PopupApp />);
+    const connect = await screen.findByRole('button', { name: 'Connect Brightspace' });
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
+    fireEvent.click(connect);
+    await waitFor(() => expect(sendToBackground).toHaveBeenCalledWith({ type: 'beginLogin' }));
+  });
+
+  it('shows the last successful read when sign-in expired and keeps the reconnect action available', async () => {
+    await saveSnapshot('brightspace', { syncedAt: inHours(-2), courses: [], items: [], links: [], partial: [] });
+    await patchStore({ syncMeta: { brightspace: { lastSuccess: inHours(-2), lastError: { reason: 'not_logged_in', at: inHours(-1) } } } });
+    render(<PopupApp />);
+    expect(await screen.findByRole('button', { name: 'Reconnect Brightspace' })).toBeTruthy();
+    expect(screen.getByText(/Saved data · 2 h ago/)).toBeTruthy();
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
+  });
+
+  it('shows a retry for a failed first refresh', async () => {
+    await patchStore({ syncMeta: { brightspace: { lastError: { reason: 'network', at: inHours(-1) } } } });
+    render(<PopupApp />);
+    expect(await screen.findByText(/Brightspace sync failed/)).toBeTruthy();
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(sendToBackground).toHaveBeenCalledWith({ type: 'sync', trigger: 'manual' }));
+  });
+
+  it('separates late, uncertain and undated work from completed items and links directly to To-do', async () => {
+    const create = vi.spyOn(browser.tabs, 'create').mockResolvedValue({} as never);
+    await saveSnapshot('brightspace', {
+      syncedAt: inHours(0), partial: [], links: [],
+      courses: [{ source: 'brightspace', sourceCourseId: '1', name: 'CS 18000', code: 'CS 18000', url: 'u' }],
+      items: ['Project', 'Weekly reading', 'Lab report', 'Completed'].map((title, i) => ({
+        source: 'brightspace', sourceItemId: 'd' + i, sourceCourseId: '1', title, type: 'assignment',
+        dueAt: i === 1 ? null : inHours(-1), url: 'u', submitted: i === 3, submissionKnown: i !== 2,
+        ...(i === 3 ? { score: { earned: 10, possible: 10, text: '10/10', from: 'Brightspace' } } : {}),
+      })),
+    });
+    render(<PopupApp />);
+    const todo = await screen.findByRole('button', { name: /1 overdue.*1 to verify.*1 without a due date/i });
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
+    fireEvent.click(todo);
+    expect(create).toHaveBeenCalledWith({ url: browser.runtime.getURL('/dashboard.html') + '?view=todo' });
+  });
+
+  it('keeps a partially refreshed source from reporting an empty list', async () => {
+    await saveSnapshot('brightspace', { syncedAt: inHours(0), courses: [], items: [], links: [], partial: ['7'] });
+    render(<PopupApp />);
+    expect(await screen.findByText('Some data needs refreshing')).toBeTruthy();
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
+  });
+
+  it('shows the age and refresh action if the background did not update an old snapshot', async () => {
+    await saveSnapshot('brightspace', { syncedAt: inHours(-3), courses: [], items: [], links: [], partial: [] });
+    render(<PopupApp />);
+    expect(await screen.findByText(/Saved data · 3 h ago/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
   });
 
   it('uses the saved dashboard theme', async () => {
@@ -95,6 +156,7 @@ describe('popup visit progress', () => {
     render(<PopupApp />);
     await setVisitProgress({ done: 2, total: 5 });
     await waitFor(() => expect(screen.getByText('Reading 2 of 5 platform pages…')).toBeTruthy());
+    expect(screen.queryByText('No assignments to do.')).toBeNull();
     await setVisitProgress(null);
     await waitFor(() => expect(screen.queryByText(/platform pages/)).toBeNull());
   });
