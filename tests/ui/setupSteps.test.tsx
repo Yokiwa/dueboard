@@ -77,6 +77,38 @@ describe('Connect step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log in to Brightspace' }));
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
   });
+
+  it('can restore only Brightspace access and retry without leaving Connect, even after a refusal', async () => {
+    const origin = 'https://purdue.brightspace.com/*';
+    let granted = false;
+    const lookup = vi.spyOn(browser.permissions, 'getAll').mockImplementation(async () => ({ origins: granted ? [origin] : [] }));
+    const request = vi.spyOn(browser.permissions, 'request').mockImplementationOnce(async () => false).mockImplementation(async () => {
+      granted = true;
+      return true;
+    });
+    vi.mocked(sendToBackground).mockResolvedValue({ brightspace: 'not_logged_in' });
+    try {
+      const api = stepApi(empty());
+      render(<InStep api={api}><ConnectStep /></InStep>);
+      const allow = await screen.findByRole('button', { name: 'Allow Brightspace access' });
+      expect(request).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Log in to Brightspace' })).toBeNull();
+      fireEvent.click(allow);
+      expect((await screen.findByRole('alert')).textContent).toContain('purdue.brightspace.com');
+      expect(request).toHaveBeenCalledWith({ origins: [origin] });
+      expect(sendToBackground).not.toHaveBeenCalled();
+      expect(api.next).not.toHaveBeenCalled();
+      fireEvent.click(allow);
+      await screen.findByText('Brightspace: not signed in yet');
+      expect(screen.getByRole('button', { name: 'Log in to Brightspace' })).toBeTruthy();
+      expect(sendToBackground).toHaveBeenCalledExactlyOnceWith({ type: 'sync', trigger: 'manual' });
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(api.next).not.toHaveBeenCalled();
+    } finally {
+      request.mockRestore();
+      lookup.mockRestore();
+    }
+  });
 });
 
 describe('Keep running step', () => {

@@ -198,6 +198,9 @@ const messages = {
   'setup.connect.label': 'Connect',
   'setup.connect.title': 'Welcome to DueBoard',
   'setup.connect.connected': 'Connected to Brightspace',
+  'setup.connect.allow': 'Allow Brightspace access',
+  'setup.connect.access': 'DueBoard needs permission to read your courses on Brightspace.',
+  'setup.connect.denied': (v: Vars) => `Try again or allow access to ${v.host} in your browser’s extension settings.`,
   'setup.keep.label': 'Keep running',
   'setup.keep.title': 'Keep DueBoard up to date on Windows',
   'setup.keep.body':
