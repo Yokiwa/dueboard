@@ -107,7 +107,6 @@ export function App() {
   useEffect(() => {
     if (run && run.length === 0 && store && !connected) setRun(['connect_v1']);
   }, [run, store, connected]);
-  const inSetup = run === null || run.length > 0;
   const finishSetup = useCallback((showed: boolean) => {
     setRun([]);
     setCelebrate(showed);
@@ -122,15 +121,15 @@ export function App() {
       document.querySelector<HTMLElement>('#main h1')?.focus();
     }
   }, [celebrate]);
-  // Back from signing in (?start=1) to the dashboard rather than the setup: read the courses at once.
+  // Connect handles the sign-in return itself. If it was already completed, sync even while later steps are open.
   useEffect(() => {
-    if (inSetup) return;
+    if (run === null || run.includes('connect_v1')) return;
     const url = new URL(location.href);
     if (!url.searchParams.has('start')) return;
     url.searchParams.delete('start');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
     refresh();
-  }, [inSetup, refresh]);
+  }, [run, refresh]);
   // The same sign-in as the first-run guide: this tab goes to Brightspace and the background brings it back here.
   const signInBrightspace = () => {
     sendToBackground<{ signedIn?: boolean } | null>({ type: 'beginLogin' })
