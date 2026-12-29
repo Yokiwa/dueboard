@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle, LockSimple, WarningCircle } from '@phosphor-icons/react';
+import { browser } from 'wxt/browser';
 import type { SyncReport } from '../../../sync/runSync';
+import { originAllowed } from '../../../core/permissions';
 import { ALL_SOURCES, type SourceId } from '../../../core/types';
+import { BRIGHTSPACE_HOST, BRIGHTSPACE_ORIGIN } from '../../../schools';
+import { useSiteAccess } from '../../hooks/useGranted';
 import { sendToBackground } from '../../messaging';
 import { useT } from '../../i18n';
 import { primaryBtn, secondaryBtn } from '../../forms';
@@ -21,6 +25,10 @@ export function ConnectStep() {
   const [signingIn, setSigningIn] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [report, setReport] = useState<SyncReport | null>(null);
+  const { granted, refresh } = useSiteAccess();
+  const needsAccess = granted !== null && !originAllowed(granted, BRIGHTSPACE_HOST);
+  const [access, setAccess] = useState<'idle' | 'asking' | 'denied'>('idle');
+  const busy = signingIn || syncing || access === 'asking';
   const connected = Object.keys(store.snapshots).length > 0;
   // Said only when it is true: a Brightspace sync, and no sign-out since. Old data alone keeps the step ready (the
   // dashboard is never empty) but still offers the sign-in, for a student rerunning setup because it stopped working.
@@ -32,7 +40,7 @@ export function ConnectStep() {
     if (connected && !wasConnected.current) next();
     wasConnected.current = connected;
   }, [connected, setReady, next]);
-  useEffect(() => setBusy(signingIn || syncing), [signingIn, syncing, setBusy]);
+  useEffect(() => setBusy(busy), [busy, setBusy]);
 
   const start = async () => {
     setSyncing(true);
@@ -43,6 +51,22 @@ export function ConnectStep() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const restoreAccess = async () => {
+    setAccess('asking');
+    try {
+      if (!(await browser.permissions.request({ origins: [BRIGHTSPACE_ORIGIN] }))) {
+        setAccess('denied');
+        return;
+      }
+    } catch {
+      setAccess('denied');
+      return;
+    }
+    setAccess('idle');
+    refresh();
+    await start();
   };
 
   const login = async () => {
@@ -73,20 +97,31 @@ export function ConnectStep() {
 
   return (
     <>
-      {signedIn ? (
+      {needsAccess ? (
+        <div className="flex flex-col items-start gap-2">
+          <button type="button" className={primaryBtn} onClick={restoreAccess} disabled={busy}>
+            {syncing ? t('onb.reading') : t('setup.connect.allow')}
+          </button>
+          {access === 'denied' ? (
+            <p role="alert" className="m-0 body-5 text-db-urgent-fg">{t('setup.connect.denied', { host: BRIGHTSPACE_HOST })}</p>
+          ) : (
+            <p className="m-0 caption-5 text-db-faint">{t('setup.connect.access')}</p>
+          )}
+        </div>
+      ) : signedIn ? (
         <p className="m-0 flex items-center gap-2 body-4 text-db-ok">
           <CheckCircle aria-hidden="true" size={20} weight="fill" className="shrink-0" />
           {t('setup.connect.connected')}
         </p>
       ) : (
         <div className="flex flex-col items-start gap-2">
-          <button type="button" className={primaryBtn} onClick={login} disabled={signingIn || syncing}>
+          <button type="button" className={primaryBtn} onClick={login} disabled={busy}>
             {syncing ? t('onb.reading') : signingIn ? t('onb.signingIn') : t('onb.login')}
           </button>
           <p className="m-0 caption-5 text-db-faint">{t('onb.already')}</p>
         </div>
       )}
-      {report && (
+      {!needsAccess && report && (
         <ul role="status" className="m-0 flex list-none flex-col gap-2 p-0">
           {/* Brightspace always; other platforms only when they were found and read. */}
           {ALL_SOURCES.filter((s) => report[s] && (s === 'brightspace' || report[s] === 'ok')).map((s) => {
@@ -105,9 +140,9 @@ export function ConnectStep() {
         </ul>
       )}
       {/* A sync that failed for a reason signing in won't fix: offer a retry, and a way to tell us. */}
-      {failed && (
+      {!needsAccess && failed && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={secondaryBtn} onClick={() => void start()} disabled={signingIn || syncing}>
+          <button type="button" className={secondaryBtn} onClick={() => void start()} disabled={busy}>
             {t('onb.retry')}
           </button>
           {FEEDBACK_ENDPOINT && (

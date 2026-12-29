@@ -1,9 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 /** The site access this extension currently has (permissions.getAll().origins); null until known. */
 export function useGranted(): string[] | null {
+  return useSiteAccess().granted;
+}
+
+/** A permission request can succeed even where the browser does not fire onAdded. */
+export function useSiteAccess() {
   const [granted, setGranted] = useState<string[] | null>(null);
+  const [revision, refresh] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     let alive = true;
     const load = () =>
@@ -14,7 +20,7 @@ export function useGranted(): string[] | null {
         })
         .catch(() => undefined);
     void load();
-    // Some environments (older browsers, test stubs) lack these events; access then refreshes on the next page load.
+    // Some environments (older browsers, test stubs) lack these events.
     const events = [browser.permissions?.onAdded, browser.permissions?.onRemoved].filter((e) => {
       try {
         e?.addListener(load);
@@ -33,6 +39,6 @@ export function useGranted(): string[] | null {
         }
       }
     };
-  }, []);
-  return granted;
+  }, [revision]);
+  return { granted, refresh };
 }
