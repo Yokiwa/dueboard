@@ -129,6 +129,9 @@ export interface Snapshot {
   syllabusSources?: SyllabusSource[];
   /** Brightspace only: class meetings from the calendar (shown in the calendar, never as work). */
   meetings?: RawMeeting[];
+  /** A calendar read can fail independently of the courses. Older snapshots have no verified calendar time. */
+  calendarFailed?: boolean;
+  calendarLastSuccess?: string;
   /**
    * Brightspace only: each course's gradebook, by sourceCourseId. Shown only on the Grades tab, never in a copy, report
    * or export. A course whose read failed keeps the last good one. Missing in older snapshots: no grades yet until the next sync.

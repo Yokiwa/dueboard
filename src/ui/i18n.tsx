@@ -28,6 +28,8 @@ const messages = {
   'sync.reconnecting': 'Reconnecting…',
   'sync.signInNeeded': 'Sign-in needed',
   'sync.partial': 'Some data needs refreshing',
+  'sync.calendar': 'Brightspace calendar',
+  'sync.calendarUnavailable': 'Brightspace calendar unavailable',
   'sync.reconnectButton': 'Reconnect Brightspace',
   'badge.scoreFrom': (v: Vars) => `Score from ${v.from}`,
   'badge.submittedOn': (v: Vars) => `${v.source} shows it as submitted`,
