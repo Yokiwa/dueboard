@@ -1,4 +1,5 @@
 import { BS_BASE, classifyLink } from './links';
+import { pearsonCourseOptions } from './dashboard';
 import { platformByTitle, platformByHost, type PlatformDef } from './platformRegistry';
 import { ALL_SOURCES, type SourceId, type StoreShape } from './types';
 
@@ -46,7 +47,7 @@ export function relevantSources(store: StoreShape): SourceId[] {
 
 
 /**
- * For each platform, the first course-content link that launches it from Brightspace (absolute URL).
+ * First Brightspace launch per platform, except for MyLab where the launch also selects a course.
  * Opening a platform this way signs the student in to it, which is how Purdue courses reach Gradescope,
  * Pearson and others — so sign-in prompts and shortcuts use it instead of the platform's own login page.
  */
@@ -54,9 +55,11 @@ export function launchLinks(store: StoreShape): Partial<Record<SourceId, string>
   const out: Partial<Record<SourceId, string>> = {};
   for (const l of store.snapshots.brightspace?.links ?? []) {
     const src = sourceOf(l.title, l.url);
-    if (!src || out[src]) continue;
+    if (!src || src === 'pearson' || out[src]) continue;
     const url = new URL(l.url, BS_BASE);
     if (url.origin === BS_BASE) out[src] = url.href;
   }
+  const { launch } = pearsonCourseOptions(store);
+  if (launch && new URL(launch).origin === BS_BASE) out.pearson = launch;
   return out;
 }

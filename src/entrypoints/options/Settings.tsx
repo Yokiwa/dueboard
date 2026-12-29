@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { ArrowLeft, ArrowUpRight } from '@phosphor-icons/react';
 import { BrandMark } from '../../ui/components/BrandMark';
 import { ClassScheduleSettings } from '../../ui/components/ClassScheduleSettings';
-import { buildDashboard } from '../../core/dashboard';
+import { buildDashboard, pearsonCourseOptions } from '../../core/dashboard';
 import { displayName } from '../../core/courseName';
 import { saveSettings, setCourseVisible, setMerge } from '../../storage/store';
 import { grantedPlatforms } from '../../core/permissions';
@@ -35,6 +35,8 @@ function Body({ store }: { store: StoreShape }) {
   const sorted = [...all].sort((a, b) => a.code.localeCompare(b.code));
   const bsCourses = sorted.filter((c) => c.sources.brightspace);
   const gsCourses = store.snapshots.gradescope?.courses ?? [];
+  const pearson = useMemo(() => pearsonCourseOptions(store), [store]);
+  const myLab = store.snapshots.pearson?.courses ?? [];
 
   return (
     <div className="min-h-screen bg-db-bg px-4 py-10">
@@ -113,6 +115,35 @@ function Body({ store }: { store: StoreShape }) {
             );
           })}
         </section>
+
+        {(pearson.choices.length > 1 || myLab.length > 0) && (
+          <section className={card}>
+            <h2 className={h2}>{t('settings.myLab')}</h2>
+            <p className={hint}>{t('settings.myLabHint')}</p>
+            {!myLab.length && <p className={hint}>{t('settings.myLabConnect')}</p>}
+            {myLab.map(c => {
+              const key = `pearson:${c.sourceCourseId}`;
+              if (c.sourceCourseId === 'mylab') return <p key={key} className={hint}>{t('settings.myLabUnknown')}</p>;
+              const current = store.userState.merges[key] ?? '';
+              const matched = !current && pearson.choices.find(b => b.sources.pearson === c.sourceCourseId);
+              return (
+                <label className={label} key={key} htmlFor={`${id}-${key}`}>
+                  {t('settings.myLabCourse', { id: c.sourceCourseId })}
+                  <select id={`${id}-${key}`} className={field} value={current} onChange={e => void setMerge(key, e.target.value || null)}>
+                    <option value="">{matched ? t('settings.myLabAuto', { code: matched.code }) : t('settings.myLabUnmatched')}</option>
+                    <option value="separate">{t('settings.noMerge')}</option>
+                    {current && current !== 'separate' && !pearson.choices.some(b => b.id === current) && (
+                      <option value={current} disabled>{t('settings.myLabUnavailable')}</option>
+                    )}
+                    {pearson.choices.map(b => (
+                      <option key={b.id} value={b.id}>{displayName(b) ? `${b.code} · ${displayName(b)}` : b.code}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </section>
+        )}
 
         <ClassScheduleSettings store={store} className={card} />
 
