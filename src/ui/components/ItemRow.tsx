@@ -31,7 +31,7 @@ export function ItemRow({ item, now }: { item: Item; now: Date }) {
         )}
       </div>
       {item.notSure && <NotSure />}
-      <DueBadge dueAt={item.dueAt} done={item.doneByUser} submitted={item.submitted} score={item.score} doneBy={item.doneBy} now={now} />
+      <DueBadge dueAt={item.dueAt} dueDateOnly={item.dueDateOnly} done={item.doneByUser} submitted={item.submitted} score={item.score} doneBy={item.doneBy} now={now} />
     </div>
   );
 }

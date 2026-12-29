@@ -207,10 +207,10 @@ function mergeInto(target: Item, incoming: Item): void {
   const incomingWins =
     incoming.sources.includes('gradescope') ||
     (!target.sources.includes('gradescope') && TYPE_RANK[incoming.type] > TYPE_RANK[target.type]);
-  if (incomingWins) {
-    target.url = incoming.url;
-    if (incoming.dueAt) takeDate(target, incoming);
-  } else if (!target.dueAt) {
+  if (incomingWins) target.url = incoming.url;
+  // A better launch link may still have a less precise date.
+  const morePrecise = target.dueDateOnly && !incoming.dueDateOnly;
+  if (incoming.dueAt && (!target.dueAt || morePrecise || (incomingWins && !incoming.dueDateOnly))) {
     takeDate(target, incoming);
   }
   if (TYPE_RANK[incoming.type] > TYPE_RANK[target.type]) target.type = incoming.type;
@@ -227,6 +227,8 @@ function mergeInto(target: Item, incoming: Item): void {
 /** The incoming item's date, with its range of days when it has one. */
 function takeDate(target: Item, incoming: Item): void {
   target.dueAt = incoming.dueAt;
+  if (incoming.dueDateOnly) target.dueDateOnly = true;
+  else delete target.dueDateOnly;
   if (incoming.lastDueAt) target.lastDueAt = incoming.lastDueAt;
   else delete target.lastDueAt;
 }
@@ -239,6 +241,7 @@ function fromRaw(r: RawItem, cid: string): Item {
     title: r.title,
     type: r.type,
     dueAt: r.dueAt,
+    ...(r.dueDateOnly && { dueDateOnly: true }),
     ...(r.lastDueAt ? { lastDueAt: r.lastDueAt } : {}),
     url: r.url,
     ...(r.launchUrl && { launchUrl: r.launchUrl }),
@@ -289,9 +292,12 @@ export function titleDue(title: string, now: Date) {
 function fillFromTitle(m: Item, now: Date): void {
   const match = titleDue(m.title, now);
   if (!match) return;
+  // An all-day calendar entry may name a time in its title. Never move its day on that evidence.
+  if (m.dueDateOnly && m.dueAt && (!match.hasTime || new Date(m.dueAt).toDateString() !== new Date(match.dueAt).toDateString())) return;
   m.dueAt = match.dueAt;
   m.dueFrom = 'title';
   if (!match.hasTime) m.dueDateOnly = true;
+  else delete m.dueDateOnly;
 }
 
 /**
@@ -356,7 +362,13 @@ export function buildDashboard(input: DashboardInput, now: Date, opts: { include
     m.id = m.sourceKeys[0]!;
     // A date read from the platform's own data for this very item is exact; the title is the instructor's note.
     const exact = m.sourceKeys.some((k) => input.captured?.[k]?.exact && input.captured[k]!.dueAt);
-    if (!m.dueAt && !exact) fillFromTitle(m, now);
+    if (m.dueDateOnly && exact) {
+      // A keyed platform deadline can confirm the time or grant a later date.
+      m.dueAt = null;
+      delete m.dueDateOnly;
+      delete m.lastDueAt;
+    }
+    if ((!m.dueAt || m.dueDateOnly) && !exact) fillFromTitle(m, now);
     if (!m.dueAt) {
       const owners = titleOwners.get(normalizeTitle(m.title));
       fillFromCaptured(m, input.captured, !!owners && [...owners].every(key => m.sourceKeys.includes(key)));

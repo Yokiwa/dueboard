@@ -39,6 +39,8 @@ export interface RawItem {
   title: string;
   type: ItemType;
   dueAt: string | null;
+  /** The source gave a day only. Its placeholder time must never be presented as a clock deadline. */
+  dueDateOnly?: true;
   /**
    * An all-day calendar event over several days ("due the night before your REC"): the end of its last day. `dueAt` is
    * the end of its first day, so the date shown is never late; the same work due on any of the days merges with it.

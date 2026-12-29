@@ -507,7 +507,7 @@ describe('an all-day calendar event over several days', () => {
   // CHM 11510: "night before your REC" is a different day per recitation, so Brightspace gives a range of days.
   const event = item({
     source: 'brightspace', sourceItemId: 'event:5240856', sourceCourseId: '42', title: 'Wk 15 Pre-Rec Quiz due night before your REC 11:59 PM', type: 'event',
-    dueAt: iso('2026-11-30T23:59:00-05:00'), lastDueAt: iso('2026-12-02T23:59:00-05:00'), url: 'https://b/event',
+    dueAt: iso('2026-11-30T23:59:00-05:00'), lastDueAt: iso('2026-12-02T23:59:00-05:00'), dueDateOnly: true, url: 'https://b/event',
   });
   const build = (gsDue: string) =>
     buildDashboard(
@@ -524,6 +524,7 @@ describe('an all-day calendar event over several days', () => {
     const d = build(iso('2026-12-01T23:59:00-05:00'));
     expect(d.items).toHaveLength(1);
     expect(d.items[0]).toMatchObject({ dueAt: iso('2026-12-01T23:59:00-05:00'), url: 'https://gs/pr15' });
+    expect(d.items[0]!.dueDateOnly).toBeUndefined();
   });
 
   it('stays separate from the same title due after its last day', () => {
@@ -534,6 +535,7 @@ describe('an all-day calendar event over several days', () => {
     const d = buildDashboard(input({ snapshots: { brightspace: snap([bsCourse('42', 'CHM 11510', 'CHM 11510')], [event]) } }), now);
     expect(d.items).toHaveLength(1);
     expect(d.items[0]!.dueAt).toBe(iso('2026-11-30T23:59:00-05:00'));
+    expect(d.items[0]!.dueDateOnly).toBe(true);
   });
 });
 
@@ -774,6 +776,31 @@ describe('due dates written in the homework title', () => {
     const it11 = one('HW11 (10.3, 12.1)_due_Nov 11');
     expect(it11.dueAt).toBe(new Date(2026, 10, 11, 23, 59).toISOString());
     expect(it11.dueFrom).toBe('title');
+    expect(it11.dueDateOnly).toBe(true);
+  });
+
+  it('lets a verified platform deadline replace an all-day calendar placeholder after merging', () => {
+    const i = chm('HW11');
+    i.snapshots.brightspace!.items.push(item({ source: 'brightspace', sourceItemId: 'event:11', sourceCourseId: '7',
+      type: 'event', title: 'HW11', dueAt: new Date(2026, 10, 11, 23, 59).toISOString(), dueDateOnly: true }));
+    expect(buildDashboard(i, now).nextDue?.dueDateOnly).toBe(true);
+    const dueAt = new Date(2026, 10, 12, 17, 30).toISOString();
+    i.captured = { 'brightspace:topic:7': { title: 'HW11', platform: 'achieve', via: 'visit', dueAt, exact: true, checkedAt: now.toISOString() } };
+    const d = buildDashboard(i, now);
+    expect(d.items).toHaveLength(1);
+    expect(d.nextDue).toMatchObject({ dueAt, dueFrom: 'platform' });
+    expect(d.nextDue?.dueDateOnly).toBeUndefined();
+  });
+
+  it('can confirm an all-day time from the title only on the same date', () => {
+    const withDay = (date: number) => {
+      const i = chm('HW 11 due Nov 11 at 4 pm', new Date(2026, 10, date, 23, 59).toISOString());
+      i.snapshots.brightspace!.items[0]!.dueDateOnly = true;
+      return buildDashboard(i, now).nextDue!;
+    };
+    expect(withDay(11).dueAt).toBe(new Date(2026, 10, 11, 16).toISOString());
+    expect(withDay(11).dueDateOnly).toBeUndefined();
+    expect(withDay(12)).toMatchObject({ dueAt: new Date(2026, 10, 12, 23, 59).toISOString(), dueDateOnly: true });
   });
 
   it("an exact date from the platform's data wins over the title; a page's reading does not", () => {

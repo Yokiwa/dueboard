@@ -158,5 +158,7 @@ describe('date origin: title', () => {
     const caption = screen.getByText(/^Date from title · /);
     expect(caption.textContent).not.toContain('11:59');
     expect(caption.getAttribute('title')).toBe('Time unconfirmed');
+    expect(screen.getAllByText('Time unconfirmed')).toHaveLength(2);
+    expect(screen.queryByText(/^in \d+ (min|h|days)/)).toBeNull();
   });
 });

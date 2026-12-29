@@ -2,6 +2,7 @@ import { AssignmentLink } from '../components/AssignmentLink';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
 import type { Dashboard } from '../../core/dashboard';
+import { formatDueAt } from '../../core/time';
 import type { Course, Item } from '../../core/types';
 import { removeManualItem, toggleDone } from '../../storage/store';
 import { useT, type MessageKey } from '../i18n';
@@ -65,14 +66,15 @@ function Row({ item, course, now }: { item: Item; course: Course | undefined; no
         >
           {item.title}
         </AssignmentLink>
-        {/* The course only; where a date came from (a platform page, the title) is in the tooltip. */}
+        {/* A date-only badge gives the precision warning, so show the actual day beside the course. */}
         <span className="caption-5 text-db-faint" title={dateSource(item, t)}>
           {course?.code}
+          {item.dueDateOnly && item.dueAt && <span>{` · ${formatDueAt(new Date(item.dueAt), now, true)}`}</span>}
         </span>
       </div>
       {/* Undated work only needs a badge when it has a grade or a completion state to show. */}
       {(item.dueAt || done || item.score) && (
-        <DueBadge dueAt={item.dueAt} done={item.doneByUser} submitted={item.submitted} score={item.score} doneBy={item.doneBy} now={now} showLate />
+        <DueBadge dueAt={item.dueAt} dueDateOnly={item.dueDateOnly} done={item.doneByUser} submitted={item.submitted} score={item.score} doneBy={item.doneBy} now={now} showLate />
       )}
       {item.type === 'manual' && (
         <button

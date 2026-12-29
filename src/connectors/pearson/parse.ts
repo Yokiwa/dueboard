@@ -1,4 +1,5 @@
 import { PEARSON_TABLE } from './sessionPage';
+import { findDate } from '../../core/dueText';
 import type { ItemType, RawItem, Score } from '../../core/types';
 
 export const PEARSON_ASSIGNMENTS_URL = 'https://mylab.pearson.com/Student/DoAssignments.aspx?view=all';
@@ -55,19 +56,15 @@ export function parseScoreAnswer(body: string, cellId: string): string | null {
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 const TYPES: Record<string, ItemType> = { homework: 'assignment', quiz: 'quiz', test: 'exam' };
 
-/** "11/10/26" + "11:59pm" → ISO, read as the browser's local time (Pearson shows the course's time zone). */
+/** MyLab dates include the year. The shared reader distinguishes a missing time from an explicit
+ * 11:59 PM, respects a written US time zone, and uses local time when no zone is given. */
+function pearsonDeadline(raw: string) {
+  const date = raw.replace(/<[^>]*>|&nbsp;/gi, ' ').match(/\b\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2})\b[\s\S]*/);
+  return date ? findDate(date[0], new Date()) : null;
+}
+
 export function parsePearsonDate(raw: string): string | null {
-  const d = raw.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-  if (!d) return null;
-  const t = raw.match(/(\d{1,2}):(\d{2})\s*(am|pm)/i);
-  let hour = 23;
-  let minute = 59;
-  if (t) {
-    hour = Number(t[1]) % 12 + (t[3]!.toLowerCase() === 'pm' ? 12 : 0);
-    minute = Number(t[2]);
-  }
-  const year = d[3]!.length === 2 ? 2000 + Number(d[3]) : Number(d[3]);
-  return new Date(year, Number(d[1]) - 1, Number(d[2]), hour, minute).toISOString();
+  return pearsonDeadline(raw)?.iso ?? null;
 }
 
 /**
@@ -92,8 +89,9 @@ export function parsePearson(html: string): PearsonPage {
     const href = link?.getAttribute('href') ?? '';
     const homeworkId = pearsonHomeworkId(href);
     const id = homeworkId ?? href.match(/do\w*\((\d+)/)?.[1] ?? row.innerHTML.match(/\bH_(\d+)/)?.[1] ?? row.innerHTML.match(/\b[A-Z]_(\d{5,})/)?.[1];
-    const dueAt = parsePearsonDate(dateCell.innerHTML.replace(/<br\s*\/?>/gi, ' '));
-    if (!title || !id || !dueAt) continue;
+    const deadline = pearsonDeadline(dateCell.innerHTML);
+    if (!title || !id || !deadline) continue;
+    const dueAt = deadline.iso;
     const kind = nameCell.querySelector('i[title]')?.getAttribute('title')?.toLowerCase() ?? 'homework';
     const workable = homeworkId !== undefined || /^javascript:do\w+\(/.test(href);
     const pastDue = /\bpast\b/.test(dateCell.className);
@@ -119,6 +117,7 @@ export function parsePearson(html: string): PearsonPage {
       title,
       type: TYPES[kind] ?? 'assignment',
       dueAt,
+      ...(!deadline.hasTime && { dueDateOnly: true }),
       url: PEARSON_ASSIGNMENTS_URL,
       submitted: pastDue && !workable,
       ...(score ? { score } : {}),
