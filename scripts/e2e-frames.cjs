@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { createMocks, startServer } = require('./e2e/mock-sites.cjs');
 const { BUILT, extensionCopy } = require('./e2e/extension.cjs');
+const { finishSetup } = require('../tests/e2e/setup.cjs');
 
 const check = (ok, msg) => {
   if (!ok) throw new Error(msg); // the catch at the bottom cleans up, then exits 1
@@ -157,6 +158,7 @@ const brief = (r) => JSON.stringify({ status: r?.status, host: r?.host, landed: 
       check(math.length === 42 && math.every((item) => item.dueAt), 'all 42 math assignments have dates after the first Brightspace login click');
       check((await created()).length === 0, 'Pearson first sync created no tabs or windows');
       check(!JSON.stringify(await visitLog()).includes('sessionHtml'), 'transient session HTML is absent from diagnostics');
+      await finishSetup(page);
       mocks.state.pearsonWorkerExpired = false;
 
       console.log('e2e frames: blocked platforms and expired sessions never open tabs or windows');

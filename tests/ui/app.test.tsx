@@ -250,6 +250,23 @@ describe('dashboard App', () => {
     vi.mocked(sendToBackground).mockImplementation(async () => null);
   });
 
+  it('returning from login syncs immediately and only once when setup resumes after Connect', async () => {
+    await seedSnapshot();
+    history.replaceState(null, '', '/dashboard.html?start=1&keep=1#view');
+    vi.mocked(sendToBackground).mockClear();
+    try {
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Pick how DueBoard looks' });
+      await waitFor(() => expect(sendToBackground).toHaveBeenCalledWith({ type: 'sync', trigger: 'manual' }));
+      expect(location.search + location.hash).toBe('?keep=1#view');
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      await screen.findByRole('tab', { name: 'Courses' });
+      expect(vi.mocked(sendToBackground).mock.calls.map(([message]) => message.type)).toEqual(['sync']);
+    } finally {
+      history.replaceState(null, '', '/dashboard.html');
+    }
+  });
+
   it('an existing student sees only what is new', async () => {
     await seedSnapshot();
     const { unmount } = render(<App />);
