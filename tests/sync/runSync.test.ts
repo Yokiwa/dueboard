@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { runSync, isStale } from '../../src/sync/runSync';
 import { loadStore, saveSnapshot } from '../../src/storage/store';
@@ -79,9 +79,17 @@ describe('runSync', () => {
   });
 
   it('connectors run in parallel', async () => {
-    const t0 = Date.now();
-    await runSync([connector('brightspace', okResult(1), 50), connector('gradescope', okResult(2), 50)], at);
-    expect(Date.now() - t0).toBeLessThan(90);
+    vi.useFakeTimers();
+    try {
+      const t0 = Date.now();
+      const run = runSync([connector('brightspace', okResult(1), 50), connector('gradescope', okResult(2), 50)], at)
+        .then((report) => ({ report, elapsed: Date.now() - t0 }));
+      // Give even a serial implementation time to finish so a regression reports 100 ms instead of timing out.
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await run).toEqual({ report: { brightspace: 'ok', gradescope: 'ok' }, elapsed: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('concurrent calls share one run', async () => {
