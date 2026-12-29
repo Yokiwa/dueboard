@@ -1,6 +1,6 @@
 import { buildDashboard, titleDue } from '../core/dashboard';
 import { syllabusDue } from '../syllabus/sources';
-import { launchLinks } from '../core/platforms';
+import { launchLinks, platformsInBrightspace } from '../core/platforms';
 import { platformByHost, platformById, platformByTitle } from '../core/platformRegistry';
 import { originAllowed } from '../core/permissions';
 import { brightspaceSsoLaunch } from '../core/brightspaceSso';
@@ -171,11 +171,16 @@ function sessionTargets(store: StoreShape, now: Date, trigger: Trigger): VisitTa
  * work ("Project #14") rather than the platform. Quizzes and exams are never opened.
  */
 function seenLaunch(store: StoreShape, src: (typeof SESSION_SOURCES)[number]): string | undefined {
+  // An ambiguous or explicitly separated MyLab course must not fall back to a random homework launch.
+  if (src === 'pearson' && platformsInBrightspace(store).includes(src)) return undefined;
+  const seen = new Map<string, string>();
   for (const r of store.snapshots.brightspace?.items ?? []) {
     if (!r.launchUrl || NEVER_OPEN.test(r.title)) continue;
-    if (store.captured[`brightspace:${r.sourceItemId}`]?.platform === src) return r.launchUrl;
+    if (store.captured[`brightspace:${r.sourceItemId}`]?.platform !== src) continue;
+    if (src !== 'pearson') return r.launchUrl;
+    if (!seen.has(r.sourceCourseId)) seen.set(r.sourceCourseId, r.launchUrl);
   }
-  return undefined;
+  return seen.size === 1 ? seen.values().next().value : undefined;
 }
 
 /**

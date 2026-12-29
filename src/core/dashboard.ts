@@ -95,18 +95,24 @@ function buildCourses(input: DashboardInput) {
     }
   }
 
-  // Pearson MyLab has no course codes: it belongs to the course whose content links to Pearson.
+  // MyLab reports only the active course. Count distinct Brightspace cards, not individual
+  // links (a lecture and its recitation can both link to the same MyLab course).
   const pearsonLaunch = new Map<string, string>();
   for (const l of snapshots.brightspace?.links ?? []) {
-    const cid = alias.get(courseId('brightspace', l.sourceCourseId));
-    if (cid && !pearsonLaunch.has(cid) && classifyLink(l.title, l.url)?.label === 'Pearson') {
-      pearsonLaunch.set(cid, new URL(l.url, BS_BASE).href);
-    }
+    if (classifyLink(l.title, l.url)?.label !== 'Pearson') continue;
+    const source = courseId('brightspace', l.sourceCourseId);
+    const cid = alias.get(source) ?? source;
+    const url = new URL(l.url, BS_BASE);
+    const previous = pearsonLaunch.get(cid);
+    if (!previous || (new URL(previous).origin !== BS_BASE && url.origin === BS_BASE)) pearsonLaunch.set(cid, url.href);
   }
   for (const c of snapshots.pearson?.courses ?? []) {
     const key = courseId('pearson', c.sourceCourseId);
-    const targetId = userState.merges[key] ?? [...pearsonLaunch.keys()][0];
-    const target = targetId ? byId.get(targetId) : undefined;
+    // The parser uses "mylab" when it cannot identify the class. It must not inherit another session's choice.
+    const choice = c.sourceCourseId === 'mylab' ? undefined : userState.merges[key];
+    const automatic = pearsonLaunch.size === 1 && snapshots.pearson?.courses.length === 1;
+    const targetId = choice ? alias.get(choice) : automatic ? pearsonLaunch.keys().next().value : undefined;
+    const target = targetId && pearsonLaunch.has(targetId) ? byId.get(targetId) : undefined;
     if (target) {
       target.sources.pearson = c.sourceCourseId;
       alias.set(key, target.id);
@@ -279,6 +285,17 @@ function buildLinks(input: DashboardInput, courses: Course[], alias: Map<string,
   }
   for (const l of input.manualLinks) add({ ...l, courseId: alias.get(l.courseId) ?? l.courseId });
   return courses.flatMap((c) => perCourse.get(c.id) ?? []);
+}
+
+/** Use the same grouping for Settings and session renewal as the assignment cards. */
+export function pearsonCourseOptions(input: DashboardInput) {
+  const { alias, pearsonLaunch, all } = buildCourses(input);
+  const choices = [...all.values()].filter(c => pearsonLaunch.has(c.id));
+  const courses = input.snapshots.pearson?.courses ?? [];
+  // Before the first MyLab sync, a single launch can establish the session.
+  const id = courses.length === 1 ? alias.get(courseId('pearson', courses[0]!.sourceCourseId))
+    : !courses.length && pearsonLaunch.size === 1 ? pearsonLaunch.keys().next().value : undefined;
+  return { choices, launch: id ? pearsonLaunch.get(id) : undefined };
 }
 
 /** Instructors sometimes write the deadline into the title: "HW11 (10.3, 12.1)_due_Nov 11". Only with "due". */

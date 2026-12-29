@@ -92,6 +92,29 @@ describe('Settings', () => {
     expect((screen.getByRole('link', { name: 'Send feedback' }) as HTMLAnchorElement).href).toBe('chrome-extension://test/feedback.html?from=settings');
   });
 
+  it('saves a match only for the identified MyLab course and offers only courses with Pearson links', async () => {
+    const { snapshots } = await loadStore();
+    await saveSnapshot('brightspace', { ...snapshots.brightspace!, links: ['1', '2'].map(id => ({
+      source: 'brightspace', sourceCourseId: id, title: 'Pearson', url: `/d2l/lti/launch/${id}`,
+    })) });
+    const sync = (id: string) => saveSnapshot('pearson', {
+      syncedAt: 'x', partial: [], items: [], links: [],
+      courses: [{ source: 'pearson', sourceCourseId: id, name: 'MyLab', code: null, url: 'p' }],
+    });
+    await sync('99');
+    render(<Settings />);
+    const select = await screen.findByRole('combobox', { name: /MyLab 99/ }) as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(Array.from(select.options, o => o.value)).toEqual(['', 'separate', 'brightspace:1', 'brightspace:2']);
+    fireEvent.change(select, { target: { value: 'brightspace:2' } });
+    await waitFor(async () => expect((await loadStore()).userState.merges['pearson:99']).toBe('brightspace:2'));
+    await sync('100');
+    expect((await screen.findByRole('combobox', { name: /MyLab 100/ }) as HTMLSelectElement).value).toBe('');
+    await sync('mylab');
+    await screen.findByText(/MyLab did not provide a course ID/);
+    expect(screen.queryByRole('combobox', { name: /MyLab/ })).toBeNull();
+  });
+
   it('links to the diagnostics tool and shows the version', async () => {
     render(<Settings />);
     await waitFor(() => screen.getByRole('link', { name: 'Diagnostics' }));
