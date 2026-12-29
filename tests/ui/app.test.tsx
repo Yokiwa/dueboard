@@ -97,6 +97,22 @@ describe('dashboard App', () => {
     expect(screen.queryByText(/Pomodoro/i)).toBeNull();
   });
 
+  it('opens the popup To-do link once without overwriting the saved tab', async () => {
+    await seed();
+    localStorage.setItem('dueboard.view', 'calendar');
+    const before = location.href;
+    try {
+      history.replaceState(null, '', '?view=todo&other=1#work');
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'To-do' })).toBeTruthy();
+      expect(localStorage.getItem('dueboard.view')).toBe('calendar');
+      expect(location.search).toBe('?other=1');
+      expect(location.hash).toBe('#work');
+    } finally {
+      history.replaceState(null, '', before);
+    }
+  });
+
   it('after the first login, keeps expired sessions in a compact header action without sign-in banners', async () => {
     await seed();
     const at = new Date().toISOString();
