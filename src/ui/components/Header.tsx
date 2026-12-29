@@ -28,7 +28,7 @@ export interface HeaderProps {
   /** User-invoked sign-in when silent recovery cannot complete. Never called automatically. */
   onReconnect?(): void;
   /** Platforms whose last sync failed, named after the sync time so "Synced" never hides them. */
-  failing?: { name: string; signedOut: boolean; lastSuccess?: string }[];
+  failing?: { name: string; signedOut: boolean; lastSuccess?: string; calendar?: boolean }[];
   /** Optional row under the heading. */
   children?: ReactNode;
   /** Controls shown next to Refresh (the dashboard puts its theme switcher here). */
@@ -49,8 +49,15 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
   const busy = syncing || Boolean(progress);
   const failed = busy ? [] : failing.map((f) => (f.signedOut ? t('sync.signedOut', { name: f.name }) : t('sync.failedShort', { name: f.name })));
   const reconnect = !busy && failing.some(f => f.name === 'Brightspace' && f.signedOut);
+  const calendar = failing.find(f => f.calendar);
+  const calendarWarning = calendar && !reconnect ? [
+    t('sync.calendarUnavailable'),
+    calendar.lastSuccess && t('sync.saved', { ago: t('ago', { iso: calendar.lastSuccess, now }) }),
+    failing.length > 1 && t('sync.partial'),
+  ].filter(Boolean).join(' · ') : undefined;
   const details = !busy ? failing.map(f => [f.signedOut ? t('sync.signedOut', { name: f.name }) : t('sync.failedShort', { name: f.name }), f.lastSuccess ? t('sync.saved', { ago: t('ago', { iso: f.lastSuccess, now }) }) : t('sync.never')].join(' · ')).join('\n') : undefined;
-  const title = pendingWeek > 0 ? t('header.pendingWeek', { greet, n: pendingWeek }) : t('header.noneWeek', { greet });
+  const title = pendingWeek > 0 ? t('header.pendingWeek', { greet, n: pendingWeek })
+    : calendar ? greet : t('header.noneWeek', { greet });
   return (
     <header className="dashboard-header db-rise flex flex-wrap items-end justify-between gap-6">
       <div className="flex min-w-0 max-w-[680px] flex-col gap-3">
@@ -70,7 +77,7 @@ export function Header({ now, pendingWeek, lastSynced, syncing, progress, failin
             ? progressLabel(progress, t)
             : syncing
             ? t('sync.fetching')
-            : [lastSynced ? t(failed.length ? 'sync.saved' : 'sync.synced', { ago: t('ago', { iso: lastSynced, now }) }) : t('sync.never'), ...(failed.length ? [t(reconnect ? 'sync.signInNeeded' : 'sync.partial')] : [])].join(' · ')}
+            : calendarWarning ?? [lastSynced ? t(failed.length ? 'sync.saved' : 'sync.synced', { ago: t('ago', { iso: lastSynced, now }) }) : t('sync.never'), ...(failed.length ? [t(reconnect ? 'sync.signInNeeded' : 'sync.partial')] : [])].join(' · ')}
         </span>
         {reconnect && onReconnect && <button type="button" onClick={onReconnect} className={`${primaryBtn} dashboard-reconnect`}>{t('sync.reconnectButton')}</button>}
         <button type="button" onClick={onRefresh} disabled={syncing} className={secondaryBtn}>

@@ -64,4 +64,33 @@ describe('runSync keeps the last good calendar when the calendar read fails', ()
     expect(snap.items.map((i) => i.sourceItemId)).toEqual(['dropbox:1']);
     expect(snap.meetings).toEqual([]);
   });
+
+  it('does not advance the calendar timestamp during repeated failures and clears the warning on recovery', async () => {
+    const sync = async (hour: number, failed: boolean) => {
+      const at = new Date(Date.UTC(2026, 10, 4, hour));
+      const report = await runSync([result(failed ? { calendarFailed: true } : { meetings: [meeting], items: [ev('event:7', '1')] })], () => at);
+      const store = await loadStore();
+      expect(report.brightspace).toBe('ok');
+      expect(store.syncMeta.brightspace?.lastSuccess).toBe(at.toISOString());
+      return store.snapshots.brightspace!;
+    };
+    const first = await sync(10, false);
+    for (const hour of [11, 12]) {
+      const stale = await sync(hour, true);
+      expect(stale).toMatchObject({ calendarFailed: true, calendarLastSuccess: first.syncedAt, meetings: [meeting] });
+      expect(stale.items.map(i => i.sourceItemId)).toEqual(['dropbox:1', 'event:7']);
+    }
+    const recovered = await sync(13, false);
+    expect(recovered.calendarFailed).toBeUndefined();
+    expect(recovered.calendarLastSuccess).toBe(recovered.syncedAt);
+  });
+
+  it('does not invent a calendar success when the first two reads both failed', async () => {
+    for (const hour of [11, 12]) {
+      await runSync([result({ calendarFailed: true })], () => new Date(Date.UTC(2026, 10, 4, hour)));
+      const snap = (await loadStore()).snapshots.brightspace!;
+      expect(snap.calendarFailed).toBe(true);
+      expect(snap.calendarLastSuccess).toBeUndefined();
+    }
+  });
 });

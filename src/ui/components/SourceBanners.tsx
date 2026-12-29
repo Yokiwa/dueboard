@@ -1,7 +1,7 @@
 import type { SourceId, StoreShape } from '../../core/types';
 import { ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
 import { primaryBtn } from '../forms';
-import { useT } from '../i18n';
+import { translate, useT } from '../i18n';
 import { relevantSources } from '../../core/platforms';
 import { SCHOOL } from '../../schools';
 
@@ -10,12 +10,18 @@ export const BRIGHTSPACE_LOGIN_URL = `${SCHOOL.brightspace}/d2l/login`;
 /** Relevant failures stay discoverable in the compact sync status, including stale publisher data. */
 export function connectionIssues(store: StoreShape) {
   const names = { brightspace: 'Brightspace', gradescope: 'Gradescope', pearson: 'Pearson' };
-  return relevantSources(store).flatMap(src => {
+  const issues = relevantSources(store).flatMap(src => {
     const meta = store.syncMeta[src];
     const err = meta?.lastError;
     if (!err || meta.lastSuccess && Date.parse(meta.lastSuccess) >= Date.parse(err.at)) return [];
     return [{ src, name: names[src], signedOut: err.reason === 'not_logged_in', err, lastSuccess: meta.lastSuccess }];
   });
+  const calendar = store.snapshots.brightspace;
+  if (!calendar?.calendarFailed) return issues;
+  return [...issues, {
+    src: 'brightspace' as const, name: translate('sync.calendar'), calendar: true as const,
+    signedOut: false, err: { reason: 'calendar', at: calendar.syncedAt }, lastSuccess: calendar.calendarLastSuccess,
+  }];
 }
 
 /**

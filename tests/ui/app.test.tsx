@@ -131,6 +131,24 @@ describe('dashboard App', () => {
     expect(screen.getByRole('tab', { name: 'Calendar' }).getAttribute('aria-selected')).toBe('true');
   });
 
+  it('reports calendar failures independently of a fresh Brightspace course sync and clears them on recovery', async () => {
+    await seed();
+    const snap = { ...(await loadStore()).snapshots.brightspace!, items: [] };
+    await saveSnapshot('brightspace', { ...snap, calendarFailed: true });
+    render(<App />);
+    await screen.findByText(/Brightspace calendar unavailable/);
+    expect(screen.queryByText(/Synced · just now/)).toBeNull();
+    expect(screen.queryByText(/nothing due this week/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reconnect Brightspace' })).toBeNull();
+    await saveSnapshot('brightspace', { ...snap, calendarFailed: true, calendarLastSuccess: new Date(Date.now() - 3 * 3600_000).toISOString() });
+    await screen.findByText(/Brightspace calendar unavailable · Saved data · 3 h ago/);
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    await saveSnapshot('brightspace', { ...snap, calendarLastSuccess: snap.syncedAt });
+    await screen.findByText(/Synced · just now/);
+    expect(screen.queryByText(/Brightspace calendar unavailable/)).toBeNull();
+    expect(screen.getByText(/nothing due this week/i)).toBeTruthy();
+  });
+
   it('onboarding has one Log in button; signed in starts the sync', async () => {
     render(<App />);
     await waitFor(() => screen.getByRole('heading', { name: 'Welcome to DueBoard' }));

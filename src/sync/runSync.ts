@@ -37,8 +37,13 @@ export function runSync(connectors: Connector[], now: () => Date = () => new Dat
         const failedBooks = new Set((r.gradebookFailures ?? []).map((f) => f.courseId));
         const gradebooks = { ...Object.fromEntries(Object.entries(prev?.gradebooks ?? {}).filter(([ou]) => failedBooks.has(ou) || keep.has(ou))), ...r.gradebooks };
         const links = [...r.links, ...(prev?.links ?? []).filter((l) => keep.has(l.sourceCourseId) && !r.links.some((n) => n.url === l.url && n.sourceCourseId === l.sourceCourseId))];
+        // Never substitute the course sync time for a calendar success. This also covers
+        // upgrades where old snapshots may already contain an unmarked stale calendar.
+        const calendarLastSuccess = r.calendarFailed ? prev?.calendarLastSuccess : at;
         await saveSnapshot(id, {
           syncedAt: at, courses: r.courses, items, links, partial: r.partial,
+          ...(id === 'brightspace' && r.calendarFailed ? { calendarFailed: true } : {}),
+          ...(id === 'brightspace' && calendarLastSuccess ? { calendarLastSuccess } : {}),
           ...(r.syllabusSources ? { syllabusSources: r.syllabusSources } : {}),
           ...(meetings ? { meetings } : {}),
           ...(r.gradebookFailures?.length ? { gradebookFailures: r.gradebookFailures } : {}),
