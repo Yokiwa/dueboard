@@ -54,6 +54,15 @@ describe('parsePearson (real MA 26100 page)', () => {
   it('throws when there is no assignments table', () => {
     expect(() => parsePearson(login)).toThrow(PearsonParseError);
   });
+
+  it('distinguishes missing times and respects an explicit course time zone', () => {
+    const change = (date: string) => parsePearson(page.replace('11/10/26<br>11:59pm', date)).items.find(i => i.sourceItemId === '729259669');
+    expect(change('11/10/26')).toMatchObject({ dueDateOnly: true, dueAt: new Date(2026, 10, 10, 23, 59).toISOString() });
+    expect(change('11/10/26<br>11:59pm')?.dueDateOnly).toBeUndefined();
+    expect(change('11/10/26<br>11:59pm PST')?.dueAt).toBe('2026-11-11T07:59:00.000Z');
+    expect(change('11/10/26<br>11:59pm EST')?.dueAt).toBe('2026-11-11T04:59:00.000Z');
+    expect(change('02/30/26<br>11:59pm')).toBeUndefined();
+  });
 });
 
 describe('pearson connector', () => {

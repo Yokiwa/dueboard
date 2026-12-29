@@ -13,6 +13,7 @@ const TONE_CLASS: Record<Tone, string> = {
 
 export interface DueBadgeProps {
   dueAt: string | null;
+  dueDateOnly?: boolean;
   done: boolean;
   submitted?: boolean;
   /** Shown beside the status, including pending work ("Overdue · 18/25"). */
@@ -24,13 +25,14 @@ export interface DueBadgeProps {
   showLate?: boolean;
 }
 
-export function DueBadge({ dueAt, done, submitted = false, score, doneBy, now, showLate = false }: DueBadgeProps) {
+export function DueBadge({ dueAt, dueDateOnly, done, submitted = false, score, doneBy, now, showLate = false }: DueBadgeProps) {
   const t = useT();
   let tone: Tone;
   let label: string;
   if (done) [tone, label] = ['done', t('badge.done')];
   else if (submitted) [tone, label] = ['done', t('badge.submitted')];
   else if (!dueAt) [tone, label] = ['normal', t('badge.noDue')];
+  else if (dueDateOnly) [tone, label] = ['normal', t('item.timeUnknown')];
   else {
     const d = new Date(dueAt);
     [tone, label] = [urgency(d, now), showLate && d.getTime() <= now.getTime() ? relativeLate(d, now) : relativeDue(d, now)];

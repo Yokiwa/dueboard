@@ -168,11 +168,11 @@ function endOfDay(day: string | null | undefined, addDays = 0): string | null {
  * for several days also the end of its last day. The first day is shown, so a range like "the night before your REC"
  * is never shown later than it may be due.
  */
-function allDayDue(ev: CalendarEvent): { dueAt: string | null; lastDueAt?: string } {
+function allDayDue(ev: CalendarEvent): Pick<RawItem, 'dueAt' | 'lastDueAt' | 'dueDateOnly'> {
   const first = endOfDay(ev.StartDay);
   if (!first) return { dueAt: null };
   const last = endOfDay(ev.EndDay, -1);
-  return last && Date.parse(last) > Date.parse(first) ? { dueAt: first, lastDueAt: last } : { dueAt: first };
+  return { dueAt: first, dueDateOnly: true, ...(last && Date.parse(last) > Date.parse(first) ? { lastDueAt: last } : {}) };
 }
 
 export function toEventItem(ev: CalendarEvent, base: string): RawItem | null {

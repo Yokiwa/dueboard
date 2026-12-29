@@ -167,6 +167,12 @@ describe('all-day events dated only by StartDay and EndDay', () => {
     expect(toEventItem({ ...allDay('HW 14 due', '', ''), StartDay: null, EndDay: null }, 'https://b')!.dueAt).toBeNull();
   });
 
+  it('distinguishes a calendar-only day from a publisher-provided time at 23:59', () => {
+    const event = allDay('HW 14 due', '2026-12-05T00:00:00.000', '2026-12-06T00:00:00.000');
+    expect(toEventItem(event, 'https://b')?.dueDateOnly).toBe(true);
+    expect(toEventItem({ ...event, EndDateTime: '2026-12-05T23:59:00Z' }, 'https://b')?.dueDateOnly).toBeUndefined();
+  });
+
   it('times, when Brightspace gives them, still win', () => {
     const timedAllDay = { ...allDay('Zarathustra due', '2026-11-13T00:00:00.000', '2026-11-14T00:00:00.000'), StartDateTime: '2026-11-13T05:00:00.000Z', EndDateTime: '2026-11-14T04:59:00.000Z' };
     expect(toEventItem(timedAllDay, 'https://b')).toMatchObject({ dueAt: '2026-11-14T04:59:00.000Z' });

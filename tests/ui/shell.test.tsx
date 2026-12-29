@@ -172,6 +172,19 @@ describe('SourceBanners', () => {
 });
 
 describe('DueBadge', () => {
+  it('does not count down to a placeholder or report minute-level lateness, and still shows a grade', () => {
+    const dueAt = new Date(2026, 10, 4, 23, 59).toISOString();
+    const badge = (minute: number, dateOnly: boolean) => (
+      <DueBadge now={new Date(2026, 10, 4, 23, minute)} dueAt={dueAt} dueDateOnly={dateOnly} done={false} showLate score={{ text: '6/10', from: 'Gradescope' }} />
+    );
+    const { rerender } = renderIn('en', badge(53, true));
+    expect(screen.getByText('Time unconfirmed · 6/10')).toBeTruthy();
+    rerender(badge(59, true));
+    expect(screen.getByText('Time unconfirmed · 6/10')).toBeTruthy();
+    rerender(badge(53, false));
+    expect(screen.getByText('in 6 min · 6/10')).toBeTruthy();
+  });
+
   it.each([
     [{ dueAt: '2026-11-04T23:00:00.000Z', done: false }, 'in 6 h', 'urgent'],
     [{ dueAt: '2026-11-09T17:00:00.000Z', done: false }, 'in 5 days', 'soon'],
