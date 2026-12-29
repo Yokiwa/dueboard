@@ -47,6 +47,18 @@ describe('calendarGrid: a week of class meetings (time grid)', () => {
     expect(layoutDay([m('a', '09:30', '10:20')], thu)).toEqual([{ meeting: expect.objectContaining({ id: 'a' }), top: 570, height: 50, col: 0, cols: 1 }]);
   });
 
+  it.each([[2, 14], [10, 7], [10, 8]])('uses wall time on 2027 month index %i day %i, including both DST changes', (month, day) => {
+    const local = (hour: number, minute: number) => new Date(2027, month, day, hour, minute);
+    const meeting = (h1: number, m1: number, h2: number, m2: number): Meeting => ({
+      ...m('class', '09:30', '10:20'), startAt: local(h1, m1).toISOString(), endAt: local(h2, m2).toISOString(),
+    });
+    const date = local(12, 0);
+    const lecture = meeting(9, 30, 10, 20);
+    const late = meeting(23, 30, 24, 15);
+    expect(layoutDay([lecture, late], date)).toMatchObject([{ top: 570, height: 50 }, { top: 1410, height: 30 }]);
+    expect(weekHours([meeting(7, 30, 8, 20), meeting(19, 15, 19, 45)], [date])).toEqual({ from: 7, to: 20 });
+  });
+
   it('two overlapping meetings get col 0 and 1 of 2', () => {
     const out = layoutDay([m('a', '09:30', '10:20'), m('b', '10:00', '11:00')], thu);
     expect(out.map((o) => [o.meeting.id, o.col, o.cols])).toEqual([['a', 0, 2], ['b', 1, 2]]);

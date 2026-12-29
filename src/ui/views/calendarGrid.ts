@@ -1,4 +1,4 @@
-import { addDays, format, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, format, isSameDay, startOfMonth, startOfWeek } from 'date-fns';
 import type { Course, Item, Meeting } from '../../core/types';
 
 /** Local calendar date key, e.g. "2026-11-04". */
@@ -38,10 +38,10 @@ export function timeRange(startAt: string, endAt: string): string {
 }
 
 const DAY_MIN = 24 * 60;
-/** Minutes from the local midnight of `day` to `d`, cut to the day (0–1440). */
+/** The grid always has 24 clock hours, including days when the local clock skips or repeats an hour. */
 function minutesInto(day: Date, d: Date): number {
-  const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-  return Math.min(DAY_MIN, Math.max(0, Math.round((d.getTime() - midnight) / 60_000)));
+  if (!isSameDay(day, d)) return d < day ? 0 : DAY_MIN;
+  return d.getHours() * 60 + d.getMinutes() + (d.getSeconds() >= 30 ? 1 : 0);
 }
 
 /**
